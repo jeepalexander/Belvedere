@@ -1,15 +1,37 @@
-# Journal des versions
+# Changelog - Belvédère
 
-## 0.4.0 — 2026-12-10
+Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versions selon [Semantic Versioning](https://semver.org/lang/fr/).
+
+---
+
+## [0.4.1] - 2026-12-10
+### Divers (co-auteur : Claude)
+- Outil de publication tools/release.py et règles de versionnement (branche dev, production après accord)
+
+---
+
+## [0.4.0] - 2026-12-10
+### Général (co-auteur : Claude)
 - Mises à jour comme dans Mon Carnet de Salle : « Vérifier » devient « Installer », fenêtre « Nouvelle version », rien ne s'installe sans ton accord
 
-## 0.3.0 — 2026-12-10
+---
+
+## [0.3.0] - 2026-12-10
+### Général (co-auteur : Claude)
 - Numéro de version affiché
 
-## 0.2.0 — 2026-12-10
+---
+
+## [0.2.0] - 2026-12-10
+### Général (co-auteur : Claude)
 - Villes et villages proches, sommets en vue derrière un relief
 - Carte postale : image figée pendant le choix des options
 - Panneaux séparés pour le tracé GPX et les données hors ligne
 
-## 0.1.0 — 2026-12-10
+---
+
+## [0.1.0] - 2026-12-10
+### Général (co-auteur : Claude)
 - Premier prototype : crête, sommets, recalage, cadenas, GPX, carte postale, hors ligne
+
+---
