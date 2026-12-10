@@ -16,12 +16,13 @@ Ouvrir ensuite l'adresse sur le téléphone, appuyer sur « Commencer », puis �
 
 - Vue caméra, GPS, boussole et gyroscope (Android : boussole absolue ; iOS : cap `webkitCompassHeading`).
 - Profil de crête sur 360° calculé sur le téléphone (courbure terrestre et réfraction comprises, jusqu'à 80 km) à partir des tuiles d'altitude Terrarium (AWS), maille d'environ 100 m.
-- Sommets OpenStreetMap (nom et altitude) via Overpass, uniquement ceux réellement visibles, sans chevauchement d'étiquettes.
+- Sommets OpenStreetMap (nom et altitude) via Overpass : ceux de la ligne de crête et ceux réellement en vue (test de ligne de visée sur le relief), sans chevauchement d'étiquettes.
+- Villes et villages OpenStreetMap (jusqu'à 45 km) affichés quand ils sont visibles, avec leur distance ; le plus proche sert de lieu par défaut sur la carte postale (« Près de … »).
 - Recalage automatique par l'image : la frontière ciel/relief détectée dans la vidéo est comparée au profil calculé ; l'orientation est corrigée en douceur. Sans contraste net, le gyroscope garde la dernière orientation.
 - Cadenas : ouvert, on fait glisser le profil ou on utilise les flèches (0,2° par appui) et le réglage du champ de vision ; fermé, tout est figé. Le décalage est mémorisé.
-- Tracé GPX : import, affichage à la demande (pointillés quand le chemin est derrière un relief).
-- Données hors ligne : « Mettre à jour ici » (60 km autour de la position) ou « Télécharger autour du tracé » ; indicateur vert si les données couvrent la position.
-- Carte postale : image figée avec crête et noms, option noir et blanc, lieu, altitude et date ; partage direct, album intégré.
+- Tracé GPX : bouton dédié avec son propre panneau (importer, afficher ou masquer, télécharger les données du tracé, retirer) ; pointillés quand le chemin passe derrière un relief.
+- Données hors ligne : bouton de téléchargement, « Mettre à jour ici » (60 km autour de la position) ; indicateur vert si les données couvrent la position.
+- Carte postale : au déclenchement, l'image est figée (la caméra se met en pause) ; les options noir et blanc, noms et lieu s'appliquent à cette image fixe ; altitude, cap et date en bas ; partage direct, album intégré.
 
 ## Limites connues
 
@@ -30,3 +31,13 @@ Ouvrir ensuite l'adresse sur le téléphone, appuyer sur « Commencer », puis �
 - Les sommets complètement cachés ne sont pas affichés.
 - Une seule résolution de relief (pas de maille plus fine au premier plan).
 - Le recalage par l'image dépend d'un ciel net : nuages ou contre-jour le désactivent.
+
+## Versions et mises à jour
+
+Même principe que Mon Carnet de Salle : rien ne s'installe sans ton accord.
+
+- Le numéro de version et le bouton « Vérifier » sont dans le panneau des données (bouton de téléchargement). L'application cherche une nouvelle version à chaque lancement et au retour au premier plan (au plus toutes les 30 minutes).
+- La nouvelle version se télécharge toute seule en arrière-plan, mais l'ancienne reste servie, même après une fermeture. Une pastille jaune apparaît sur le bouton des données et « Vérifier » devient « Installer ».
+- Une fenêtre « Nouvelle version » liste ce qui change (phrases de `nouveautes.json`) avec « Installer maintenant » ou « Plus tard ». Elle s'ouvre d'elle-même une seule fois par version, seulement sur l'écran d'accueil, jamais pendant une observation.
+- Relief, sommets, tracé, réglages et album sont conservés d'une version à l'autre.
+- Pour publier : `node release.js 0.4.1 "Phrase simple qui dit ce qui change"` (met à jour `index.html`, `sw.js`, `nouveautes.json` et `CHANGELOG.md`), puis pousser le dossier sur GitHub. Le numéro dans `sw.js` est ce qui déclenche l'installation sur les téléphones.

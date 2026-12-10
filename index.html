@@ -64,8 +64,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 #start p{margin:0;max-width:330px;font-size:15px;line-height:1.45;opacity:.92}
 #start .btn{min-width:240px}
 #msg{min-height:20px;font-size:13px;color:#ffe3a3;max-width:330px}
-#dataPanel p{max-width:420px;font-size:14px;line-height:1.45}
+#dataPanel p,#gpxPanel p{max-width:420px;font-size:14px;line-height:1.45}
 progress{width:100%;max-width:420px}
+#ver{font-size:12px;opacity:.8}
+.rb.has-update{position:relative}.rb.has-update::after{content:"";position:absolute;top:2px;right:2px;width:11px;height:11px;border-radius:50%;background:var(--warn);border:2px solid #0c1624}
+#news ul{text-align:left;max-width:420px;margin:0 0 8px;padding-left:22px;font-size:15px;line-height:1.5}
+#news p{max-width:420px;font-size:14px;line-height:1.45;margin:6px 0}
+.updrow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;max-width:420px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.2)}
+.updrow b{font-weight:600}
 </style>
 </head>
 <body>
@@ -133,16 +139,36 @@ progress{width:100%;max-width:420px}
   <progress id="prog" value="0" max="1" hidden></progress>
   <div class="row">
     <button class="btn pri" id="dlHere">Mettre à jour ici (60 km)</button>
-    <button class="btn" id="dlGpx" hidden>Télécharger autour du tracé</button>
-  </div>
-  <div class="row">
-    <button class="btn" id="impGpx">Importer un tracé GPX</button>
-    <button class="btn" id="clrGpx" hidden>Retirer le tracé</button>
   </div>
   <p id="dataMsg" style="color:#ffe3a3"></p>
+  <div class="updrow"><b id="verLbl">Version …</b><button class="btn" id="updBtn">Vérifier</button></div>
+  <p id="updStatus" style="font-size:13px;opacity:.85">La vérification d'une nouvelle version se fait à chaque lancement de l'application. Tu peux néanmoins toucher « Vérifier ». Aucune mise à jour ne s'installe d'elle-même.</p>
   <div class="row"><button class="btn" id="closeData">Fermer</button></div>
 </div>
+<div id="gpxPanel" class="sheet" hidden>
+  <h2>Tracé GPX</h2>
+  <p id="gpxInfo"></p>
+  <progress id="gprog" value="0" max="1" hidden></progress>
+  <div class="row">
+    <button class="btn pri" id="gpxToggle">Afficher le tracé</button>
+    <button class="btn" id="impGpx">Importer un tracé</button>
+  </div>
+  <div class="row">
+    <button class="btn" id="dlGpx">Télécharger les données du tracé</button>
+    <button class="btn" id="clrGpx">Retirer le tracé</button>
+  </div>
+  <p id="gpxMsg" style="color:#ffe3a3"></p>
+  <div class="row"><button class="btn" id="closeGpx">Fermer</button></div>
+</div>
 <input type="file" id="gpxIn" accept=".gpx,application/gpx+xml,text/xml,application/xml" hidden>
+
+<div id="news" class="sheet" style="z-index:12" role="dialog" aria-modal="true" aria-labelledby="newsTitle" hidden>
+  <h2 id="newsTitle">Nouvelle version</h2>
+  <p id="newsText"></p>
+  <ul id="newsList"></ul>
+  <div class="row"><button class="btn pri" id="newsOk">Installer maintenant</button><button class="btn" id="newsLater">Plus tard</button></div>
+  <p style="font-size:13px;opacity:.8">Plus tard, tu la trouveras dans « Données ».</p>
+</div>
 
 <div id="start">
   <h1>Belvédère</h1>
@@ -150,6 +176,7 @@ progress{width:100%;max-width:420px}
   <button class="btn pri" id="goBtn">Commencer</button>
   <button class="btn" id="demoBtn">Voir la démo (sans caméra)</button>
   <div id="msg" role="status"></div>
+  <div id="ver"></div>
 </div>
 
 <script>
@@ -171,7 +198,7 @@ const S = {
   autoYaw: 0, autoPitch: 0, autoOk: false, autoAt: 0,
   fov: +(lsGet('bv.fov') || 65),
   locked: true, showGpx: false, gpx: null, gpxPts: null,
-  prof: null, peaks: new Map(), vis: [], dataOk: false,
+  prof: null, peaks: new Map(), vis: [], places: new Map(), visPlaces: [], nearPlace: null, frozen: false, dataOk: false,
   demoHeading: 0, demoPitch: 2, demoTrueYaw: 2.5, demoTruePitch: -1.2
 };
 const N = 1440;
@@ -228,6 +255,11 @@ function demoPeakList() {
   });
 }
 
+const demoPlacesDef = [["Val-Clair", 6, 1.5, "town"], ["Saint-Aubin", 9, -4, "village"], ["Les Moulins", 5, 8, "village"], ["Bourg-Rochefort", 12, 3, "town"], ["La Combe", 4, -6, "village"]];
+function demoPlaceList() {
+  return demoPlacesDef.map((p, i) => ({ id: 'p' + i, name: p[0], type: p[3], lat: DEMO_BASE.lat + p[1] / 111.2, lon: DEMO_BASE.lon + p[2] / (111.2 * Math.cos(DEMO_BASE.lat * D2R)) }));
+}
+
 function tileRange(lat, lon, km) {
   const dLat = km / 111.2, dLon = km / (111.2 * Math.cos(lat * D2R));
   const [x0, y0] = DEM.xy(lat + dLat, lon - dLon), [x1, y1] = DEM.xy(lat - dLat, lon + dLon);
@@ -277,6 +309,7 @@ async function ensureTiles(r, net, onProg) {
 function addPeaks(list) {
   for (const e of list || []) {
     if (!e.tags || !e.tags.name) continue;
+    if (e.tags.place) { S.places.set(e.id, { id: e.id, name: e.tags.name, type: e.tags.place, lat: e.lat, lon: e.lon }); continue; }
     const ele = parseFloat(String(e.tags.ele).replace(',', '.'));
     if (!isFinite(ele)) continue;
     S.peaks.set(e.id, { id: e.id, name: e.tags.name, ele, lat: e.lat, lon: e.lon });
@@ -297,6 +330,17 @@ async function fetchPeaks(lat, lon, km) {
   const j = await r.json();
   addPeaks(j.elements);
   try { const c = await caches.open('belvedere-peaks'); await c.put(new Request('https://belvedere.local/peaks/' + b.join('_')), new Response(JSON.stringify({ elements: j.elements }))); } catch (e) {}
+  try { await fetchPlaces(lat, lon, Math.min(km, 45)); } catch (e) {}
+}
+async function fetchPlaces(lat, lon, km) {
+  const dLat = km / 111.2, dLon = km / (111.2 * Math.cos(lat * D2R));
+  const b = [lat - dLat, lon - dLon, lat + dLat, lon + dLon].map(v => v.toFixed(3));
+  const q = `[out:json][timeout:60];node["place"~"^(city|town|village)$"]["name"](${b.join(',')});out;`;
+  const r = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q) });
+  if (!r.ok) throw new Error('Overpass ' + r.status);
+  const j = await r.json();
+  addPeaks(j.elements);
+  try { const c = await caches.open('belvedere-peaks'); await c.put(new Request('https://belvedere.local/places/' + b.join('_')), new Response(JSON.stringify({ elements: j.elements }))); } catch (e) {}
 }
 
 /* ---------- profil de crête ---------- */
@@ -330,18 +374,43 @@ function bearing(lat, lon) {
   const dy = (lat - S.lat) * D2R * RE, dx = (lon - S.lon) * D2R * RE * cos0;
   return { az: (Math.atan2(dx, dy) / D2R + 360) % 360, d: Math.hypot(dx, dy) };
 }
+function los(az, d, ang, tol) {
+  const a = az * D2R, sa = Math.sin(a), ca = Math.cos(a), cos0 = Math.cos(S.lat * D2R);
+  for (let r = 150; r < d - 150; r += Math.max(60, r * 0.015)) {
+    const h = DEM.get(S.lat + ca * r / RE / D2R, S.lon + sa * r / (RE * cos0) / D2R);
+    if (isFinite(h) && Math.atan2(h - S.h0 - r * r / (2 * RE) * 0.87, r) / D2R > ang + tol) return false;
+  }
+  return true;
+}
 function computePeaks() {
   const out = [];
   for (const p of S.peaks.values()) {
     const b = bearing(p.lat, p.lon);
     if (b.d < 400 || b.d > 100000) continue;
     const ang = Math.atan2(p.ele - S.h0 - b.d * b.d / (2 * RE) * 0.87, b.d) / D2R;
-    if (ang < horizonAt(b.az) - 0.3) continue;
+    if (ang < -4) continue;
+    if (!(ang >= horizonAt(b.az) - 0.3 || los(b.az, b.d, ang, 0.3))) continue;
     out.push({ name: p.name, ele: p.ele, az: b.az, d: b.d, ang, score: p.ele - 8 * b.d / 1000 });
   }
   out.sort((a, b) => b.score - a.score);
   S.vis = out.slice(0, 200);
+  computePlaces();
   if (S.gpxPts) computeGpx();
+}
+function computePlaces() {
+  const out = []; let near = null;
+  for (const p of S.places.values()) {
+    const b = bearing(p.lat, p.lon);
+    if (b.d < 25000 && (!near || b.d < near.d)) near = { name: p.name, d: b.d };
+    if (b.d < 600 || b.d > 45000) continue;
+    const g = DEM.get(p.lat, p.lon), e = (isFinite(g) ? g : S.h0 - 50) + 8;
+    const ang = Math.atan2(e - S.h0 - b.d * b.d / (2 * RE) * 0.87, b.d) / D2R;
+    if (!los(b.az, b.d, ang, 0.3)) continue;
+    out.push({ name: p.name, az: b.az, d: b.d, ang, score: (p.type === 'city' ? 3 : p.type === 'town' ? 2 : 1) * 12000 - b.d });
+  }
+  out.sort((a, b) => b.score - a.score);
+  S.visPlaces = out.slice(0, 40);
+  S.nearPlace = near;
 }
 function computeGpx() {
   S.gpxProj = S.gpxPts.map(p => {
@@ -394,10 +463,10 @@ function frameSrc() {
   return v.readyState >= 2 && v.videoWidth ? { el: v, w: v.videoWidth, h: v.videoHeight } : null;
 }
 function projector(W, H, over) {
-  const src = frameSrc() || { w: W, h: H };
+  const src = (over && over.dims) || frameSrc() || { w: W, h: H };
   const sw = Math.min(src.w, src.h), sh = Math.max(src.w, src.h);
-  const scale = Math.max(W / sw, H / sh), f = (sh * scale / 2) / Math.tan(S.fov * D2R / 2);
-  const B = S.basis;
+  const scale = Math.max(W / sw, H / sh), f = (sh * scale / 2) / Math.tan(((over && over.fov) || S.fov) * D2R / 2);
+  const B = (over && over.basis) || S.basis;
   const c = over ? over.c : S.manYaw + S.autoYaw + S.iosYaw, p = over ? over.p : S.manPitch + S.autoPitch;
   return {
     f,
@@ -417,7 +486,7 @@ function drawCover(ctx, el, sw, sh, W, H) {
   ctx.drawImage(el, (W - w) / 2, (H - h) / 2, w, h);
 }
 function drawOverlay(ctx, W, H, o) {
-  const u = W / 390, pr = projector(W, H), P = pr.P;
+  const u = W / 390, pr = projector(W, H, o.over), P = pr.P;
   const col = o.mono ? '#ffffff' : '#ffffff', sub = o.mono ? '#e6e6e6' : '#dbe6f2';
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   if (S.prof) {
@@ -445,8 +514,9 @@ function drawOverlay(ctx, W, H, o) {
     }
     ctx.setLineDash([]); ctx.globalAlpha = 1;
   }
+  const boxes = [];
   if (o.names !== false && S.vis.length) {
-    const boxes = []; let placed = 0;
+    let placed = 0;
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     for (const p of S.vis) {
       if (placed >= 14) break;
@@ -471,6 +541,27 @@ function drawOverlay(ctx, W, H, o) {
       ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(8,20,36,.6)';
       ctx.font = `600 ${12 * u}px system-ui,sans-serif`; ctx.strokeText(label, x, spot.yb - 12 * u); ctx.fillStyle = col; ctx.fillText(label, x, spot.yb - 12 * u);
       ctx.font = `${10.5 * u}px system-ui,sans-serif`; ctx.strokeText(alt, x, spot.yb); ctx.fillStyle = sub; ctx.fillText(alt, x, spot.yb);
+    }
+  }
+  if (o.names !== false && S.visPlaces.length) {
+    let placed = 0;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    for (const p of S.visPlaces) {
+      if (placed >= 6) break;
+      const pt = P(p.az, p.ang);
+      if (!pt || pt[0] < 14 * u || pt[0] > W - 14 * u || pt[1] < 80 * u || pt[1] > H * 0.8) continue;
+      ctx.font = `600 ${11.5 * u}px system-ui,sans-serif`;
+      const dist = `${(p.d / 1000).toFixed(p.d < 10000 ? 1 : 0)} km`;
+      const w = Math.max(ctx.measureText(p.name).width, ctx.measureText(dist).width) + 8 * u;
+      const x = Math.min(Math.max(pt[0], w / 2 + 4 * u), W - w / 2 - 4 * u), yb = pt[1] + 16 * u;
+      const box = [x - w / 2, pt[1] + 4 * u, x + w / 2, yb + 15 * u];
+      if (boxes.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+      boxes.push(box); placed++;
+      ctx.fillStyle = o.mono ? '#fff' : '#ffd9a0'; ctx.strokeStyle = 'rgba(8,20,36,.7)'; ctx.lineWidth = 1.2 * u;
+      ctx.fillRect(pt[0] - 3 * u, pt[1] - 3 * u, 6 * u, 6 * u); ctx.strokeRect(pt[0] - 3 * u, pt[1] - 3 * u, 6 * u, 6 * u);
+      ctx.lineWidth = 3 * u;
+      ctx.strokeText(p.name, x, yb); ctx.fillText(p.name, x, yb);
+      ctx.font = `${10 * u}px system-ui,sans-serif`; ctx.strokeText(dist, x, yb + 12 * u); ctx.fillStyle = sub; ctx.fillText(dist, x, yb + 12 * u);
     }
   }
 }
@@ -564,7 +655,7 @@ function frame() {
 setInterval(() => {
   if (!S.started) return;
   const now = performance.now();
-  if (S.locked && S.prof && now - S.autoAt > 650) autoAlign();
+  if (S.locked && S.prof && !S.frozen && now - S.autoAt > 650) autoAlign();
   const fresh = now - S.autoAt < 2500 && S.autoOk;
   $('#dotAuto').className = 'dot ' + (S.locked ? (fresh ? 'ok' : 'warn') : '');
   $('#txtAuto').textContent = !S.locked ? 'Recalage manuel' : fresh ? 'Recalage auto actif' : 'Gyroscope seul (ciel peu net)';
@@ -610,6 +701,7 @@ async function onPosition(first) {
   const online = navigator.onLine;
   await ensureTiles(r, online, (d, t) => setChip(`Relief ${d}/${t}`));
   if (online && first && !hasNearbyPeaks()) { try { await fetchPeaks(S.lat, S.lon, 60); } catch (e) { $('#chipPos').textContent = 'Sommets : réseau indisponible'; } }
+  else if (online && first && !S.nearPlace && ![...S.places.values()].some(p => approxDist(p, S) < 30000)) { try { await fetchPlaces(S.lat, S.lon, 45); } catch (e) {} }
   setTimeout(computeSkyline, 20);
 }
 function hasNearbyPeaks() { for (const p of S.peaks.values()) if (approxDist(p, S) < 30000) return true; return false; }
@@ -661,19 +753,26 @@ function setGpx(txt, save) {
   S.gpxPts = pts; S.showGpx = true; $('#gpxBtn').classList.add('on');
   if (save) lsSet('bv.gpx', txt);
   if (S.prof) computeGpx();
-  refreshDataPanel();
+  refreshGpxPanel();
 }
-$('#gpxBtn').onclick = () => {
-  if (!S.gpxPts) { openData(); $('#dataMsg').textContent = 'Importe d\'abord un tracé GPX.'; return; }
-  S.showGpx = !S.showGpx; $('#gpxBtn').classList.toggle('on', S.showGpx);
-};
+function openGpx() { $('#gpxPanel').hidden = false; $('#gpxMsg').textContent = ''; refreshGpxPanel(); }
+function refreshGpxPanel() {
+  const has = !!S.gpxPts;
+  $('#gpxInfo').textContent = has ? `Tracé chargé : ${S.gpxPts.length} points. Il s'affiche en jaune sur la vue ; en pointillés quand il passe derrière un relief.` : 'Aucun tracé. Importe un fichier GPX (GR, itinéraire de randonnée…) pour le voir se dessiner devant toi.';
+  $('#gpxToggle').hidden = !has; $('#dlGpx').hidden = !has; $('#clrGpx').hidden = !has;
+  $('#gpxToggle').textContent = S.showGpx ? 'Masquer le tracé' : 'Afficher le tracé';
+  $('#gpxBtn').classList.toggle('on', has && S.showGpx);
+}
+$('#gpxBtn').onclick = openGpx;
+$('#closeGpx').onclick = () => { $('#gpxPanel').hidden = true; };
+$('#gpxToggle').onclick = () => { S.showGpx = !S.showGpx; refreshGpxPanel(); $('#gpxPanel').hidden = true; };
 $('#impGpx').onclick = () => $('#gpxIn').click();
 $('#gpxIn').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  try { setGpx(await f.text(), true); $('#dataMsg').textContent = 'Tracé importé (' + S.gpxPts.length + ' points).'; } catch (err) { $('#dataMsg').textContent = err.message; }
+  try { setGpx(await f.text(), true); $('#gpxMsg').textContent = 'Tracé importé. Pense à télécharger ses données pour le mode hors ligne.'; } catch (err) { $('#gpxMsg').textContent = err.message; }
   e.target.value = '';
 };
-$('#clrGpx').onclick = () => { S.gpxPts = null; S.gpxProj = null; S.showGpx = false; $('#gpxBtn').classList.remove('on'); lsSet('bv.gpx', ''); refreshDataPanel(); };
+$('#clrGpx').onclick = () => { S.gpxPts = null; S.gpxProj = null; S.showGpx = false; lsSet('bv.gpx', ''); refreshGpxPanel(); };
 function gpxBox() {
   let a = 90, b = -90, c = 180, d = -180;
   for (const p of S.gpxPts) { a = Math.min(a, p.lat); b = Math.max(b, p.lat); c = Math.min(c, p.lon); d = Math.max(d, p.lon); }
@@ -684,22 +783,23 @@ $('#dlGpx').onclick = async () => {
   const [x0, y0] = DEM.xy(bx.b + dLat, bx.c - dLon), [x1, y1] = DEM.xy(bx.a - dLat, bx.d + dLon);
   const r = { x0: Math.max(0, Math.floor(x0)), x1: Math.min(1023, Math.floor(x1)), y0: Math.max(0, Math.floor(y0)), y1: Math.min(1023, Math.floor(y1)) };
   const n = (r.x1 - r.x0 + 1) * (r.y1 - r.y0 + 1);
-  if (n > 400) { $('#dataMsg').textContent = `Tracé trop étendu (${n} tuiles). Découpe-le en étapes.`; return; }
+  if (n > 400) { $('#gpxMsg').textContent = `Tracé trop étendu (${n} tuiles). Découpe-le en étapes.`; return; }
   await runDownload(r, async () => {
     const km = Math.max((bx.b - bx.a) * 111.2, (bx.d - bx.c) * 111.2 * Math.cos(cl * D2R)) / 2 + m;
     if (km < 150) await fetchPeaks(cl, (bx.c + bx.d) / 2, km);
-  });
+  }, { prog: $('#gprog'), msg: $('#gpxMsg') });
 };
-async function runDownload(r, peaksJob) {
-  const prog = $('#prog'); prog.hidden = false; prog.value = 0;
-  $('#dataMsg').textContent = 'Téléchargement du relief…';
+async function runDownload(r, peaksJob, ui) {
+  ui = ui || { prog: $('#prog'), msg: $('#dataMsg') };
+  const prog = ui.prog, msg = ui.msg; prog.hidden = false; prog.value = 0;
+  msg.textContent = 'Téléchargement du relief…';
   try {
     const res = await ensureTiles(r, true, (d, t) => { prog.max = t; prog.value = d; });
-    $('#dataMsg').textContent = 'Téléchargement des sommets…';
+    msg.textContent = 'Téléchargement des sommets et des villes…';
     await peaksJob();
-    $('#dataMsg').textContent = res.fail ? `Terminé, ${res.fail} tuile(s) manquante(s) (zone hors couverture ou réseau).` : 'Données prêtes pour le mode hors ligne.';
+    msg.textContent = res.fail ? `Terminé, ${res.fail} tuile(s) manquante(s) (zone hors couverture ou réseau).` : 'Données prêtes pour le mode hors ligne.';
     if (S.lat != null) setTimeout(computeSkyline, 20);
-  } catch (err) { $('#dataMsg').textContent = 'Échec : ' + err.message; }
+  } catch (err) { msg.textContent = 'Échec : ' + err.message; }
   prog.hidden = true; refreshDataPanel();
 }
 $('#dlHere').onclick = () => {
@@ -711,37 +811,47 @@ function openData() { $('#dataPanel').hidden = false; $('#dataMsg').textContent 
 function refreshDataPanel() {
   const t = DEM.tiles.size;
   $('#dataInfo').textContent = S.demo ? 'Mode démo : relief et sommets fictifs.' :
-    `Relief en mémoire : ${t} tuile${t > 1 ? 's' : ''} (≈ ${Math.round(t * 0.12 * 10) / 10} Mo). Sommets connus : ${S.peaks.size.toLocaleString('fr-FR')}. Données ici : ${S.dataOk ? 'oui' : 'non'}.` + (S.gpxPts ? ` Tracé : ${S.gpxPts.length} points.` : '');
-  $('#dlGpx').hidden = !S.gpxPts; $('#clrGpx').hidden = !S.gpxPts;
+    `Relief en mémoire : ${t} tuile${t > 1 ? 's' : ''} (≈ ${Math.round(t * 0.12 * 10) / 10} Mo). Sommets connus : ${S.peaks.size.toLocaleString('fr-FR')}. Villes et villages : ${S.places.size.toLocaleString('fr-FR')}. Données ici : ${S.dataOk ? 'oui' : 'non'}.`;
 }
 $('#dataBtn').onclick = openData; $('#closeData').onclick = () => { $('#dataPanel').hidden = true; };
 
 /* ---------- carte postale + album ---------- */
-const card = { bw: false, names: true, blob: null };
+const card = { bw: false, names: true, blob: null, snap: null };
 function toGray(ctx, W, H) {
   const im = ctx.getImageData(0, 0, W, H), d = im.data;
   for (let i = 0; i < d.length; i += 4) { const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; d[i] = d[i + 1] = d[i + 2] = g; }
   ctx.putImageData(im, 0, 0);
 }
+function takeSnapshot() {
+  const src = frameSrc(); if (!src) return null;
+  const cv = document.createElement('canvas'); cv.width = src.w; cv.height = src.h;
+  cv.getContext('2d').drawImage(src.el, 0, 0, src.w, src.h);
+  const B = S.basis, c = S.manYaw + S.autoYaw + S.iosYaw;
+  return {
+    cv, w: src.w, h: src.h, aspect: innerHeight / innerWidth, h0: S.h0, lat: S.lat, lon: S.lon,
+    near: S.nearPlace ? S.nearPlace.name : null,
+    heading: Math.round(((Math.atan2(B.f[0], B.f[1]) / D2R + c) + 720) % 360),
+    over: { basis: { r: B.r.slice(), u: B.u.slice(), f: B.f.slice() }, c, p: S.manPitch + S.autoPitch, dims: { w: src.w, h: src.h }, fov: S.fov }
+  };
+}
 function composeCard(cv) {
-  const src = frameSrc(); if (!src) return false;
-  const Wi = 1080, Hi = Math.round(Wi * innerHeight / innerWidth), pad = 54, foot = 190;
+  const sn = card.snap; if (!sn) return false;
+  const Wi = 1080, Hi = Math.round(Wi * sn.aspect), pad = 54, foot = 190;
   const img = document.createElement('canvas'); img.width = Wi; img.height = Hi;
   const ic = img.getContext('2d', { willReadFrequently: true });
-  drawCover(ic, src.el, src.w, src.h, Wi, Hi);
+  drawCover(ic, sn.cv, sn.w, sn.h, Wi, Hi);
   if (card.bw) toGray(ic, Wi, Hi);
-  drawOverlay(ic, Wi, Hi, { mono: card.bw, names: card.names, gpx: S.showGpx, lw: 1.3 });
+  drawOverlay(ic, Wi, Hi, { mono: card.bw, names: card.names, gpx: S.showGpx, lw: 1.3, over: sn.over });
   cv.width = Wi + pad * 2; cv.height = Hi + pad + foot;
   const c = cv.getContext('2d');
   c.fillStyle = '#fafaf8'; c.fillRect(0, 0, cv.width, cv.height);
   c.drawImage(img, pad, pad);
-  const place = $('#placeIn').value.trim() || (S.lat == null ? 'Belvédère' : `${Math.abs(S.lat).toFixed(3)}° ${S.lat >= 0 ? 'N' : 'S'} · ${Math.abs(S.lon).toFixed(3)}° ${S.lon >= 0 ? 'E' : 'O'}`);
-  const h = Math.round(((Math.atan2(S.basis.f[0], S.basis.f[1]) / D2R + (S.manYaw + S.autoYaw + S.iosYaw)) + 720) % 360);
+  const place = $('#placeIn').value.trim() || (sn.near ? 'Près de ' + sn.near : sn.lat == null ? 'Belvédère' : `${Math.abs(sn.lat).toFixed(3)}° ${sn.lat >= 0 ? 'N' : 'S'} · ${Math.abs(sn.lon).toFixed(3)}° ${sn.lon >= 0 ? 'E' : 'O'}`);
   const date = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
   c.fillStyle = '#222'; c.textBaseline = 'alphabetic';
   c.font = '600 44px system-ui,sans-serif'; c.textAlign = 'left'; c.fillText(place, pad + 6, Hi + pad + 78);
-  c.font = '34px system-ui,sans-serif'; c.fillStyle = '#555'; c.fillText(`Cap ${h}°`, pad + 6, Hi + pad + 130);
-  c.textAlign = 'right'; c.fillStyle = '#222'; c.font = '600 38px system-ui,sans-serif'; c.fillText(`${Math.round(S.h0 || 0).toLocaleString('fr-FR')} m`, cv.width - pad - 6, Hi + pad + 78);
+  c.font = '34px system-ui,sans-serif'; c.fillStyle = '#555'; c.fillText(`Cap ${sn.heading}°`, pad + 6, Hi + pad + 130);
+  c.textAlign = 'right'; c.fillStyle = '#222'; c.font = '600 38px system-ui,sans-serif'; c.fillText(`${Math.round(sn.h0 || 0).toLocaleString('fr-FR')} m`, cv.width - pad - 6, Hi + pad + 78);
   c.font = '34px system-ui,sans-serif'; c.fillStyle = '#555'; c.fillText(date, cv.width - pad - 6, Hi + pad + 130);
   return true;
 }
@@ -751,13 +861,16 @@ function refreshCard() {
 }
 function setOpt(id, key, on) { card[key] = on; const b = $(id); b.classList.toggle('sel', on); b.setAttribute('aria-pressed', String(on)); }
 $('#shutter').onclick = () => {
-  if (!frameSrc()) { return; }
-  $('#sheetMsg').textContent = ''; $('#sheet').hidden = false; refreshCard();
+  const sn = takeSnapshot(); if (!sn) return;
+  card.snap = sn; S.frozen = true;
+  if (!S.demo) { try { $('#cam').pause(); } catch (e) {} }
+  $('#sheetMsg').textContent = ''; $('#placeIn').placeholder = sn.near ? 'Lieu (par défaut : près de ' + sn.near + ')' : 'Lieu (facultatif)';
+  $('#sheet').hidden = false; refreshCard();
 };
 $('#optBw').onclick = () => { setOpt('#optBw', 'bw', !card.bw); refreshCard(); };
 $('#optNames').onclick = () => { setOpt('#optNames', 'names', !card.names); refreshCard(); };
 $('#placeIn').oninput = () => refreshCard();
-$('#closeSheet').onclick = () => { $('#sheet').hidden = true; };
+$('#closeSheet').onclick = () => { $('#sheet').hidden = true; card.snap = null; S.frozen = false; if (!S.demo) { try { $('#cam').play(); } catch (e) {} } };
 async function shareBlob(b, name) {
   const f = new File([b], name, { type: 'image/jpeg' });
   if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: 'Belvédère' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
@@ -803,6 +916,7 @@ async function begin(demo) {
       $('#cam').style.display = 'none'; $('#bg').style.display = 'block';
       S.lat = DEMO_BASE.lat; S.lon = DEMO_BASE.lon;
       for (const p of demoPeakList()) S.peaks.set(p.id, p);
+      for (const p of demoPlaceList()) S.places.set(p.id, p);
       S.started = true; computeSkyline(); $('#start').hidden = true;
       return;
     }
@@ -821,7 +935,106 @@ async function begin(demo) {
 $('#goBtn').onclick = () => begin(false);
 $('#demoBtn').onclick = () => begin(true);
 $('#fovVal').textContent = S.fov + '°';
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+/* ---------- version et mises à jour (même principe que Mon Carnet de Salle) ---------- */
+// sw.js installe et télécharge tout seul la nouvelle version, mais continue de servir l'ancienne
+// tant que tu n'as pas touché « Installer » : aucune mise à jour ne s'installe d'elle-même.
+const APP_VERSION = '0.4.0';
+const runningVersion = APP_VERSION;
+const UPDATE_SEEN_KEY = 'bv.maj_vue', UPDATE_CHECK_MIN_MS = 30 * 60 * 1000;
+let activeVersion = null, updateState = null, lastUpdateCheck = 0, newsOpen = false, newsTimer = null;
+function compareVersions(a, b) {
+  const x = String(a || '').split('.').map(Number), y = String(b || '').split('.').map(Number);
+  for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; }
+  return 0;
+}
+const isUpdateReady = () => !!(activeVersion && compareVersions(activeVersion, runningVersion) > 0);
+function swAsk(type, timeout = 2500) {
+  const sw = 'serviceWorker' in navigator && navigator.serviceWorker.controller;
+  if (!sw) return Promise.resolve(null);
+  return new Promise(res => {
+    const ch = new MessageChannel(), t = setTimeout(() => res(null), timeout);
+    ch.port1.onmessage = e => { clearTimeout(t); res(e.data); };
+    try { sw.postMessage({ type }, [ch.port2]); } catch (e) { clearTimeout(t); res(null); }
+  });
+}
+async function refreshUpdateState() {
+  const e = await swAsk('ETAT_MAJ');
+  if (e && typeof e.version === 'string') { updateState = e; activeVersion = e.version; }
+  return e;
+}
+function newsBetween(all, de, a) {
+  const out = [];
+  Object.keys(all || {}).filter(v => compareVersions(v, de) > 0 && compareVersions(v, a) <= 0).sort(compareVersions)
+    .forEach(v => (Array.isArray(all[v]) ? all[v] : []).forEach(t => { if (t && !out.includes(t)) out.push(t); }));
+  return out.length ? out : ['Petites corrections et améliorations.'];
+}
+function setUpdateStatusText(t) { if (!isUpdateReady()) $('#updStatus').textContent = t; }
+function renderUpdateStatus() {
+  const ready = isUpdateReady();
+  $('#ver').textContent = $('#verLbl').textContent = 'Version ' + runningVersion;
+  const b = $('#updBtn'); b.classList.toggle('pri', ready); b.textContent = ready ? 'Installer' : 'Vérifier';
+  b.onclick = ready ? openUpdateNews : checkForUpdate;
+  $('#dataBtn').classList.toggle('has-update', ready);
+  $('#dataBtn').setAttribute('aria-label', ready ? 'Données et version, mise à jour disponible' : 'Données hors ligne');
+  if (ready) $('#updStatus').textContent = 'Mise à jour téléchargée : version ' + activeVersion;
+  clearTimeout(newsTimer); newsTimer = setTimeout(maybeShowUpdateNews, 1200);
+}
+// La fenêtre s'ouvre d'elle-même une seule fois par version, et seulement sur l'écran d'accueil :
+// jamais pendant une observation. Ensuite, seuls la pastille et le bouton « Installer » la rouvrent.
+function maybeShowUpdateNews() {
+  if (S.started || newsOpen || !updateState || !isUpdateReady()) return;
+  let seen = null; try { seen = localStorage.getItem(UPDATE_SEEN_KEY); } catch (e) {}
+  if (seen === activeVersion) return;
+  lsSet(UPDATE_SEEN_KEY, activeVersion);
+  openUpdateNews();
+}
+async function openUpdateNews() {
+  if (newsOpen) return;
+  newsOpen = true;
+  try {
+    if (!updateState || updateState.version !== activeVersion) await refreshUpdateState();
+    if (!updateState) return applyUpdate();
+    $('#newsText').textContent = `La version ${activeVersion} est prête. Voici ce qui change\u00a0:`;
+    const ul = $('#newsList'); ul.textContent = '';
+    for (const t of newsBetween(updateState.nouveautes, runningVersion, activeVersion)) { const li = document.createElement('li'); li.textContent = t; ul.append(li); }
+    $('#news').hidden = false;
+    const ok = await new Promise(res => { $('#newsOk').onclick = () => res(true); $('#newsLater').onclick = () => res(false); });
+    $('#news').hidden = true;
+    if (ok) return applyUpdate();
+  } finally { newsOpen = false; }
+}
+async function checkForUpdate() {
+  if (!('serviceWorker' in navigator)) { setUpdateStatusText('Mises à jour indisponibles sur ce navigateur.'); return; }
+  setUpdateStatusText('Vérification…');
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) { setUpdateStatusText("Mode hors ligne pas encore installé : relance l'application."); return; }
+    lastUpdateCheck = Date.now();
+    await reg.update();
+    if (reg.installing || reg.waiting) setUpdateStatusText('Téléchargement de la mise à jour…'); // SW_ACTIVATED suivra
+    else { const t = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); setUpdateStatusText(`À jour · vérifié à ${t}`); }
+  } catch (e) { setUpdateStatusText('Vérification impossible : ' + (e.message || e.name || 'erreur inconnue')); }
+}
+async function applyUpdate() {
+  try { lsSet('bv.manYaw', S.manYaw + S.autoYaw); lsSet('bv.manPitch', S.manPitch + S.autoPitch); lsSet('bv.fov', S.fov); } catch (e) {}
+  if (updateState) await swAsk('ACCEPTER', 4000);
+  location.reload();
+}
+renderUpdateStatus();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.addEventListener('message', e => {
+    const d = e.data; if (!d || d.type !== 'SW_ACTIVATED' || typeof d.version !== 'string') return;
+    activeVersion = d.version; refreshUpdateState().then(renderUpdateStatus);
+  });
+  navigator.serviceWorker.addEventListener('controllerchange', () => refreshUpdateState().then(e => { if (e) renderUpdateStatus(); }));
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { lastUpdateCheck = Date.now(); reg.update().catch(() => {}); }).catch(() => {});
+  refreshUpdateState().then(e => { if (e) renderUpdateStatus(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || Date.now() - lastUpdateCheck < UPDATE_CHECK_MIN_MS) return;
+    lastUpdateCheck = Date.now();
+    navigator.serviceWorker.getRegistration().then(reg => reg && reg.update()).catch(() => {});
+  });
+}
 if (qs.get('demo') === '1') begin(true);
 window.__bv = S; window.__bvCompute = computeSkyline;
 requestAnimationFrame(frame);
