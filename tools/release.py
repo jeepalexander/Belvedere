@@ -48,7 +48,8 @@ def vstr(v):
 
 
 def version_manifeste(texte):
-    return vtuple(json.loads(texte)['version'])
+    v = json.loads(texte).get('version')
+    return vtuple(v) if v else (0, 0, 0)  # main d'avant le versionnement : pas de numéro dans le manifeste
 
 
 def recuperer_dev():

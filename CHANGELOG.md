@@ -4,6 +4,12 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.4.2] - 2026-12-10
+### Divers (co-auteur : Claude)
+- Outil de publication : tolère une production sans numéro dans le manifeste
+
+---
+
 ## [0.4.1] - 2026-12-10
 ### Divers (co-auteur : Claude)
 - Outil de publication tools/release.py et règles de versionnement (branche dev, production après accord)
