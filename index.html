@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0c1624">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>Belvédère</title>
+<style>
+:root{--ink:#fff;--glass:rgba(12,22,36,.66);--line:rgba(255,255,255,.7);--ok:#7ee0a0;--warn:#ffc857}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0c1624;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer}
+#stage,#cam,#bg,#ov{position:fixed;inset:0;width:100%;height:100%}
+#cam{object-fit:cover;background:#0c1624}
+#bg{display:none}
+#ov{touch-action:none}
+.glass{background:var(--glass);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 12px) 12px 0;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;pointer-events:none}
+#top>*{pointer-events:auto}
+.chip{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;font-size:13px;line-height:1.2}
+.dot{width:8px;height:8px;border-radius:50%;background:#888;flex:none}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}
+.rb{width:44px;height:44px;border-radius:50%;border:1.5px solid rgba(255,255,255,.6);display:flex;align-items:center;justify-content:center;padding:0;background:var(--glass)}
+.rb svg{width:22px;height:22px}
+.rb.on{background:rgba(255,200,87,.25);border-color:var(--warn);color:var(--warn)}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:24px 24px calc(env(safe-area-inset-bottom) + 22px);display:flex;align-items:center;justify-content:space-between;background:linear-gradient(to top,rgba(8,14,24,.85),rgba(8,14,24,0))}
+#shutter{width:74px;height:74px;border-radius:50%;border:4px solid #fff;background:rgba(255,255,255,.15);padding:0;display:flex;align-items:center;justify-content:center}
+#shutter span{width:52px;height:52px;border-radius:50%;background:#fff;display:block}
+#dataBtn{color:var(--warn)}#dataBtn.ok{color:var(--ok)}
+#lockWrap{position:fixed;right:14px;bottom:calc(env(safe-area-inset-bottom) + 128px);width:132px;height:132px}
+#lockWrap .arr{position:absolute;width:44px;height:44px;border-radius:50%;border:1.5px solid rgba(255,255,255,.75);background:var(--glass);display:none;align-items:center;justify-content:center;padding:0}
+#lockWrap.open .arr{display:flex}
+#lockWrap .arr svg{width:20px;height:20px}
+#aUp{left:44px;top:0}#aDown{left:44px;bottom:0}#aLeft{left:0;top:44px}#aRight{right:0;top:44px}
+#lock{position:absolute;left:34px;top:34px;width:64px;height:64px;border-radius:50%;border:2px solid #fff;background:var(--glass);padding:0;display:flex;align-items:center;justify-content:center}
+#lockWrap.open #lock{left:44px;top:44px;width:44px;height:44px;border-color:var(--warn);color:var(--warn)}
+#lock svg{width:26px;height:26px}
+#lockWrap.open #lock svg{width:20px;height:20px}
+#tune{position:fixed;left:14px;bottom:calc(env(safe-area-inset-bottom) + 138px);padding:8px 10px;border-radius:16px;display:flex;flex-direction:column;gap:8px;font-size:13px;max-width:200px}
+#tune .row{display:flex;align-items:center;gap:8px}
+#tune button{min-width:40px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.08);padding:0 10px}
+#hint{position:fixed;left:14px;right:160px;top:calc(env(safe-area-inset-top) + 66px);font-size:13px;padding:8px 12px;border-radius:14px}
+.sheet{position:fixed;inset:0;background:rgba(6,10,18,.94);display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 14px);overflow:auto;touch-action:pan-y;z-index:5}
+.sheet[hidden],#start[hidden],#tune[hidden],#hint[hidden]{display:none}
+.sheet h2{margin:4px 0 10px;font-size:18px}
+.sheet .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:8px 0}
+.btn{border:1px solid rgba(255,255,255,.55);background:rgba(255,255,255,.08);border-radius:14px;padding:12px 16px;min-height:46px;font-size:15px}
+.btn.pri{background:#fff;color:#0c1624;border-color:#fff;font-weight:600}
+.btn.sel{border-color:var(--warn);color:var(--warn)}
+#cardPrev{max-width:100%;max-height:56vh;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+#sheet input[type=text]{width:100%;max-width:420px;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.08);color:#fff;font-size:16px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;width:100%;max-width:720px}
+#grid figure{margin:0;background:#1a2433;border-radius:8px;padding:8px}
+#grid img{width:100%;border-radius:4px;display:block}
+#grid .row{margin:6px 0 0}
+#grid .btn{padding:6px 10px;min-height:36px;font-size:13px}
+#start{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;background:linear-gradient(#10233d,#2f5a88 55%,#d7a27c)}
+#start h1{margin:0;font-size:34px;letter-spacing:.02em}
+#start p{margin:0;max-width:330px;font-size:15px;line-height:1.45;opacity:.92}
+#start .btn{min-width:240px}
+#msg{min-height:20px;font-size:13px;color:#ffe3a3;max-width:330px}
+#dataPanel p{max-width:420px;font-size:14px;line-height:1.45}
+progress{width:100%;max-width:420px}
+</style>
+</head>
+<body>
+<div id="stage">
+  <video id="cam" playsinline muted autoplay></video>
+  <canvas id="bg"></canvas>
+  <canvas id="ov"></canvas>
+</div>
+
+<div id="top">
+  <div class="chip glass" id="chipAuto"><span class="dot" id="dotAuto"></span><span id="txtAuto">Recalage auto</span></div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <div class="chip glass" id="chipPos">—</div>
+    <button class="rb" id="albumBtn" aria-label="Ouvrir l'album de cartes postales"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></button>
+  </div>
+</div>
+<div id="hint" class="glass" hidden>Cadenas ouvert : fais glisser le profil sur le paysage (ou utilise les flèches), puis referme le cadenas.</div>
+
+<div id="tune" class="glass" hidden>
+  <div class="row"><span>Champ</span><button id="fovMinus" aria-label="Réduire le champ de vision">−</button><b id="fovVal">65°</b><button id="fovPlus" aria-label="Augmenter le champ de vision">+</button></div>
+  <div class="row"><button id="resetOff">Remettre à zéro</button></div>
+</div>
+
+<div id="lockWrap">
+  <button class="arr" id="aUp" aria-label="Monter le profil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>
+  <button class="arr" id="aDown" aria-label="Descendre le profil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+  <button class="arr" id="aLeft" aria-label="Décaler le profil vers la gauche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <button class="arr" id="aRight" aria-label="Décaler le profil vers la droite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+  <button id="lock" aria-label="Déverrouiller le recalage manuel" aria-pressed="false">
+    <svg id="lockIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+  </button>
+</div>
+
+<div id="bar">
+  <button class="rb" id="gpxBtn" aria-label="Afficher ou masquer le tracé GPX"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6"/></svg></button>
+  <button id="shutter" aria-label="Créer une carte postale"><span></span></button>
+  <button class="rb" id="dataBtn" aria-label="Données hors ligne"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v10"/><path d="M8 11l4 4 4-4"/><path d="M5 19h14"/></svg></button>
+</div>
+
+<div id="sheet" class="sheet" hidden>
+  <h2>Carte postale</h2>
+  <canvas id="cardPrev"></canvas>
+  <div class="row">
+    <button class="btn" id="optBw" aria-pressed="false">Noir et blanc</button>
+    <button class="btn sel" id="optNames" aria-pressed="true">Noms</button>
+  </div>
+  <input type="text" id="placeIn" placeholder="Lieu (facultatif)" aria-label="Lieu">
+  <div class="row">
+    <button class="btn pri" id="shareBtn">Partager</button>
+    <button class="btn" id="saveBtn">Garder dans l'album</button>
+    <button class="btn" id="closeSheet">Fermer</button>
+  </div>
+  <div id="sheetMsg" style="font-size:13px;min-height:18px"></div>
+</div>
+
+<div id="album" class="sheet" hidden>
+  <h2>Album</h2>
+  <div id="grid"></div>
+  <div class="row"><button class="btn" id="closeAlbum">Fermer</button></div>
+</div>
+
+<div id="dataPanel" class="sheet" hidden>
+  <h2>Données hors ligne</h2>
+  <p id="dataInfo"></p>
+  <progress id="prog" value="0" max="1" hidden></progress>
+  <div class="row">
+    <button class="btn pri" id="dlHere">Mettre à jour ici (60 km)</button>
+    <button class="btn" id="dlGpx" hidden>Télécharger autour du tracé</button>
+  </div>
+  <div class="row">
+    <button class="btn" id="impGpx">Importer un tracé GPX</button>
+    <button class="btn" id="clrGpx" hidden>Retirer le tracé</button>
+  </div>
+  <p id="dataMsg" style="color:#ffe3a3"></p>
+  <div class="row"><button class="btn" id="closeData">Fermer</button></div>
+</div>
+<input type="file" id="gpxIn" accept=".gpx,application/gpx+xml,text/xml,application/xml" hidden>
+
+<div id="start">
+  <h1>Belvédère</h1>
+  <p>Lève ton téléphone vers les montagnes : la ligne de crête et le nom des sommets s'affichent sur l'image de la caméra.</p>
+  <button class="btn pri" id="goBtn">Commencer</button>
+  <button class="btn" id="demoBtn">Voir la démo (sans caméra)</button>
+  <div id="msg" role="status"></div>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const D2R = Math.PI / 180, RE = 6371000;
+const qs = new URLSearchParams(location.search);
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+/* ---------- état ---------- */
+const S = {
+  demo: false, started: false,
+  lat: null, lon: null, gpsAlt: null, h0: null, moved: null,
+  ori: null, haveAbs: false, compass: null, iosYaw: 0, rawBasis: null,
+  basis: { r: [1, 0, 0], u: [0, 0, 1], f: [0, 1, 0] },
+  manYaw: +(lsGet('bv.manYaw') || 0), manPitch: +(lsGet('bv.manPitch') || 0),
+  autoYaw: 0, autoPitch: 0, autoOk: false, autoAt: 0,
+  fov: +(lsGet('bv.fov') || 65),
+  locked: true, showGpx: false, gpx: null, gpxPts: null,
+  prof: null, peaks: new Map(), vis: [], dataOk: false,
+  demoHeading: 0, demoPitch: 2, demoTrueYaw: 2.5, demoTruePitch: -1.2
+};
+const N = 1440;
+
+/* ---------- relief (MNT) ---------- */
+const DEMZ = 10;
+const DEM = {
+  tiles: new Map(), demo: false,
+  xy(lat, lon) {
+    const n = 2 ** DEMZ, s = Math.sin(lat * D2R);
+    return [(lon + 180) / 360 * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n];
+  },
+  px(gx, gy) {
+    const t = this.tiles.get((gx >> 8) * 2048 + (gy >> 8));
+    return t ? t[(gy & 255) * 256 + (gx & 255)] : NaN;
+  },
+  get(lat, lon) {
+    if (this.demo) return demoElev(lat, lon);
+    const [tx, ty] = this.xy(lat, lon);
+    const px = tx * 256 - 0.5, py = ty * 256 - 0.5;
+    const x0 = Math.floor(px), y0 = Math.floor(py), fx = px - x0, fy = py - y0;
+    const a = this.px(x0, y0), b = this.px(x0 + 1, y0), c = this.px(x0, y0 + 1), d = this.px(x0 + 1, y0 + 1);
+    return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
+  }
+};
+
+/* relief fictif pour la démo */
+const DEMO_BASE = { lat: 45.9, lon: 6.9 };
+const demoPeaksDef = [
+  ["Dent des Corbeaux", 7.5, -2.7, 2590, 1.3],
+  ["Aiguille Rouge", 15.8, -2.5, 3570, 2.0],
+  ["Pic de l'Aube", 13.0, 0.7, 3300, 1.8],
+  ["Grande Aiguille Bleue", 23.3, -5.8, 4260, 2.5],
+  ["Mont Argentier", 37.4, 6.6, 4450, 3.0],
+  ["Dôme du Levant", 19.1, 5.8, 3720, 2.4],
+  ["Aiguille du Silence", 26.3, 12.3, 4290, 3.0],
+  ["Pointe Cristal", 27.9, -13.6, 4240, 3.0]
+];
+function demoElev(lat, lon) {
+  const ny = (lat - DEMO_BASE.lat) * 111.2, nx = (lon - DEMO_BASE.lon) * 111.2 * Math.cos(DEMO_BASE.lat * D2R);
+  let h = 900;
+  for (const p of demoPeaksDef) {
+    const d = Math.hypot(nx - p[2], ny - p[1]);
+    h += (p[3] - 900) * Math.exp(-Math.pow(d / p[4], 1.45));
+  }
+  const rg = (a, b, f) => 1 - Math.abs(Math.sin(nx * a + ny * b + f));
+  const ridge = 0.5 * rg(2.1, 1.3, 0.4) + 0.3 * rg(5.3, -3.1, 1.7) + 0.2 * rg(11, 7.7, 0.9);
+  return 700 + (h - 700) * (0.82 + 0.36 * ridge);
+}
+function demoPeakList() {
+  return demoPeaksDef.map((p, i) => {
+    const lat = DEMO_BASE.lat + p[1] / 111.2, lon = DEMO_BASE.lon + p[2] / (111.2 * Math.cos(DEMO_BASE.lat * D2R));
+    return { id: 'd' + i, name: p[0], ele: Math.round(demoElev(lat, lon) / 10) * 10, lat, lon };
+  });
+}
+
+function tileRange(lat, lon, km) {
+  const dLat = km / 111.2, dLon = km / (111.2 * Math.cos(lat * D2R));
+  const [x0, y0] = DEM.xy(lat + dLat, lon - dLon), [x1, y1] = DEM.xy(lat - dLat, lon + dLon);
+  return { x0: Math.max(0, Math.floor(x0)), x1: Math.min(1023, Math.floor(x1)), y0: Math.max(0, Math.floor(y0)), y1: Math.min(1023, Math.floor(y1)) };
+}
+async function getResp(url, net) {
+  let c = null;
+  try { c = await caches.open('belvedere-data'); const m = await c.match(url); if (m) return m; } catch (e) { c = null; }
+  if (!net) return null;
+  const r = await fetch(url, { mode: 'cors' });
+  if (!r.ok) return null;
+  if (c) { try { await c.put(url, r.clone()); } catch (e) {} }
+  return r;
+}
+async function loadTile(x, y, net) {
+  const k = x * 2048 + y;
+  if (DEM.tiles.has(k)) return true;
+  try {
+    const r = await getResp(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${DEMZ}/${x}/${y}.png`, net);
+    if (!r) return false;
+    const bmp = await createImageBitmap(await r.blob());
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+    const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(bmp, 0, 0);
+    const d = cx.getImageData(0, 0, 256, 256).data, a = new Float32Array(65536);
+    for (let i = 0; i < 65536; i++) a[i] = d[4 * i] * 256 + d[4 * i + 1] + d[4 * i + 2] / 256 - 32768;
+    DEM.tiles.set(k, a);
+    return true;
+  } catch (e) { return false; }
+}
+async function ensureTiles(r, net, onProg) {
+  const todo = [];
+  for (let x = r.x0; x <= r.x1; x++) for (let y = r.y0; y <= r.y1; y++) if (!DEM.tiles.has(x * 2048 + y)) todo.push([x, y]);
+  let done = 0, fail = 0;
+  const worker = async () => {
+    while (todo.length) {
+      const [x, y] = todo.pop();
+      if (!(await loadTile(x, y, net))) fail++;
+      done++; if (onProg) onProg(done, done + todo.length);
+    }
+  };
+  const total = todo.length;
+  await Promise.all(Array.from({ length: 6 }, worker));
+  return { total, fail };
+}
+
+/* ---------- sommets (OpenStreetMap) ---------- */
+function addPeaks(list) {
+  for (const e of list || []) {
+    if (!e.tags || !e.tags.name) continue;
+    const ele = parseFloat(String(e.tags.ele).replace(',', '.'));
+    if (!isFinite(ele)) continue;
+    S.peaks.set(e.id, { id: e.id, name: e.tags.name, ele, lat: e.lat, lon: e.lon });
+  }
+}
+async function loadPeaksCache() {
+  try {
+    const c = await caches.open('belvedere-peaks');
+    for (const k of await c.keys()) { const r = await c.match(k); addPeaks((await r.json()).elements); }
+  } catch (e) {}
+}
+async function fetchPeaks(lat, lon, km) {
+  const dLat = km / 111.2, dLon = km / (111.2 * Math.cos(lat * D2R));
+  const b = [lat - dLat, lon - dLon, lat + dLat, lon + dLon].map(v => v.toFixed(3));
+  const q = `[out:json][timeout:90];node["natural"="peak"]["name"]["ele"~"^[0-9]{3,4}"](${b.join(',')});out;`;
+  const r = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q) });
+  if (!r.ok) throw new Error('Overpass ' + r.status);
+  const j = await r.json();
+  addPeaks(j.elements);
+  try { const c = await caches.open('belvedere-peaks'); await c.put(new Request('https://belvedere.local/peaks/' + b.join('_')), new Response(JSON.stringify({ elements: j.elements }))); } catch (e) {}
+}
+
+/* ---------- profil de crête ---------- */
+function computeSkyline() {
+  if (S.lat == null) return;
+  const g = DEM.get(S.lat, S.lon);
+  S.h0 = (isFinite(g) ? g : (S.gpsAlt || 0)) + 1.7;
+  const cos0 = Math.cos(S.lat * D2R), prof = new Float32Array(N), maxM = 80000;
+  for (let i = 0; i < N; i++) {
+    const az = i * 2 * Math.PI / N, sa = Math.sin(az), ca = Math.cos(az);
+    let best = -90;
+    for (let d = 150; d <= maxM; d += Math.max(60, d * 0.015)) {
+      const h = DEM.get(S.lat + ca * d / RE / D2R, S.lon + sa * d / (RE * cos0) / D2R);
+      if (!isFinite(h)) continue;
+      const a = Math.atan2(h - S.h0 - d * d / (2 * RE) * 0.87, d) / D2R;
+      if (a > best) best = a;
+    }
+    prof[i] = best;
+  }
+  S.prof = prof;
+  computePeaks();
+  S.moved = { lat: S.lat, lon: S.lon };
+  S.dataOk = isFinite(g);
+}
+function horizonAt(az) {
+  const f = ((az % 360) + 360) % 360 / 360 * N, i = Math.floor(f) % N, j = (i + 1) % N, t = f - Math.floor(f);
+  return S.prof[i] * (1 - t) + S.prof[j] * t;
+}
+function bearing(lat, lon) {
+  const cos0 = Math.cos(S.lat * D2R);
+  const dy = (lat - S.lat) * D2R * RE, dx = (lon - S.lon) * D2R * RE * cos0;
+  return { az: (Math.atan2(dx, dy) / D2R + 360) % 360, d: Math.hypot(dx, dy) };
+}
+function computePeaks() {
+  const out = [];
+  for (const p of S.peaks.values()) {
+    const b = bearing(p.lat, p.lon);
+    if (b.d < 400 || b.d > 100000) continue;
+    const ang = Math.atan2(p.ele - S.h0 - b.d * b.d / (2 * RE) * 0.87, b.d) / D2R;
+    if (ang < horizonAt(b.az) - 0.3) continue;
+    out.push({ name: p.name, ele: p.ele, az: b.az, d: b.d, ang, score: p.ele - 8 * b.d / 1000 });
+  }
+  out.sort((a, b) => b.score - a.score);
+  S.vis = out.slice(0, 200);
+  if (S.gpxPts) computeGpx();
+}
+function computeGpx() {
+  S.gpxProj = S.gpxPts.map(p => {
+    const b = bearing(p.lat, p.lon);
+    let e = p.ele;
+    if (!isFinite(e)) { const g = DEM.get(p.lat, p.lon); e = isFinite(g) ? g : S.h0; }
+    const ang = Math.atan2(e + 2 - S.h0 - b.d * b.d / (2 * RE) * 0.87, Math.max(b.d, 30)) / D2R;
+    return { az: b.az, d: b.d, ang, hid: ang < horizonAt(b.az) - 0.4 };
+  });
+}
+
+/* ---------- orientation / projection ---------- */
+function basisFromOri(o) {
+  const a = o.a * D2R, b = o.b * D2R, g = o.g * D2R;
+  const cA = Math.cos(a), sA = Math.sin(a), cB = Math.cos(b), sB = Math.sin(b), cG = Math.cos(g), sG = Math.sin(g);
+  return {
+    r: [cA * cG - sA * sB * sG, cG * sA + cA * sB * sG, -cB * sG],
+    u: [-cB * sA, cA * cB, sB],
+    f: [-(cG * sA * sB + cA * sG), -(sA * sG - cA * cG * sB), -(cB * cG)]
+  };
+}
+function basisDemo() {
+  const h = S.demoHeading * D2R, p = S.demoPitch * D2R;
+  return {
+    r: [Math.cos(h), -Math.sin(h), 0],
+    u: [-Math.sin(h) * Math.sin(p), -Math.cos(h) * Math.sin(p), Math.cos(p)],
+    f: [Math.sin(h) * Math.cos(p), Math.cos(h) * Math.cos(p), Math.sin(p)]
+  };
+}
+function norm(v) { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }
+function updateBasis() {
+  let raw = null;
+  if (S.demo) raw = basisDemo();
+  else if (S.ori) raw = basisFromOri(S.ori);
+  if (!raw) return;
+  if (!S.demo && S.compass != null) {
+    const hRel = Math.atan2(raw.f[0], raw.f[1]) / D2R;
+    if (Math.abs(raw.f[2]) < 0.85) {
+      const diff = ((S.compass - hRel) % 360 + 540) % 360 - 180;
+      if (!S.iosYawInit) { S.iosYaw = diff; S.iosYawInit = true; }
+      else S.iosYaw += (((diff - S.iosYaw) + 540) % 360 - 180) * 0.08;
+    }
+  }
+  const k = S.demo ? 1 : 0.4, b = S.basis;
+  for (const key of ['r', 'u', 'f']) b[key] = norm(b[key].map((v, i) => v + (raw[key][i] - v) * k));
+}
+function frameSrc() {
+  if (S.demo) return { el: $('#bg'), w: $('#bg').width, h: $('#bg').height };
+  const v = $('#cam');
+  return v.readyState >= 2 && v.videoWidth ? { el: v, w: v.videoWidth, h: v.videoHeight } : null;
+}
+function projector(W, H, over) {
+  const src = frameSrc() || { w: W, h: H };
+  const sw = Math.min(src.w, src.h), sh = Math.max(src.w, src.h);
+  const scale = Math.max(W / sw, H / sh), f = (sh * scale / 2) / Math.tan(S.fov * D2R / 2);
+  const B = S.basis;
+  const c = over ? over.c : S.manYaw + S.autoYaw + S.iosYaw, p = over ? over.p : S.manPitch + S.autoPitch;
+  return {
+    f,
+    P(az, el) {
+      const a = (az - c) * D2R, e = (el + p) * D2R, ce = Math.cos(e);
+      const x = Math.sin(a) * ce, y = Math.cos(a) * ce, z = Math.sin(e);
+      const zc = x * B.f[0] + y * B.f[1] + z * B.f[2];
+      if (zc <= 0.05) return null;
+      return [W / 2 + f * (x * B.r[0] + y * B.r[1] + z * B.r[2]) / zc, H / 2 - f * (x * B.u[0] + y * B.u[1] + z * B.u[2]) / zc];
+    }
+  };
+}
+
+/* ---------- dessin ---------- */
+function drawCover(ctx, el, sw, sh, W, H) {
+  const s = Math.max(W / sw, H / sh), w = sw * s, h = sh * s;
+  ctx.drawImage(el, (W - w) / 2, (H - h) / 2, w, h);
+}
+function drawOverlay(ctx, W, H, o) {
+  const u = W / 390, pr = projector(W, H), P = pr.P;
+  const col = o.mono ? '#ffffff' : '#ffffff', sub = o.mono ? '#e6e6e6' : '#dbe6f2';
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (S.prof) {
+    const path = new Path2D(); let pen = false;
+    for (let i = 0; i <= N; i++) {
+      const pt = P(i * 360 / N, S.prof[i % N]);
+      if (!pt || Math.abs(pt[0]) > W * 3) { pen = false; continue; }
+      if (pen) path.lineTo(pt[0], pt[1]); else { path.moveTo(pt[0], pt[1]); pen = true; }
+    }
+    ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = (o.lw || 1.6) * u + 2 * u; ctx.stroke(path);
+    ctx.strokeStyle = col; ctx.lineWidth = (o.lw || 1.6) * u; ctx.stroke(path);
+  }
+  if (o.gpx && S.gpxProj) {
+    ctx.lineWidth = 3 * u;
+    let prev = null;
+    for (const g of S.gpxProj) {
+      if (g.d > 25000) { prev = null; continue; }
+      const pt = P(g.az, g.ang);
+      if (pt && prev && Math.abs(pt[0] - prev.pt[0]) < W) {
+        ctx.setLineDash(g.hid && prev.hid ? [5 * u, 5 * u] : []);
+        ctx.strokeStyle = o.mono ? '#fff' : '#ffc857'; ctx.globalAlpha = g.hid && prev.hid ? 0.55 : 1;
+        ctx.beginPath(); ctx.moveTo(prev.pt[0], prev.pt[1]); ctx.lineTo(pt[0], pt[1]); ctx.stroke();
+      }
+      prev = pt ? { pt, hid: g.hid } : null;
+    }
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
+  if (o.names !== false && S.vis.length) {
+    const boxes = []; let placed = 0;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    for (const p of S.vis) {
+      if (placed >= 14) break;
+      const pt = P(p.az, p.ang);
+      if (!pt || pt[0] < 10 * u || pt[0] > W - 10 * u || pt[1] < 60 * u || pt[1] > H) continue;
+      ctx.font = `600 ${12 * u}px system-ui,sans-serif`;
+      const label = p.name, alt = `${Math.round(p.ele).toLocaleString('fr-FR')} m · ${(p.d / 1000).toFixed(p.d < 10000 ? 1 : 0)} km`;
+      const w = Math.max(ctx.measureText(label).width, ctx.measureText(alt).width) + 8 * u;
+      const x = Math.min(Math.max(pt[0], w / 2 + 4 * u), W - w / 2 - 4 * u);
+      let spot = null;
+      for (let lv = 0; lv < 5 && !spot; lv++) {
+        const yb = pt[1] - 22 * u - lv * 34 * u;
+        if (yb - 28 * u < 56 * u) break;
+        const box = [x - w / 2, yb - 28 * u, x + w / 2, yb + 4 * u];
+        if (!boxes.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) spot = { yb, box };
+      }
+      if (!spot) continue;
+      boxes.push(spot.box); placed++;
+      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = u;
+      ctx.beginPath(); ctx.moveTo(pt[0], pt[1] - 4 * u); ctx.lineTo(pt[0], spot.yb + 5 * u); ctx.stroke();
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(pt[0], pt[1], 2.6 * u, 0, 7); ctx.fill();
+      ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(8,20,36,.6)';
+      ctx.font = `600 ${12 * u}px system-ui,sans-serif`; ctx.strokeText(label, x, spot.yb - 12 * u); ctx.fillStyle = col; ctx.fillText(label, x, spot.yb - 12 * u);
+      ctx.font = `${10.5 * u}px system-ui,sans-serif`; ctx.strokeText(alt, x, spot.yb); ctx.fillStyle = sub; ctx.fillText(alt, x, spot.yb);
+    }
+  }
+}
+function drawDemoScene() {
+  const cv = $('#bg'), W = cv.width, H = cv.height, cx = cv.getContext('2d');
+  const sky = cx.createLinearGradient(0, 0, 0, H * 0.62);
+  sky.addColorStop(0, '#10233d'); sky.addColorStop(0.55, '#2f5a88'); sky.addColorStop(1, '#d7a27c');
+  cx.fillStyle = sky; cx.fillRect(0, 0, W, H);
+  const pr = projector(W, H, { c: S.demoTrueYaw, p: S.demoTruePitch });
+  const pts = [];
+  const i0 = Math.round(((Math.atan2(S.basis.f[0], S.basis.f[1]) / D2R + 180 + 360) % 360) / 360 * N);
+  for (let k = 0; k <= N; k++) { const i = (i0 + k) % N, pt = pr.P(i * 360 / N, S.prof ? S.prof[i] : -5); if (pt && Math.abs(pt[0]) < W * 2) pts.push(pt); else if (pts.length) pts.push(null); }
+  const g = cx.createLinearGradient(0, H * 0.25, 0, H);
+  g.addColorStop(0, '#6f7e96'); g.addColorStop(0.35, '#3d4a60'); g.addColorStop(1, '#1d2736');
+  cx.fillStyle = g;
+  let run = [];
+  const flush = () => { if (run.length > 1) { cx.beginPath(); cx.moveTo(run[0][0], H); for (const p of run) cx.lineTo(p[0], p[1]); cx.lineTo(run[run.length - 1][0], H); cx.closePath(); cx.fill(); } run = []; };
+  for (const p of pts) { if (p) run.push(p); else flush(); } flush();
+  const fg = cx.createLinearGradient(0, H * 0.78, 0, H); fg.addColorStop(0, 'rgba(15,22,32,0)'); fg.addColorStop(1, 'rgba(15,22,32,.9)');
+  cx.fillStyle = fg; cx.fillRect(0, H * 0.78, W, H * 0.22);
+}
+
+/* ---------- recalage automatique par l'image ---------- */
+const AA = { cv: document.createElement('canvas'), cx: null };
+function autoAlign() {
+  const src = frameSrc(); if (!src || !S.prof) return;
+  const W = innerWidth, H = innerHeight, w = 96, h = Math.round(w * H / W);
+  AA.cv.width = w; AA.cv.height = h;
+  const cx = AA.cx || (AA.cx = AA.cv.getContext('2d', { willReadFrequently: true }));
+  drawCover(cx, src.el, src.w, src.h, w, h);
+  const d = cx.getImageData(0, 0, w, h).data, L = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) L[i] = 0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2];
+  const yDet = new Float32Array(w).fill(NaN);
+  for (let x = 0; x < w; x++) {
+    for (let y = 2; y < h * 0.9; y++) {
+      const up = (L[(y - 2) * w + x] + L[(y - 1) * w + x]) / 2, dn = (L[(y + 1) * w + x] + L[(y + 2) * w + x]) / 2;
+      if (Math.abs(up - dn) > 22) { yDet[x] = y; break; }
+    }
+  }
+  const pr = projector(w, h), yPred = new Float32Array(w).fill(NaN);
+  let prev = null;
+  for (let i = 0; i <= N; i++) {
+    const pt = pr.P(i * 360 / N, S.prof[i % N]);
+    if (pt && prev && Math.abs(pt[0] - prev[0]) < w) {
+      const x0 = Math.round(Math.min(pt[0], prev[0])), x1 = Math.round(Math.max(pt[0], prev[0]));
+      for (let x = Math.max(0, x0); x <= Math.min(w - 1, x1); x++) {
+        const t = x1 === x0 ? 0 : (x - prev[0]) / (pt[0] - prev[0]), y = prev[1] + (pt[1] - prev[1]) * Math.min(Math.max(t, 0), 1);
+        if (!(yPred[x] <= y)) yPred[x] = y;
+      }
+    }
+    prev = pt;
+  }
+  const R = Math.round(Math.min(w * 0.18, 5 * pr.f * D2R)), Ry = Math.round(Math.min(h * 0.12, 4 * pr.f * D2R));
+  const cost = (dx, dy) => {
+    let s = 0, n = 0;
+    for (let x = 0; x < w; x++) {
+      const xp = x - dx; if (xp < 0 || xp >= w) continue;
+      if (isNaN(yDet[x]) || isNaN(yPred[xp])) continue;
+      s += Math.min(Math.abs(yDet[x] - (yPred[xp] + dy)), 12); n++;
+    }
+    return n >= w * 0.3 ? s / n : Infinity;
+  };
+  let best = Infinity, bx = 0, by = 0;
+  for (let dx = -R; dx <= R; dx++) for (let dy = -Ry; dy <= Ry; dy++) { const c = cost(dx, dy); if (c < best) { best = c; bx = dx; by = dy; } }
+  S.autoOk = best < 4.5; S.autoAt = performance.now();
+  if (S.autoOk) {
+    const ppd = pr.f * D2R;
+    S.autoYaw = Math.max(-10, Math.min(10, S.autoYaw - 0.4 * bx / ppd));
+    S.autoPitch = Math.max(-8, Math.min(8, S.autoPitch - 0.4 * by / ppd));
+  }
+}
+
+/* ---------- boucle principale ---------- */
+const ov = $('#ov'), octx = ov.getContext('2d');
+let dpr = 1;
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  ov.width = innerWidth * dpr; ov.height = innerHeight * dpr;
+  const bg = $('#bg'); bg.width = innerWidth; bg.height = innerHeight;
+}
+addEventListener('resize', resize); resize();
+function frame() {
+  requestAnimationFrame(frame);
+  if (!S.started) return;
+  updateBasis();
+  if (S.demo) drawDemoScene();
+  octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  octx.clearRect(0, 0, innerWidth, innerHeight);
+  drawOverlay(octx, innerWidth, innerHeight, { gpx: S.showGpx });
+}
+setInterval(() => {
+  if (!S.started) return;
+  const now = performance.now();
+  if (S.locked && S.prof && now - S.autoAt > 650) autoAlign();
+  const fresh = now - S.autoAt < 2500 && S.autoOk;
+  $('#dotAuto').className = 'dot ' + (S.locked ? (fresh ? 'ok' : 'warn') : '');
+  $('#txtAuto').textContent = !S.locked ? 'Recalage manuel' : fresh ? 'Recalage auto actif' : 'Gyroscope seul (ciel peu net)';
+  $('#dataBtn').classList.toggle('ok', S.dataOk);
+  const h = Math.round(((Math.atan2(S.basis.f[0], S.basis.f[1]) / D2R + (S.manYaw + S.autoYaw + S.iosYaw)) + 720) % 360);
+  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+  $('#chipPos').textContent = S.lat == null ? 'Recherche GPS…' : `Cap ${h}° ${dirs[Math.round(h / 45) % 8]} · ${Math.round(S.h0 || 0).toLocaleString('fr-FR')} m`;
+}, 250);
+
+/* ---------- capteurs ---------- */
+function onOrient(e) {
+  if (e.alpha == null) return;
+  if (e.type === 'deviceorientationabsolute') S.haveAbs = true;
+  else if (S.haveAbs) return;
+  S.ori = { a: e.alpha, b: e.beta, g: e.gamma };
+  S.compass = typeof e.webkitCompassHeading === 'number' ? e.webkitCompassHeading : null;
+}
+async function startSensors() {
+  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    const r = await DeviceOrientationEvent.requestPermission();
+    if (r !== 'granted') throw new Error('Accès à la boussole refusé');
+  }
+  addEventListener('deviceorientationabsolute', onOrient, true);
+  addEventListener('deviceorientation', onOrient, true);
+}
+async function startCamera() {
+  const st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+  const v = $('#cam'); v.srcObject = st; await v.play().catch(() => {});
+}
+function startGps() {
+  navigator.geolocation.watchPosition(pos => {
+    const { latitude, longitude, altitude } = pos.coords;
+    S.gpsAlt = altitude;
+    const first = S.lat == null;
+    S.lat = latitude; S.lon = longitude;
+    if (first || (S.moved && approxDist(S.moved, S) > 150)) onPosition(first);
+  }, err => { $('#msg').textContent = 'GPS : ' + err.message; }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
+}
+function approxDist(a, b) { return Math.hypot((a.lat - b.lat) * 111200, (a.lon - b.lon) * 111200 * Math.cos(b.lat * D2R)); }
+async function onPosition(first) {
+  setChip('Chargement du relief…');
+  const r = tileRange(S.lat, S.lon, 60);
+  const online = navigator.onLine;
+  await ensureTiles(r, online, (d, t) => setChip(`Relief ${d}/${t}`));
+  if (online && first && !hasNearbyPeaks()) { try { await fetchPeaks(S.lat, S.lon, 60); } catch (e) { $('#chipPos').textContent = 'Sommets : réseau indisponible'; } }
+  setTimeout(computeSkyline, 20);
+}
+function hasNearbyPeaks() { for (const p of S.peaks.values()) if (approxDist(p, S) < 30000) return true; return false; }
+function setChip(t) { $('#chipPos').textContent = t; }
+
+/* ---------- cadenas, recalage manuel ---------- */
+function setLocked(l) {
+  S.locked = l;
+  $('#lockWrap').classList.toggle('open', !l);
+  $('#lock').setAttribute('aria-pressed', String(!l));
+  $('#lock').setAttribute('aria-label', l ? 'Déverrouiller le recalage manuel' : 'Verrouiller le recalage');
+  $('#lockIcon').innerHTML = l ? '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>' : '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>';
+  $('#hint').hidden = l; $('#tune').hidden = l;
+  if (l) { lsSet('bv.manYaw', S.manYaw); lsSet('bv.manPitch', S.manPitch); lsSet('bv.fov', S.fov); }
+  else { S.manYaw += S.autoYaw; S.manPitch += S.autoPitch; S.autoYaw = 0; S.autoPitch = 0; }
+}
+$('#lock').onclick = () => setLocked(!S.locked);
+const step = (dy, dp) => { S.manYaw += dy; S.manPitch += dp; };
+$('#aLeft').onclick = () => step(0.2, 0); $('#aRight').onclick = () => step(-0.2, 0);
+$('#aUp').onclick = () => step(0, 0.2); $('#aDown').onclick = () => step(0, -0.2);
+$('#fovMinus').onclick = () => { S.fov = Math.max(40, S.fov - 1); $('#fovVal').textContent = S.fov + '°'; };
+$('#fovPlus').onclick = () => { S.fov = Math.min(95, S.fov + 1); $('#fovVal').textContent = S.fov + '°'; };
+$('#resetOff').onclick = () => { S.manYaw = S.manPitch = S.autoYaw = S.autoPitch = 0; };
+let drag = null;
+ov.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; ov.setPointerCapture(e.pointerId); });
+ov.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag = { x: e.clientX, y: e.clientY };
+  const ppd = projector(innerWidth, innerHeight).f * D2R;
+  if (!S.locked) { S.manYaw -= dx / ppd; S.manPitch -= dy / ppd; }
+  else if (S.demo) S.demoHeading = ((S.demoHeading - dx / ppd) % 360 + 360) % 360;
+});
+const endDrag = () => { drag = null; };
+ov.addEventListener('pointerup', endDrag); ov.addEventListener('pointercancel', endDrag);
+
+/* ---------- GPX ---------- */
+function parseGpx(txt) {
+  const doc = new DOMParser().parseFromString(txt, 'application/xml');
+  let nodes = [...doc.getElementsByTagName('trkpt')];
+  if (!nodes.length) nodes = [...doc.getElementsByTagName('rtept')];
+  return nodes.map(n => {
+    const e = n.getElementsByTagName('ele')[0];
+    return { lat: +n.getAttribute('lat'), lon: +n.getAttribute('lon'), ele: e ? +e.textContent : NaN };
+  }).filter(p => isFinite(p.lat) && isFinite(p.lon));
+}
+function setGpx(txt, save) {
+  const pts = parseGpx(txt);
+  if (pts.length < 2) throw new Error('Aucun point de tracé trouvé dans ce fichier');
+  S.gpxPts = pts; S.showGpx = true; $('#gpxBtn').classList.add('on');
+  if (save) lsSet('bv.gpx', txt);
+  if (S.prof) computeGpx();
+  refreshDataPanel();
+}
+$('#gpxBtn').onclick = () => {
+  if (!S.gpxPts) { openData(); $('#dataMsg').textContent = 'Importe d\'abord un tracé GPX.'; return; }
+  S.showGpx = !S.showGpx; $('#gpxBtn').classList.toggle('on', S.showGpx);
+};
+$('#impGpx').onclick = () => $('#gpxIn').click();
+$('#gpxIn').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { setGpx(await f.text(), true); $('#dataMsg').textContent = 'Tracé importé (' + S.gpxPts.length + ' points).'; } catch (err) { $('#dataMsg').textContent = err.message; }
+  e.target.value = '';
+};
+$('#clrGpx').onclick = () => { S.gpxPts = null; S.gpxProj = null; S.showGpx = false; $('#gpxBtn').classList.remove('on'); lsSet('bv.gpx', ''); refreshDataPanel(); };
+function gpxBox() {
+  let a = 90, b = -90, c = 180, d = -180;
+  for (const p of S.gpxPts) { a = Math.min(a, p.lat); b = Math.max(b, p.lat); c = Math.min(c, p.lon); d = Math.max(d, p.lon); }
+  return { a, b, c, d };
+}
+$('#dlGpx').onclick = async () => {
+  const bx = gpxBox(), m = 45, cl = (bx.a + bx.b) / 2, dLat = m / 111.2, dLon = m / (111.2 * Math.cos(cl * D2R));
+  const [x0, y0] = DEM.xy(bx.b + dLat, bx.c - dLon), [x1, y1] = DEM.xy(bx.a - dLat, bx.d + dLon);
+  const r = { x0: Math.max(0, Math.floor(x0)), x1: Math.min(1023, Math.floor(x1)), y0: Math.max(0, Math.floor(y0)), y1: Math.min(1023, Math.floor(y1)) };
+  const n = (r.x1 - r.x0 + 1) * (r.y1 - r.y0 + 1);
+  if (n > 400) { $('#dataMsg').textContent = `Tracé trop étendu (${n} tuiles). Découpe-le en étapes.`; return; }
+  await runDownload(r, async () => {
+    const km = Math.max((bx.b - bx.a) * 111.2, (bx.d - bx.c) * 111.2 * Math.cos(cl * D2R)) / 2 + m;
+    if (km < 150) await fetchPeaks(cl, (bx.c + bx.d) / 2, km);
+  });
+};
+async function runDownload(r, peaksJob) {
+  const prog = $('#prog'); prog.hidden = false; prog.value = 0;
+  $('#dataMsg').textContent = 'Téléchargement du relief…';
+  try {
+    const res = await ensureTiles(r, true, (d, t) => { prog.max = t; prog.value = d; });
+    $('#dataMsg').textContent = 'Téléchargement des sommets…';
+    await peaksJob();
+    $('#dataMsg').textContent = res.fail ? `Terminé, ${res.fail} tuile(s) manquante(s) (zone hors couverture ou réseau).` : 'Données prêtes pour le mode hors ligne.';
+    if (S.lat != null) setTimeout(computeSkyline, 20);
+  } catch (err) { $('#dataMsg').textContent = 'Échec : ' + err.message; }
+  prog.hidden = true; refreshDataPanel();
+}
+$('#dlHere').onclick = () => {
+  if (S.demo) { $('#dataMsg').textContent = 'Mode démo : relief fictif, rien à télécharger.'; return; }
+  if (S.lat == null) { $('#dataMsg').textContent = 'Position GPS pas encore disponible.'; return; }
+  runDownload(tileRange(S.lat, S.lon, 60), () => fetchPeaks(S.lat, S.lon, 60));
+};
+function openData() { $('#dataPanel').hidden = false; $('#dataMsg').textContent = ''; refreshDataPanel(); }
+function refreshDataPanel() {
+  const t = DEM.tiles.size;
+  $('#dataInfo').textContent = S.demo ? 'Mode démo : relief et sommets fictifs.' :
+    `Relief en mémoire : ${t} tuile${t > 1 ? 's' : ''} (≈ ${Math.round(t * 0.12 * 10) / 10} Mo). Sommets connus : ${S.peaks.size.toLocaleString('fr-FR')}. Données ici : ${S.dataOk ? 'oui' : 'non'}.` + (S.gpxPts ? ` Tracé : ${S.gpxPts.length} points.` : '');
+  $('#dlGpx').hidden = !S.gpxPts; $('#clrGpx').hidden = !S.gpxPts;
+}
+$('#dataBtn').onclick = openData; $('#closeData').onclick = () => { $('#dataPanel').hidden = true; };
+
+/* ---------- carte postale + album ---------- */
+const card = { bw: false, names: true, blob: null };
+function toGray(ctx, W, H) {
+  const im = ctx.getImageData(0, 0, W, H), d = im.data;
+  for (let i = 0; i < d.length; i += 4) { const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; d[i] = d[i + 1] = d[i + 2] = g; }
+  ctx.putImageData(im, 0, 0);
+}
+function composeCard(cv) {
+  const src = frameSrc(); if (!src) return false;
+  const Wi = 1080, Hi = Math.round(Wi * innerHeight / innerWidth), pad = 54, foot = 190;
+  const img = document.createElement('canvas'); img.width = Wi; img.height = Hi;
+  const ic = img.getContext('2d', { willReadFrequently: true });
+  drawCover(ic, src.el, src.w, src.h, Wi, Hi);
+  if (card.bw) toGray(ic, Wi, Hi);
+  drawOverlay(ic, Wi, Hi, { mono: card.bw, names: card.names, gpx: S.showGpx, lw: 1.3 });
+  cv.width = Wi + pad * 2; cv.height = Hi + pad + foot;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#fafaf8'; c.fillRect(0, 0, cv.width, cv.height);
+  c.drawImage(img, pad, pad);
+  const place = $('#placeIn').value.trim() || (S.lat == null ? 'Belvédère' : `${Math.abs(S.lat).toFixed(3)}° ${S.lat >= 0 ? 'N' : 'S'} · ${Math.abs(S.lon).toFixed(3)}° ${S.lon >= 0 ? 'E' : 'O'}`);
+  const h = Math.round(((Math.atan2(S.basis.f[0], S.basis.f[1]) / D2R + (S.manYaw + S.autoYaw + S.iosYaw)) + 720) % 360);
+  const date = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  c.fillStyle = '#222'; c.textBaseline = 'alphabetic';
+  c.font = '600 44px system-ui,sans-serif'; c.textAlign = 'left'; c.fillText(place, pad + 6, Hi + pad + 78);
+  c.font = '34px system-ui,sans-serif'; c.fillStyle = '#555'; c.fillText(`Cap ${h}°`, pad + 6, Hi + pad + 130);
+  c.textAlign = 'right'; c.fillStyle = '#222'; c.font = '600 38px system-ui,sans-serif'; c.fillText(`${Math.round(S.h0 || 0).toLocaleString('fr-FR')} m`, cv.width - pad - 6, Hi + pad + 78);
+  c.font = '34px system-ui,sans-serif'; c.fillStyle = '#555'; c.fillText(date, cv.width - pad - 6, Hi + pad + 130);
+  return true;
+}
+function refreshCard() {
+  const cv = $('#cardPrev');
+  if (composeCard(cv)) cv.toBlob(b => { card.blob = b; }, 'image/jpeg', 0.92);
+}
+function setOpt(id, key, on) { card[key] = on; const b = $(id); b.classList.toggle('sel', on); b.setAttribute('aria-pressed', String(on)); }
+$('#shutter').onclick = () => {
+  if (!frameSrc()) { return; }
+  $('#sheetMsg').textContent = ''; $('#sheet').hidden = false; refreshCard();
+};
+$('#optBw').onclick = () => { setOpt('#optBw', 'bw', !card.bw); refreshCard(); };
+$('#optNames').onclick = () => { setOpt('#optNames', 'names', !card.names); refreshCard(); };
+$('#placeIn').oninput = () => refreshCard();
+$('#closeSheet').onclick = () => { $('#sheet').hidden = true; };
+async function shareBlob(b, name) {
+  const f = new File([b], name, { type: 'image/jpeg' });
+  if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: 'Belvédère' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+$('#shareBtn').onclick = () => { if (card.blob) shareBlob(card.blob, 'belvedere-' + Date.now() + '.jpg'); };
+$('#saveBtn').onclick = async () => {
+  if (!card.blob) return;
+  try { await idbPut({ blob: card.blob, ts: Date.now(), place: $('#placeIn').value.trim() }); $('#sheetMsg').textContent = 'Ajoutée à l\'album.'; } catch (e) { $('#sheetMsg').textContent = 'Album indisponible : ' + e.message; }
+};
+function idb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('belvedere', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('cards', { keyPath: 'id', autoIncrement: true });
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function idbPut(v) { const d = await idb(); return new Promise((res, rej) => { const t = d.transaction('cards', 'readwrite'); t.objectStore('cards').add(v); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
+async function idbAll() { const d = await idb(); return new Promise((res, rej) => { const q = d.transaction('cards').objectStore('cards').getAll(); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
+async function idbDel(id) { const d = await idb(); return new Promise(res => { const t = d.transaction('cards', 'readwrite'); t.objectStore('cards').delete(id); t.oncomplete = res; }); }
+async function openAlbum() {
+  const g = $('#grid'); g.textContent = ''; $('#album').hidden = false;
+  let items = [];
+  try { items = (await idbAll()).reverse(); } catch (e) {}
+  if (!items.length) { g.textContent = 'Aucune carte postale pour l\'instant.'; return; }
+  for (const it of items) {
+    const fig = document.createElement('figure'), im = new Image(), row = document.createElement('div');
+    im.src = URL.createObjectURL(it.blob); im.alt = 'Carte postale ' + new Date(it.ts).toLocaleDateString('fr-FR');
+    row.className = 'row';
+    const sh = document.createElement('button'); sh.className = 'btn'; sh.textContent = 'Partager'; sh.onclick = () => shareBlob(it.blob, 'belvedere-' + it.ts + '.jpg');
+    const de = document.createElement('button'); de.className = 'btn'; de.textContent = 'Supprimer'; de.onclick = async () => { await idbDel(it.id); openAlbum(); };
+    row.append(sh, de); fig.append(im, row); g.append(fig);
+  }
+}
+$('#albumBtn').onclick = openAlbum; $('#closeAlbum').onclick = () => { $('#album').hidden = true; };
+
+/* ---------- démarrage ---------- */
+async function begin(demo) {
+  S.demo = demo; DEM.demo = demo;
+  try {
+    if (demo) {
+      $('#cam').style.display = 'none'; $('#bg').style.display = 'block';
+      S.lat = DEMO_BASE.lat; S.lon = DEMO_BASE.lon;
+      for (const p of demoPeakList()) S.peaks.set(p.id, p);
+      S.started = true; computeSkyline(); $('#start').hidden = true;
+      return;
+    }
+    $('#msg').textContent = 'Autorisations en cours…';
+    await startSensors();
+    await startCamera();
+    await loadPeaksCache();
+    const saved = lsGet('bv.gpx'); if (saved) { try { setGpx(saved, false); S.showGpx = false; $('#gpxBtn').classList.remove('on'); } catch (e) {} }
+    startGps();
+    S.started = true; $('#start').hidden = true;
+    try { if (navigator.wakeLock) navigator.wakeLock.request('screen'); } catch (e) {}
+  } catch (e) {
+    $('#msg').textContent = (e && e.message) || String(e);
+  }
+}
+$('#goBtn').onclick = () => begin(false);
+$('#demoBtn').onclick = () => begin(true);
+$('#fovVal').textContent = S.fov + '°';
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (qs.get('demo') === '1') begin(true);
+window.__bv = S; window.__bvCompute = computeSkyline;
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

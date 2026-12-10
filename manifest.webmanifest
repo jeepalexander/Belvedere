@@ -1,0 +1,15 @@
+{
+  "name": "Belvédère",
+  "short_name": "Belvédère",
+  "description": "Ligne de crête et noms des sommets en réalité augmentée, hors ligne.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#0c1624",
+  "theme_color": "#0c1624",
+  "lang": "fr",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
