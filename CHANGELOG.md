@@ -4,6 +4,12 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.6.2] - 2026-12-11
+### Divers (co-auteur : Claude)
+- Plus aucune mention du dépôt privé de documentation dans le dépôt public
+
+---
+
 ## [0.6.1] - 2026-12-11
 ### Mises à jour (co-auteur : Claude)
 - Correction : le site publié oubliait les pages Conditions, Confidentialité et Crédits, ce qui bloquait le téléchargement de la mise à jour
@@ -41,7 +47,7 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 ### Divers (co-auteur : Claude)
 - Tests Chromium automatiques (local, avant publication, et workflow GitHub)
 - Site de test /dev/ publié par GitHub Actions
-- Cahier des charges déplacé vers le dépôt privé de spécifications
+- Cahier des charges déplacé hors du dépôt public
 
 ---
 

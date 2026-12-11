@@ -14,7 +14,7 @@ Mêmes règles de versionnement que Mon Carnet de Salle (suivi-fitness). Ce fich
 - `--nouveautes` : phrases simples, une par ligne, au tutoiement. **Les montrer à l'usager avant de publier.**
 - Ne prototyper que les changements visibles.
 - Tests Chromium (`tests/run_tests.js`, mode démo) lancés par `tools/release.py` avant publication, et par le workflow GitHub « Tests ». Ajouter un test pour toute nouvelle fonction.
-- Le cahier des charges et les documents du projet vivent dans le dépôt privé `depot-prive`, jamais ici.
+- Le cahier des charges et les documents du projet vivent ailleurs, dans un dépôt privé dont le nom n'est volontairement écrit nulle part ici. Ne jamais citer son nom, son adresse ni son contenu dans ce dépôt public (code, README, CHANGELOG, commits, workflows).
 
 ## Mises à jour dans l'app
 - Une version ne s'installe jamais toute seule : le service worker garde l'ancienne version servie jusqu'à « Installer » (voir `sw.js`, `nouveautes.json`).
