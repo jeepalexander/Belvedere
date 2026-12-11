@@ -4,6 +4,18 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.6.0] - 2026-12-11
+### Nouvelles fonctions (co-auteur : Claude)
+- Sommets cachés en pointillé « derrière X »
+- Fiche d'un sommet (altitude, distance, refuge proche) et suivi par cercle ou flèche
+- Soleil et lune derrière la crête, avec les heures de passage
+- Mode guide : plan et liste des sommets
+- Pastille de fiabilité avec le détail des raisons
+- Carte postale : caméra avant et panorama 360°
+- Mode sobre pour économiser la batterie
+
+---
+
 ## [0.5.1] - 2026-12-11
 ### Divers (co-auteur : Claude)
 - Outil de publication : envoi sur dev puis production dans la foulée (règle actuelle)
