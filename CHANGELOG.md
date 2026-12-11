@@ -4,6 +4,22 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.5.0] - 2026-12-11
+### Légal (co-auteur : Claude)
+- Licence PolyForm Strict 1.0.0, NOTICE, en-têtes SPDX
+- Pages Conditions, Confidentialité et Crédits (disponibles hors ligne), liées depuis le panneau des données
+- Section Licence et confidentialité du README
+
+---
+
+## [0.4.3] - 2026-12-11
+### Divers (co-auteur : Claude)
+- Tests Chromium automatiques (local, avant publication, et workflow GitHub)
+- Site de test /dev/ publié par GitHub Actions
+- Cahier des charges déplacé vers le dépôt privé de spécifications
+
+---
+
 ## [0.4.2] - 2026-12-10
 ### Divers (co-auteur : Claude)
 - Outil de publication : tolère une production sans numéro dans le manifeste

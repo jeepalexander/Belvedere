@@ -15,7 +15,7 @@ Options : --essai (montre sans rien écrire ni envoyer), --sans-envoi, --version
 
 Nouveautés : une phrase simple par ligne, au tutoiement, montrées à l'usager AVANT la publication.
 --sans-nouveautes pour une version sans rien de visible (la fenêtre dira « Petites corrections et améliorations. »).
-Les tests ne sont pas encore automatisés : lancer à la main le contrôle Chromium (mode démo) avant de publier.
+Les tests Chromium (tests/run_tests.js, mode démo) sont lancés avant la publication ; --sans-tests pour les passer (à éviter).
 """
 import argparse, datetime, json, os, re, subprocess, sys
 from pathlib import Path
@@ -152,7 +152,7 @@ def main():
     ap.add_argument('--version'); ap.add_argument('--session')
     ap.add_argument('--coauteur', default='Claude Sonnet 5.5 <noreply@anthropic.com>')
     ap.add_argument('--essai', action='store_true'); ap.add_argument('--sans-envoi', action='store_true')
-    ap.add_argument('--etat', action='store_true')
+    ap.add_argument('--etat', action='store_true'); ap.add_argument('--sans-tests', action='store_true')
     ap.add_argument('--production', action='store_true'); ap.add_argument('--confirme', action='store_true')
     ap.add_argument('--nouveautes'); ap.add_argument('--sans-nouveautes', action='store_true')
     args = ap.parse_args()
@@ -177,6 +177,16 @@ def main():
     if nouvelle <= ancienne:
         sys.exit(f'ÉCHEC : {vstr(nouvelle)} n\'est pas après {vstr(ancienne)}')
     print(f'  nouvelle version : {vstr(nouvelle)}')
+
+    etape('Tests Chromium')
+    if args.sans_tests or args.essai:
+        print('  non lancés')
+    else:
+        env = dict(os.environ)
+        if 'NODE_PATH' not in env:
+            env['NODE_PATH'] = sh('npm', 'root', '-g', check=False)
+        if subprocess.run(['node', 'tests/run_tests.js'], cwd=REPO, env=env).returncode:
+            sys.exit('ÉCHEC : des tests échouent, rien n\'est publié.')
 
     etape('Versions, CHANGELOG, nouveautés')
     if args.essai:

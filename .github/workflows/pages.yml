@@ -1,0 +1,47 @@
+# Publication GitHub Pages :
+#   main -> https://jeepalexander.github.io/Belvedere/      (production)
+#   dev  -> https://jeepalexander.github.io/Belvedere/dev/  (version de test)
+# Réglage nécessaire : Settings › Pages › Source = « GitHub Actions ».
+name: Publier le site (production + test)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, path: main }
+      - uses: actions/checkout@v4
+        with: { ref: dev, path: dev }
+      - name: Assembler le site
+        run: |
+          mkdir -p site/dev
+          for f in index.html sw.js manifest.webmanifest icon.svg nouveautes.json; do
+            cp "main/$f" "site/$f"; cp "dev/$f" "site/dev/$f"
+          done
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
