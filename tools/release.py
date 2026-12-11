@@ -5,7 +5,8 @@
       2. version suivante dans manifest.webmanifest, sw.js, index.html (APP_VERSION) et le badge du README
       3. ajoute l'entrée du CHANGELOG (les rubriques « ### » reçoivent « (co-auteur : Claude) »)
       4. ajoute les phrases de --nouveautes dans nouveautes.json (fenêtre « Nouvelle version »)
-      5. commit « Claude <version> : <titre> » signé co-auteur, envoi sur dev
+      5. commit « Claude <version> : <titre> » signé co-auteur, envoi sur dev, puis fusion dans main (production)
+         (règle actuelle voulue par l'autrice : publier sur les deux systématiquement ; --dev-seulement pour s'en abstenir)
 
   python3 tools/release.py --etat                   versions de dev et de main
   python3 tools/release.py --production --confirme  dev -> main (seulement avec l'accord explicite de l'usager)
@@ -152,7 +153,7 @@ def main():
     ap.add_argument('--version'); ap.add_argument('--session')
     ap.add_argument('--coauteur', default='Claude Sonnet 5.5 <noreply@anthropic.com>')
     ap.add_argument('--essai', action='store_true'); ap.add_argument('--sans-envoi', action='store_true')
-    ap.add_argument('--etat', action='store_true'); ap.add_argument('--sans-tests', action='store_true')
+    ap.add_argument('--etat', action='store_true'); ap.add_argument('--sans-tests', action='store_true'); ap.add_argument('--dev-seulement', action='store_true')
     ap.add_argument('--production', action='store_true'); ap.add_argument('--confirme', action='store_true')
     ap.add_argument('--nouveautes'); ap.add_argument('--sans-nouveautes', action='store_true')
     args = ap.parse_args()
@@ -206,7 +207,13 @@ def main():
 
     etape('Envoi sur dev')
     git('push', 'origin', 'HEAD:dev')
-    print(f'  {vstr(nouvelle)} envoyée sur dev. La production (main) attend l\'accord explicite de l\'usager.')
+    print(f'  {vstr(nouvelle)} envoyée sur dev.')
+    if args.dev_seulement:
+        print('  production (main) non touchée (--dev-seulement).')
+        return 0
+    etape('Production (règle actuelle : dev et main systématiquement)')
+    args.confirme = True
+    production(args)
     return 0
 
 
