@@ -4,6 +4,13 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.6.1] - 2026-12-11
+### Mises à jour (co-auteur : Claude)
+- Correction : le site publié oubliait les pages Conditions, Confidentialité et Crédits, ce qui bloquait le téléchargement de la mise à jour
+- Vérification automatique que tous les fichiers du service worker sont publiés
+
+---
+
 ## [0.6.0] - 2026-12-11
 ### Nouvelles fonctions (co-auteur : Claude)
 - Sommets cachés en pointillé « derrière X »
