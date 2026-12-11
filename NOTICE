@@ -1,0 +1,30 @@
+Belvédère (dépôt Belvedere)
+Copyright (c) 2026 Jean-Philippe Alexander
+https://github.com/jeepalexander/Belvedere
+
+Le code de l'application est publié sous la licence PolyForm Strict 1.0.0
+(fichier LICENSE, https://polyformproject.org/licenses/strict/1.0.0).
+
+En résumé (seul le texte du fichier LICENSE fait foi) :
+- autorisé : lire le code, l'étudier, l'utiliser à titre personnel et non commercial ;
+- interdit : le redistribuer, le modifier, en faire une version dérivée ou l'utiliser
+  à des fins commerciales sans l'accord écrit de l'auteur.
+
+Le nom « Belvédère », l'icône de l'application et le cahier des charges ne sont
+concédés sous aucune licence.
+
+Pour toute autre utilisation, contacter l'auteur via le dépôt GitHub.
+
+------------------------------------------------------------------------
+Données utilisées (elles ne sont pas incluses dans ce dépôt ; l'application les télécharge)
+------------------------------------------------------------------------
+
+- Relief : tuiles « Terrarium » (Mapzen / Amazon Web Services Open Data), qui assemblent
+  notamment SRTM (NASA, USGS), ainsi que d'autres sources d'altitude selon les régions.
+  Attribution et conditions : https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+- Sommets et localités : © contributeurs d'OpenStreetMap, base de données publiée sous
+  licence ODbL 1.0 (https://www.openstreetmap.org/copyright), obtenues par l'API Overpass.
+- Les données téléchargées restent soumises à la licence de leur source ; elles ne sont pas
+  couvertes par la licence de l'application.
+
+Composants tiers : aucun (l'application n'embarque aucune bibliothèque externe).

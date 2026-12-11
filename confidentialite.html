@@ -1,0 +1,58 @@
+<!doctype html>
+<!-- Copyright (c) 2026 Jean-Philippe Alexander. Belvédère.
+ SPDX-License-Identifier: PolyForm-Strict-1.0.0 (voir LICENSE et NOTICE) -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Règles de confidentialité · Belvédère</title>
+<style>
+:root{--bg:#0c1624;--text:#e8eef7;--muted:#9fb0c6;--fill:#16263b;--line:#243750}
+@media (prefers-color-scheme: light){:root{--bg:#fff;--text:#111114;--muted:#5e5e66;--fill:#f3f3f5;--line:#e4e4e9}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:32px 16px 56px}
+.kicker{margin:0;font-size:13px;font-weight:600;letter-spacing:.14em;color:var(--muted)}
+h1{margin:4px 0 6px;font-size:34px;line-height:1.1}h2{margin:30px 0 8px;font-size:21px}
+.updated{margin:0 0 20px;color:var(--muted);font-size:14px}
+.summary{margin:20px 0 0;padding:16px 18px;border-radius:18px;background:var(--fill)}.summary p{margin:0}
+ul{padding-left:1.2em}li{margin:4px 0}a{color:inherit;text-underline-offset:3px}
+.en{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}.en h2{margin-top:0}
+footer{margin-top:40px;font-size:14px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<p class="kicker">BELVÉDÈRE</p>
+<h1>Règles de confidentialité</h1>
+<p class="updated">Dernière mise à jour : 11 décembre 2026</p>
+<div class="summary"><p>Belvédère n'a pas de compte, pas de publicité, pas de statistiques. Ta position, tes photos et ton tracé GPX ne quittent pas ton téléphone. Seules des demandes de données de relief et de sommets, pour la zone où tu es, sont envoyées à des services tiers.</p></div>
+<h2>Ce qui reste sur ton appareil</h2>
+<ul>
+<li>Caméra : l'image est traitée sur ton téléphone, sans être enregistrée ni envoyée, sauf quand tu crées une carte postale.</li>
+<li>Position (GPS) et capteurs d'orientation : utilisés sur ton téléphone pour calculer la vue ; jamais envoyés à l'auteur.</li>
+<li>Cartes postales : enregistrées dans l'album de l'application (stockage du navigateur). Elles ne sont partagées que si tu touches « Partager ».</li>
+<li>Tracé GPX, décalage de recalage, version vue : stockés sur ton appareil.</li>
+</ul>
+<h2>Ce qui est demandé à des services tiers</h2>
+<p>Pour fonctionner, l'application télécharge des données de la zone où tu te trouves (ou que tu choisis) :</p>
+<ul>
+<li>tuiles de relief « Terrarium », hébergées par Amazon Web Services (<code>s3.amazonaws.com</code>) ;</li>
+<li>sommets et localités d'OpenStreetMap, via l'API Overpass.</li>
+</ul>
+<p>Ces demandes contiennent la zone géographique voulue (donc une position approximative) et, comme toute connexion, ton adresse IP. L'auteur n'y a pas accès ; ces services appliquent leurs propres règles. Une fois la zone téléchargée, l'application fonctionne hors ligne.</p>
+<h2>Ce qui n'existe pas</h2>
+<p>Pas de compte, pas de publicité, pas de traceur, pas d'outil de statistiques, pas de serveur de l'auteur.</p>
+<h2>Effacer tes données</h2>
+<p>Efface les données du site dans les réglages de ton navigateur, ou désinstalle l'application de l'écran d'accueil.</p>
+<h2>Hébergement</h2>
+<p>Le site est hébergé par GitHub Pages, qui peut enregistrer des journaux techniques de connexion selon ses propres règles.</p>
+<h2>Évolutions</h2>
+<p>Ces règles peuvent évoluer ; la date de dernière mise à jour figure en haut de la page. Droit français. Contact : jeanphilippealexander@gmail.com.</p>
+<div class="en"><h2>Summary in English</h2>
+<p>Belvédère has no account, ads, analytics or author-run server. Camera frames, position, sensors, GPX tracks and postcards stay on your device. The app only requests terrain tiles (Amazon Web Services) and summits/places (OpenStreetMap via Overpass) for the area you are in or choose, which reveals an approximate position and your IP address to those services. After download it works offline. Clear site data or uninstall to erase everything.</p></div>
+<footer>© 2026 Jean-Philippe Alexander · <a href="./">Retour à l'application</a> · <a href="conditions.html">Conditions</a> · <a href="confidentialite.html">Confidentialité</a> · <a href="credits.html">Crédits</a></footer>
+</main>
+</body>
+</html>

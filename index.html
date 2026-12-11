@@ -1,4 +1,6 @@
 <!doctype html>
+<!-- Copyright (c) 2026 Jean-Philippe Alexander. Belvédère.
+ SPDX-License-Identifier: PolyForm-Strict-1.0.0 (voir LICENSE et NOTICE) -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -67,6 +69,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #dataPanel p,#gpxPanel p{max-width:420px;font-size:14px;line-height:1.45}
 progress{width:100%;max-width:420px}
 #ver{font-size:12px;opacity:.8}
+.legal{font-size:12px;opacity:.7;margin:6px 0}.legal a{color:inherit}
 .rb.has-update{position:relative}.rb.has-update::after{content:"";position:absolute;top:2px;right:2px;width:11px;height:11px;border-radius:50%;background:var(--warn);border:2px solid #0c1624}
 #news ul{text-align:left;max-width:420px;margin:0 0 8px;padding-left:22px;font-size:15px;line-height:1.5}
 #news p{max-width:420px;font-size:14px;line-height:1.45;margin:6px 0}
@@ -143,6 +146,7 @@ progress{width:100%;max-width:420px}
   <p id="dataMsg" style="color:#ffe3a3"></p>
   <div class="updrow"><b id="verLbl">Version …</b><button class="btn" id="updBtn">Vérifier</button></div>
   <p id="updStatus" style="font-size:13px;opacity:.85">La vérification d'une nouvelle version se fait à chaque lancement de l'application. Tu peux néanmoins toucher « Vérifier ». Aucune mise à jour ne s'installe d'elle-même.</p>
+  <p class="legal"><a href="conditions.html" target="_blank" rel="noopener">Conditions</a> · <a href="confidentialite.html" target="_blank" rel="noopener">Confidentialité</a> · <a href="credits.html" target="_blank" rel="noopener">Crédits</a></p>
   <div class="row"><button class="btn" id="closeData">Fermer</button></div>
 </div>
 <div id="gpxPanel" class="sheet" hidden>
@@ -938,7 +942,7 @@ $('#fovVal').textContent = S.fov + '°';
 /* ---------- version et mises à jour (même principe que Mon Carnet de Salle) ---------- */
 // sw.js installe et télécharge tout seul la nouvelle version, mais continue de servir l'ancienne
 // tant que tu n'as pas touché « Installer » : aucune mise à jour ne s'installe d'elle-même.
-const APP_VERSION='0.4.3';
+const APP_VERSION='0.5.0';
 const runningVersion = APP_VERSION;
 const UPDATE_SEEN_KEY = 'bv.maj_vue', UPDATE_CHECK_MIN_MS = 30 * 60 * 1000;
 let activeVersion = null, updateState = null, lastUpdateCheck = 0, newsOpen = false, newsTimer = null;

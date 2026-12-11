@@ -8,7 +8,7 @@ const ok = (c, m) => { console.log((c ? 'OK     ' : 'ÉCHEC  ') + m); if (!c) fa
 
 // copie du site dans un dossier temporaire (le test de mise à jour y change la version)
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bv-'));
-for (const f of ['index.html', 'sw.js', 'manifest.webmanifest', 'icon.svg', 'nouveautes.json']) fs.copyFileSync(path.join(SRC, f), path.join(root, f));
+for (const f of ['index.html', 'sw.js', 'manifest.webmanifest', 'icon.svg', 'nouveautes.json', 'conditions.html', 'confidentialite.html', 'credits.html']) fs.copyFileSync(path.join(SRC, f), path.join(root, f));
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const version = (read('sw.js').match(/APP_VERSION = '([\d.]+)'/) || [])[1];
 
@@ -42,6 +42,8 @@ const srv = http.createServer((q, r) => {
     await p.click('#optBw'); await p.waitForTimeout(300); await p.click('#optBw'); await p.waitForTimeout(300);
     const d2 = await p.evaluate(() => document.querySelector('#cardPrev').toDataURL('image/jpeg', .5));
     ok(d1 === d2, 'carte postale figée pendant le choix des options');
+    const sw = await p.evaluate(async () => { const r = []; for (const f of ['conditions.html', 'confidentialite.html', 'credits.html']) r.push((await fetch(f)).ok); return r; });
+    ok(sw.every(Boolean), 'pages Conditions, Confidentialité et Crédits accessibles');
     ok(errs.length === 0, 'aucune erreur dans la console' + (errs.length ? ' : ' + errs.join(' | ') : ''));
 
     // ---------- 2. mises à jour : rien ne s'installe sans accord

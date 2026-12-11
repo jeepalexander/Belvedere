@@ -1,6 +1,7 @@
 # Belvédère (prototype)
 
-![version](https://img.shields.io/badge/version-0.4.3-blue)
+[![Licence](https://img.shields.io/badge/licence-PolyForm%20Strict%201.0.0-lightgrey)](LICENSE)
+![version](https://img.shields.io/badge/version-0.5.0-blue)
 
 Application web (PWA) : la caméra du téléphone s'ouvre, la ligne de crête calculée à partir du relief est tracée par-dessus, et les sommets visibles sont nommés avec leur altitude et leur distance.
 
@@ -43,3 +44,14 @@ Même principe que Mon Carnet de Salle : rien ne s'installe sans ton accord.
 - Une fenêtre « Nouvelle version » liste ce qui change (phrases de `nouveautes.json`) avec « Installer maintenant » ou « Plus tard ». Elle s'ouvre d'elle-même une seule fois par version, seulement sur l'écran d'accueil, jamais pendant une observation.
 - Relief, sommets, tracé, réglages et album sont conservés d'une version à l'autre.
 - Pour publier : `python3 tools/release.py --titre … --notes notes.md --nouveautes phrases.txt` (met à jour `index.html`, `sw.js`, `manifest.webmanifest`, le badge, `nouveautes.json` et `CHANGELOG.md`, puis envoie sur la branche `dev`). La production (`main`, servie par GitHub Pages) n'est mise à jour qu'après accord explicite : `python3 tools/release.py --production --confirme`. Voir `CLAUDE.md`. Tests : `npm i playwright && node tests/run_tests.js`. Site de test : `/dev/` (une fois la source Pages réglée sur « GitHub Actions »). Le numéro dans `sw.js` est ce qui déclenche la proposition d'installation sur les téléphones.
+
+## ⚖️ Licence et confidentialité
+
+Copyright (c) 2026 Jean-Philippe Alexander. Code publié sous la licence **[PolyForm Strict 1.0.0](LICENSE)** : lecture, étude et usage personnel non commercial autorisés ; redistribution, modification, version dérivée et usage commercial interdits sans accord écrit.
+
+- Le nom « Belvédère » et l'icône ne sont concédés sous aucune licence.
+- Les données de relief (Terrarium / SRTM) et de sommets (© contributeurs d'OpenStreetMap, ODbL) viennent de sources tierces et restent sous leur licence : voir [NOTICE](NOTICE) et [Crédits](credits.html).
+- L'application n'a ni compte, ni publicité, ni statistiques : voir [Conditions](conditions.html) et [Confidentialité](confidentialite.html).
+- La documentation du projet (cahier des charges, état, journal) est dans un dépôt privé.
+
+Seul le texte du fichier [LICENSE](LICENSE) fait foi. Pour toute autre utilisation, contacter l'auteur via le dépôt.
