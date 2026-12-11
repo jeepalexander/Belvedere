@@ -6,9 +6,12 @@ const types = { html: 'text/html', js: 'text/javascript', json: 'application/jso
 let fails = 0;
 const ok = (c, m) => { console.log((c ? 'OK     ' : 'ÉCHEC  ') + m); if (!c) fails++; };
 
+const swAssets = (fs.readFileSync(path.join(SRC, 'sw.js'), 'utf8').match(/const ASSETS = \[(.*?)\]/) || [, ''])[1].split(',').map(x => x.trim().replace(/['"]/g, '')).filter(x => x && x !== './');
+ok(swAssets.length >= 5 && swAssets.every(f => fs.existsSync(path.join(SRC, f))), 'tous les fichiers du service worker existent : ' + swAssets.join(', '));
 // copie du site dans un dossier temporaire (le test de mise à jour y change la version)
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bv-'));
-for (const f of ['index.html', 'sw.js', 'manifest.webmanifest', 'icon.svg', 'nouveautes.json', 'conditions.html', 'confidentialite.html', 'credits.html']) fs.copyFileSync(path.join(SRC, f), path.join(root, f));
+if (!swAssets.includes('index.html')) swAssets.push('index.html');
+for (const f of ['sw.js', ...swAssets]) fs.copyFileSync(path.join(SRC, f), path.join(root, f));
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const version = (read('sw.js').match(/APP_VERSION = '([\d.]+)'/) || [])[1];
 

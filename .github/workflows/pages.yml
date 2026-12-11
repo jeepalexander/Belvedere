@@ -29,8 +29,15 @@ jobs:
       - name: Assembler le site
         run: |
           mkdir -p site/dev
-          for f in index.html sw.js manifest.webmanifest icon.svg nouveautes.json; do
-            cp "main/$f" "site/$f"; cp "dev/$f" "site/dev/$f"
+          EXCL="--exclude=.git --exclude=.github --exclude=tests --exclude=tools --exclude=node_modules --exclude=package*.json --exclude=*.md --exclude=LICENSE --exclude=NOTICE"
+          rsync -a $EXCL main/ site/
+          rsync -a $EXCL dev/ site/dev/
+      - name: Vérifier que tous les fichiers du service worker sont publiés
+        run: |
+          for d in site site/dev; do
+            for f in $(node -e "const s=require('fs').readFileSync('$d/sw.js','utf8');const m=s.match(/const ASSETS = \\[(.*?)\\]/);console.log(m[1].split(',').map(x=>x.trim().replace(/['\"]/g,'')).filter(x=>x&&x!=='./').join(' '))"); do
+              test -f "$d/$f" || { echo "MANQUE $d/$f"; exit 1; }
+            done
           done
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
