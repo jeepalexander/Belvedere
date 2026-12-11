@@ -19,6 +19,7 @@ html,body{margin:0;height:100%;background:#0c1624;color:var(--ink);font-family:s
 button{font:inherit;color:inherit;cursor:pointer}
 #stage,#cam,#bg,#ov{position:fixed;inset:0;width:100%;height:100%}
 #cam{object-fit:cover;background:#0c1624}
+#cam.mirror{transform:scaleX(-1)}
 #bg{display:none}
 #ov{touch-action:none}
 .glass{background:var(--glass);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
@@ -88,6 +89,7 @@ progress{width:100%;max-width:420px}
   <div class="chip glass" id="chipAuto"><span class="dot" id="dotAuto"></span><span id="txtAuto">Recalage auto</span></div>
   <div style="display:flex;gap:8px;align-items:center">
     <div class="chip glass" id="chipPos">—</div>
+    <button class="rb" id="flipBtn" aria-label="Basculer entre la caméra arrière et la caméra avant" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M20 8V6a2 2 0 0 0-2-2h-2"/><path d="M4 16v2a2 2 0 0 0 2 2h2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><circle cx="12" cy="10" r="2.2"/><path d="M8 17c.7-2 2.2-3 4-3s3.3 1 4 3"/></svg></button>
     <button class="rb" id="albumBtn" aria-label="Ouvrir l'album de cartes postales"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></button>
   </div>
 </div>
@@ -200,7 +202,7 @@ const S = {
   basis: { r: [1, 0, 0], u: [0, 0, 1], f: [0, 1, 0] },
   manYaw: +(lsGet('bv.manYaw') || 0), manPitch: +(lsGet('bv.manPitch') || 0),
   autoYaw: 0, autoPitch: 0, autoOk: false, autoAt: 0,
-  fov: +(lsGet('bv.fov') || 65),
+  fov: +(lsGet('bv.fov') || 65), fovOther: +(lsGet('bv.fovFront') || 75), front: false,
   locked: true, showGpx: false, gpx: null, gpxPts: null,
   prof: null, peaks: new Map(), vis: [], places: new Map(), visPlaces: [], nearPlace: null, frozen: false, dataOk: false,
   demoHeading: 0, demoPitch: 2, demoTrueYaw: 2.5, demoTruePitch: -1.2
@@ -470,7 +472,8 @@ function projector(W, H, over) {
   const src = (over && over.dims) || frameSrc() || { w: W, h: H };
   const sw = Math.min(src.w, src.h), sh = Math.max(src.w, src.h);
   const scale = Math.max(W / sw, H / sh), f = (sh * scale / 2) / Math.tan(((over && over.fov) || S.fov) * D2R / 2);
-  const B = (over && over.basis) || S.basis;
+  const B0 = (over && over.basis) || S.basis, fr = over ? !!over.front : S.front;
+  const B = fr ? { r: B0.r, u: B0.u, f: B0.f.map(v => -v) } : B0; // caméra avant : elle regarde à l'opposé de l'arrière, image en miroir
   const c = over ? over.c : S.manYaw + S.autoYaw + S.iosYaw, p = over ? over.p : S.manPitch + S.autoPitch;
   return {
     f,
@@ -576,7 +579,7 @@ function drawDemoScene() {
   cx.fillStyle = sky; cx.fillRect(0, 0, W, H);
   const pr = projector(W, H, { c: S.demoTrueYaw, p: S.demoTruePitch });
   const pts = [];
-  const i0 = Math.round(((Math.atan2(S.basis.f[0], S.basis.f[1]) / D2R + 180 + 360) % 360) / 360 * N);
+  const i0 = Math.round(((Math.atan2(S.basis.f[0], S.basis.f[1]) / D2R + (S.front ? 0 : 180) + 360) % 360) / 360 * N);
   for (let k = 0; k <= N; k++) { const i = (i0 + k) % N, pt = pr.P(i * 360 / N, S.prof ? S.prof[i] : -5); if (pt && Math.abs(pt[0]) < W * 2) pts.push(pt); else if (pts.length) pts.push(null); }
   const g = cx.createLinearGradient(0, H * 0.25, 0, H);
   g.addColorStop(0, '#6f7e96'); g.addColorStop(0.35, '#3d4a60'); g.addColorStop(1, '#1d2736');
@@ -659,12 +662,12 @@ function frame() {
 setInterval(() => {
   if (!S.started) return;
   const now = performance.now();
-  if (S.locked && S.prof && !S.frozen && now - S.autoAt > 650) autoAlign();
-  const fresh = now - S.autoAt < 2500 && S.autoOk;
+  if (S.locked && S.prof && !S.frozen && !S.front && now - S.autoAt > 650) autoAlign();
+  const fresh = !S.front && now - S.autoAt < 2500 && S.autoOk;
   $('#dotAuto').className = 'dot ' + (S.locked ? (fresh ? 'ok' : 'warn') : '');
-  $('#txtAuto').textContent = !S.locked ? 'Recalage manuel' : fresh ? 'Recalage auto actif' : 'Gyroscope seul (ciel peu net)';
+  $('#txtAuto').textContent = !S.locked ? 'Recalage manuel' : fresh ? 'Recalage auto actif' : (S.front ? 'Gyroscope seul (caméra avant)' : 'Gyroscope seul (ciel peu net)');
   $('#dataBtn').classList.toggle('ok', S.dataOk);
-  const h = Math.round(((Math.atan2(S.basis.f[0], S.basis.f[1]) / D2R + (S.manYaw + S.autoYaw + S.iosYaw)) + 720) % 360);
+  const h = Math.round(((Math.atan2(S.basis.f[0], S.basis.f[1]) / D2R + (S.manYaw + S.autoYaw + S.iosYaw) + (S.front ? 180 : 0)) + 720) % 360);
   const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
   $('#chipPos').textContent = S.lat == null ? 'Recherche GPS…' : `Cap ${h}° ${dirs[Math.round(h / 45) % 8]} · ${Math.round(S.h0 || 0).toLocaleString('fr-FR')} m`;
 }, 250);
@@ -686,8 +689,10 @@ async function startSensors() {
   addEventListener('deviceorientation', onOrient, true);
 }
 async function startCamera() {
-  const st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
-  const v = $('#cam'); v.srcObject = st; await v.play().catch(() => {});
+  const st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: S.front ? 'user' : 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+  const v = $('#cam');
+  if (v.srcObject) v.srcObject.getTracks().forEach(t => t.stop());
+  v.srcObject = st; await v.play().catch(() => {});
 }
 function startGps() {
   navigator.geolocation.watchPosition(pos => {
@@ -719,24 +724,40 @@ function setLocked(l) {
   $('#lock').setAttribute('aria-label', l ? 'Déverrouiller le recalage manuel' : 'Verrouiller le recalage');
   $('#lockIcon').innerHTML = l ? '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>' : '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>';
   $('#hint').hidden = l; $('#tune').hidden = l;
-  if (l) { lsSet('bv.manYaw', S.manYaw); lsSet('bv.manPitch', S.manPitch); lsSet('bv.fov', S.fov); }
+  if (l) { lsSet('bv.manYaw', S.manYaw); lsSet('bv.manPitch', S.manPitch); saveFov(); }
   else { S.manYaw += S.autoYaw; S.manPitch += S.autoPitch; S.autoYaw = 0; S.autoPitch = 0; }
 }
 $('#lock').onclick = () => setLocked(!S.locked);
 const step = (dy, dp) => { S.manYaw += dy; S.manPitch += dp; };
-$('#aLeft').onclick = () => step(0.2, 0); $('#aRight').onclick = () => step(-0.2, 0);
+function saveFov() { lsSet('bv.fov', S.front ? S.fovOther : S.fov); lsSet('bv.fovFront', S.front ? S.fov : S.fovOther); }
+const sg = () => S.front ? -1 : 1; // en miroir, le sens gauche/droite s'inverse
+$('#aLeft').onclick = () => step(0.2 * sg(), 0); $('#aRight').onclick = () => step(-0.2 * sg(), 0);
 $('#aUp').onclick = () => step(0, 0.2); $('#aDown').onclick = () => step(0, -0.2);
 $('#fovMinus').onclick = () => { S.fov = Math.max(40, S.fov - 1); $('#fovVal').textContent = S.fov + '°'; };
 $('#fovPlus').onclick = () => { S.fov = Math.min(95, S.fov + 1); $('#fovVal').textContent = S.fov + '°'; };
 $('#resetOff').onclick = () => { S.manYaw = S.manPitch = S.autoYaw = S.autoPitch = 0; };
+async function setFront(on) {
+  if (on === S.front) return;
+  S.front = on;
+  [S.fov, S.fovOther] = [S.fovOther, S.fov];
+  S.autoYaw = S.autoPitch = 0;
+  $('#fovVal').textContent = S.fov + '°';
+  $('#cam').classList.toggle('mirror', on);
+  $('#flipBtn').classList.toggle('on', on); $('#flipBtn').setAttribute('aria-pressed', String(on));
+  if (S.started && !S.demo) {
+    try { await startCamera(); }
+    catch (e) { setFront(!on); $('#msg').textContent = 'Caméra ' + (on ? 'avant' : 'arrière') + ' indisponible'; }
+  }
+}
+$('#flipBtn').onclick = () => setFront(!S.front);
 let drag = null;
 ov.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; ov.setPointerCapture(e.pointerId); });
 ov.addEventListener('pointermove', e => {
   if (!drag) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag = { x: e.clientX, y: e.clientY };
   const ppd = projector(innerWidth, innerHeight).f * D2R;
-  if (!S.locked) { S.manYaw -= dx / ppd; S.manPitch -= dy / ppd; }
-  else if (S.demo) S.demoHeading = ((S.demoHeading - dx / ppd) % 360 + 360) % 360;
+  if (!S.locked) { S.manYaw -= sg() * dx / ppd; S.manPitch -= dy / ppd; }
+  else if (S.demo) S.demoHeading = ((S.demoHeading - sg() * dx / ppd) % 360 + 360) % 360;
 });
 const endDrag = () => { drag = null; };
 ov.addEventListener('pointerup', endDrag); ov.addEventListener('pointercancel', endDrag);
@@ -829,13 +850,15 @@ function toGray(ctx, W, H) {
 function takeSnapshot() {
   const src = frameSrc(); if (!src) return null;
   const cv = document.createElement('canvas'); cv.width = src.w; cv.height = src.h;
-  cv.getContext('2d').drawImage(src.el, 0, 0, src.w, src.h);
+  const sx = cv.getContext('2d');
+  if (S.front && !S.demo) { sx.translate(src.w, 0); sx.scale(-1, 1); }
+  sx.drawImage(src.el, 0, 0, src.w, src.h);
   const B = S.basis, c = S.manYaw + S.autoYaw + S.iosYaw;
   return {
     cv, w: src.w, h: src.h, aspect: innerHeight / innerWidth, h0: S.h0, lat: S.lat, lon: S.lon,
     near: S.nearPlace ? S.nearPlace.name : null,
-    heading: Math.round(((Math.atan2(B.f[0], B.f[1]) / D2R + c) + 720) % 360),
-    over: { basis: { r: B.r.slice(), u: B.u.slice(), f: B.f.slice() }, c, p: S.manPitch + S.autoPitch, dims: { w: src.w, h: src.h }, fov: S.fov }
+    heading: Math.round(((Math.atan2(B.f[0], B.f[1]) / D2R + c + (S.front ? 180 : 0)) + 720) % 360),
+    over: { basis: { r: B.r.slice(), u: B.u.slice(), f: B.f.slice() }, c, p: S.manPitch + S.autoPitch, dims: { w: src.w, h: src.h }, fov: S.fov, front: S.front }
   };
 }
 function composeCard(cv) {
@@ -1020,7 +1043,7 @@ async function checkForUpdate() {
   } catch (e) { setUpdateStatusText('Vérification impossible : ' + (e.message || e.name || 'erreur inconnue')); }
 }
 async function applyUpdate() {
-  try { lsSet('bv.manYaw', S.manYaw + S.autoYaw); lsSet('bv.manPitch', S.manPitch + S.autoPitch); lsSet('bv.fov', S.fov); } catch (e) {}
+  try { lsSet('bv.manYaw', S.manYaw + S.autoYaw); lsSet('bv.manPitch', S.manPitch + S.autoPitch); saveFov(); } catch (e) {}
   if (updateState) await swAsk('ACCEPTER', 4000);
   location.reload();
 }

@@ -44,6 +44,21 @@ const srv = http.createServer((q, r) => {
     ok(d1 === d2, 'carte postale figée pendant le choix des options');
     const sw = await p.evaluate(async () => { const r = []; for (const f of ['conditions.html', 'confidentialite.html', 'credits.html']) r.push((await fetch(f)).ok); return r; });
     ok(sw.every(Boolean), 'pages Conditions, Confidentialité et Crédits accessibles');
+    await p.click('#closeSheet'); await p.waitForTimeout(300);
+    // caméra avant : bascule, cap opposé, carte postale, retour
+    const cap = () => p.evaluate(() => +document.querySelector('#chipPos').textContent.match(/Cap (\d+)/)[1]);
+    await p.waitForTimeout(500); const cap0 = await cap(), fov0 = await p.evaluate(() => __bv.fov);
+    await p.click('#flipBtn'); await p.waitForTimeout(700);
+    const cap1 = await cap();
+    ok(await p.evaluate(() => __bv.front === true && document.querySelector('#flipBtn').getAttribute('aria-pressed') === 'true'), 'caméra avant activée');
+    ok(Math.abs(((cap1 - cap0 - 180 + 540) % 360) - 180) <= 3, `cap opposé en caméra avant (${cap0}° -> ${cap1}°)`);
+    ok(await p.evaluate(() => __bv.fov) !== fov0, 'champ de vision propre à la caméra avant');
+    await p.screenshot({ path: process.env.BV_SHOTS ? process.env.BV_SHOTS + '/front.png' : os.tmpdir() + '/front.png' });
+    await p.click('#shutter'); await p.waitForTimeout(400);
+    ok(await p.evaluate(() => !document.querySelector('#sheet').hidden), 'carte postale créée en caméra avant');
+    await p.click('#closeSheet');
+    await p.click('#flipBtn'); await p.waitForTimeout(700);
+    ok(await p.evaluate(() => __bv.front === false) && Math.abs(await cap() - cap0) <= 3, 'retour à la caméra arrière, cap retrouvé');
     ok(errs.length === 0, 'aucune erreur dans la console' + (errs.length ? ' : ' + errs.join(' | ') : ''));
 
     // ---------- 2. mises à jour : rien ne s'installe sans accord
