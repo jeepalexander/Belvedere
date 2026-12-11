@@ -14,7 +14,8 @@ Mêmes règles de versionnement que Mon Carnet de Salle (suivi-fitness). Ce fich
 - Commits signés : `Co-Authored-By: Claude …` et ligne `Claude-Session:`. Rubriques du CHANGELOG suffixées « (co-auteur : Claude) ».
 - `--nouveautes` : phrases simples, une par ligne, au tutoiement. **Les montrer à l'usager avant de publier.**
 - Ne prototyper que les changements visibles.
-- Avant de publier : essai Chromium (Playwright, mode démo `?demo=1`) des parties modifiées ; pas encore de tests GitHub automatiques.
+- Tests Chromium (`tests/run_tests.js`, mode démo) lancés par `tools/release.py` avant publication, et par le workflow GitHub « Tests ». Ajouter un test pour toute nouvelle fonction.
+- Le cahier des charges et les documents du projet vivent dans le dépôt privé `depot-prive`, jamais ici.
 
 ## Mises à jour dans l'app
 - Une version ne s'installe jamais toute seule : le service worker garde l'ancienne version servie jusqu'à « Installer » (voir `sw.js`, `nouveautes.json`).

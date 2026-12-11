@@ -1,6 +1,6 @@
 {
   "name": "Belvédère",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "short_name": "Belvédère",
   "description": "Ligne de crête et noms des sommets en réalité augmentée, hors ligne.",
   "start_url": "./index.html",
