@@ -4,8 +4,7 @@ Mêmes règles de versionnement que Mon Carnet de Salle (suivi-fitness). Ce fich
 
 ## Branches
 - `dev` : où l'on publie chaque version. `main` : production, servie par GitHub Pages (https://jeepalexander.github.io/Belvedere/).
-- Petites corrections : publier sur `dev` sans demander. Tout le reste : demander avant de publier.
-- **Production (`dev` → `main`) : toujours après un « oui » explicite de l'usager**, jamais de lui-même.
+- **Règle actuelle (décidée par l'autrice le 11/12/2026) : publier systématiquement sur `dev` ET `main`** (`tools/release.py` fait les deux ; `--dev-seulement` pour s'abstenir, seulement si elle le demande). Elle pourra revenir à « production après un oui » : suivre alors sa consigne.
 - Plusieurs conversations peuvent travailler en même temps : `git fetch` avant de commencer ; `tools/release.py` repart toujours de `origin/dev`.
 
 ## À chaque version

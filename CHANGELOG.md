@@ -4,6 +4,12 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.5.1] - 2026-12-11
+### Divers (co-auteur : Claude)
+- Outil de publication : envoi sur dev puis production dans la foulée (règle actuelle)
+
+---
+
 ## [0.5.0] - 2026-12-11
 ### Légal (co-auteur : Claude)
 - Licence PolyForm Strict 1.0.0, NOTICE, en-têtes SPDX
