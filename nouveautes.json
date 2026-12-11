@@ -3,5 +3,6 @@
   "0.2.0": ["Les villes et villages proches s'affichent.", "La carte postale reste figée pendant que tu choisis les options.", "Le tracé GPX et les données hors ligne ont chacun leur écran."],
   "0.3.0": ["Le numéro de version s'affiche."],
   "0.4.0": ["Avant d'installer une nouvelle version, tu vois ce qui change et tu peux choisir « Plus tard »."],
-  "0.5.0": ["Tu peux lire les conditions, la confidentialité et les crédits depuis le panneau des données."]
+  "0.5.0": ["Tu peux lire les conditions, la confidentialité et les crédits depuis le panneau des données."],
+  "0.6.0": ["Nouveau : sommets cachés, fiche et suivi d'un sommet, soleil et lune, mode guide, indicateur de fiabilité, panorama 360° et mode sobre."]
 }

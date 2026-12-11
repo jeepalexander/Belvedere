@@ -44,6 +44,90 @@ const srv = http.createServer((q, r) => {
     ok(d1 === d2, 'carte postale figée pendant le choix des options');
     const sw = await p.evaluate(async () => { const r = []; for (const f of ['conditions.html', 'confidentialite.html', 'credits.html']) r.push((await fetch(f)).ok); return r; });
     ok(sw.every(Boolean), 'pages Conditions, Confidentialité et Crédits accessibles');
+    await p.click('#closeSheet'); await p.waitForTimeout(300);
+    // ---------- sommets cachés, fiche, suivi, refuges
+    await p.evaluate(() => { __bv.demoHeading = 346; __bv.autoAt = performance.now() + 1e9; }); // figé : les étiquettes ne bougent plus
+    await p.waitForTimeout(800);
+    ok(await p.evaluate(() => __bv.hid.length >= 1 && __bv.hid.every(h => h.hidden)), 'sommets cachés détectés en démo : ' + await p.evaluate(() => __bv.hid.map(h => h.name + ' (derrière ' + h.behind + ')').join(', ')));
+    ok(await p.evaluate(() => __bv.hits.some(h => h.p.hidden)), 'un sommet caché est dessiné et touchable');
+    await p.screenshot({ path: (process.env.BV_SHOTS || os.tmpdir()) + '/hidden.png' });
+    const hit = await p.evaluate(() => { const free = x => { const e = document.elementFromPoint((x.box[0] + x.box[2]) / 2, (x.box[1] + x.box[3]) / 2); return e && e.id === 'ov'; }; const h = __bv.hits.find(x => !x.p.hidden && free(x)) || __bv.hits.find(free); return { x: (h.box[0] + h.box[2]) / 2, y: (h.box[1] + h.box[3]) / 2, name: h.p.name, key: h.p.key }; });
+    await p.mouse.click(hit.x, hit.y); await p.waitForTimeout(300);
+    ok(await p.evaluate(n => !document.querySelector('#peakSheet').hidden && document.querySelector('#pkName').textContent === n, hit.name), 'toucher un nom ouvre sa fiche : ' + hit.name);
+    ok(await p.evaluate(() => /Altitude/.test(document.querySelector('#pkInfo').textContent) && /Distance/.test(document.querySelector('#pkInfo').textContent)), 'la fiche donne altitude et distance');
+    await p.click('#pkTrack'); await p.waitForTimeout(300);
+    ok(await p.evaluate(k => __bv.track === k && document.querySelector('#peakSheet').hidden, hit.key), 'suivi activé depuis la fiche');
+    await p.evaluate(() => { __bv.demoHeading = (__bv.demoHeading + 180) % 360; }); await p.waitForTimeout(600);
+    ok(await p.evaluate(() => __bv.trackInfo && __bv.trackInfo.on === false && __bv.trackInfo.off > 60), 'flèche de suivi quand le sommet est hors champ');
+    await p.screenshot({ path: (process.env.BV_SHOTS || os.tmpdir()) + '/track.png' });
+    await p.evaluate(() => { const t = __bvx.trackTarget(); __bv.demoHeading = t.az; __bv.manYaw = 0; }); await p.waitForTimeout(600);
+    ok(await p.evaluate(() => __bv.trackInfo && __bv.trackInfo.on === true), 'cercle de suivi quand le sommet est dans la vue');
+    await p.evaluate(() => { __bv.track = null; });
+    await p.evaluate(() => { __bvx.openPeak(__bv.vis.find(v => v.name === 'Aiguille Rouge')); });
+    ok(await p.evaluate(() => /Refuge de l'Aube/.test(document.querySelector('#pkInfo').textContent)), 'refuge proche indiqué sur la fiche');
+    await p.click('#pkClose');
+
+    // ---------- soleil et lune
+    const astro = await p.evaluate(() => {
+      const A = __bvx.AS, pa = (y, m, d, h, mi) => { const dt = new Date(Date.UTC(y, m, d, h, mi)); return A.pos(A.sun(A.days(dt)), A.days(dt), 48.85, 2.35); };
+      return { jun: pa(2026, 5, 21, 11, 50), dec: pa(2026, 11, 21, 11, 50), newM: A.moonFrac(new Date(Date.UTC(2026, 11, 9, 23, 52))).frac, fullM: A.moonFrac(new Date(Date.UTC(2026, 11, 24, 12, 0))).frac };
+    });
+    ok(Math.abs(astro.jun.alt - 64.6) < 1.2 && Math.abs(astro.jun.az - 180) < 4, `soleil au solstice d'été à Paris : ${astro.jun.alt.toFixed(1)}° (attendu 64,6°)`);
+    ok(Math.abs(astro.dec.alt - 17.7) < 1.2, `soleil au solstice d'hiver à Paris : ${astro.dec.alt.toFixed(1)}° (attendu 17,7°)`);
+    ok(astro.newM < 0.06 && astro.fullM > 0.94, `phases de la lune : nouvelle ${astro.newM.toFixed(2)}, pleine ${astro.fullM.toFixed(2)}`);
+    const evs = await p.evaluate(() => __bvx.dayEvents('sun', new Date(2026, 5, 21)).map(e => e.text));
+    ok(evs.some(e => /crête/.test(e)), 'le soleil passe derrière la crête dans la journée : ' + evs.join(' | '));
+    await p.click('#sunBtn'); await p.waitForTimeout(300);
+    ok(await p.evaluate(() => !document.querySelector('#sunPanel').hidden && document.querySelectorAll('#sunEv li').length >= 4 && /Soleil/.test(document.querySelector('#sunNow').textContent)), 'panneau soleil et lune rempli');
+    await p.click('#sunShow'); await p.waitForTimeout(300);
+    ok(await p.evaluate(() => __bv.showSun === true && document.querySelector('#sunPanel').hidden), 'soleil et lune affichés dans la vue');
+    await p.evaluate(() => { __bv.showSun = false; __bv.sunAt = null; });
+
+    // ---------- mode guide
+    await p.click('#guideBtn'); await p.waitForTimeout(300);
+    const nGuide = await p.evaluate(() => document.querySelectorAll('#guideList li').length);
+    ok(nGuide >= 5 && nGuide === await p.evaluate(() => __bvx.guideItems().length), `mode guide : ${nGuide} sommets listés`);
+    ok(await p.evaluate(() => { const c = document.querySelector('#guidePlan'); return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 0); }), 'plan du mode guide dessiné');
+    await p.click('#gSortA'); await p.waitForTimeout(200);
+    ok(await p.evaluate(() => { const a = __bvx.guideItems(); return a.every((x, i) => i === 0 || a[i - 1].ele >= x.ele); }), 'tri par altitude');
+    await p.click('#guideList li >> nth=0'); await p.waitForTimeout(200);
+    ok(await p.evaluate(() => !document.querySelector('#peakSheet').hidden), 'toucher une ligne du guide ouvre la fiche');
+    await p.click('#pkClose'); await p.click('#closeGuide');
+
+    // ---------- fiabilité, options, mode sobre
+    await p.click('#chipAuto'); await p.waitForTimeout(200);
+    ok(await p.evaluate(() => !document.querySelector('#relPanel').hidden && document.querySelectorAll('#relList li').length >= 3), 'pastille de fiabilité : détail ouvert');
+    await p.click('#closeRel');
+    await p.click('#dataBtn');
+    await p.click('#optHidden'); ok(await p.evaluate(() => __bv.showHidden === false && localStorage.getItem('bv.hidden') === '0'), 'option sommets cachés : désactivée et mémorisée');
+    await p.click('#optHidden');
+    await p.click('#optEco'); ok(await p.evaluate(() => __bv.eco === true && localStorage.getItem('bv.eco') === '1'), 'mode sobre activé et mémorisé');
+    await p.waitForTimeout(600);
+    await p.click('#optEco'); ok(await p.evaluate(() => __bv.eco === false), 'mode sobre désactivé');
+    await p.click('#closeData');
+
+    // ---------- carte panorama
+    await p.click('#shutter'); await p.waitForTimeout(400);
+    await p.click('#optPano'); await p.waitForTimeout(300);
+    ok(await p.evaluate(() => { const c = document.querySelector('#cardPrev'); return c.width >= 2 * c.height * 0.9 && c.width >= 2000; }), 'carte panorama 360° : image large');
+    await p.screenshot({ path: (process.env.BV_SHOTS || os.tmpdir()) + '/pano.png' });
+    await p.evaluate(() => document.querySelector('#cardPrev').toDataURL('image/jpeg', .5).length > 5000 || (() => { throw new Error('panorama vide'); })());
+    await p.click('#optPano');
+    await p.click('#closeSheet'); await p.waitForTimeout(300);
+    // caméra avant : bascule, cap opposé, carte postale, retour
+    const cap = () => p.evaluate(() => +document.querySelector('#chipPos').textContent.match(/Cap (\d+)/)[1]);
+    await p.waitForTimeout(500); const cap0 = await cap(), fov0 = await p.evaluate(() => __bv.fov);
+    await p.click('#flipBtn'); await p.waitForTimeout(700);
+    const cap1 = await cap();
+    ok(await p.evaluate(() => __bv.front === true && document.querySelector('#flipBtn').getAttribute('aria-pressed') === 'true'), 'caméra avant activée');
+    ok(Math.abs(((cap1 - cap0 - 180 + 540) % 360) - 180) <= 3, `cap opposé en caméra avant (${cap0}° -> ${cap1}°)`);
+    ok(await p.evaluate(() => __bv.fov) !== fov0, 'champ de vision propre à la caméra avant');
+    await p.screenshot({ path: process.env.BV_SHOTS ? process.env.BV_SHOTS + '/front.png' : os.tmpdir() + '/front.png' });
+    await p.click('#shutter'); await p.waitForTimeout(400);
+    ok(await p.evaluate(() => !document.querySelector('#sheet').hidden), 'carte postale créée en caméra avant');
+    await p.click('#closeSheet');
+    await p.click('#flipBtn'); await p.waitForTimeout(700);
+    ok(await p.evaluate(() => __bv.front === false) && Math.abs(await cap() - cap0) <= 3, 'retour à la caméra arrière, cap retrouvé');
     ok(errs.length === 0, 'aucune erreur dans la console' + (errs.length ? ' : ' + errs.join(' | ') : ''));
 
     // ---------- 2. mises à jour : rien ne s'installe sans accord

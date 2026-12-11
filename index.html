@@ -19,6 +19,7 @@ html,body{margin:0;height:100%;background:#0c1624;color:var(--ink);font-family:s
 button{font:inherit;color:inherit;cursor:pointer}
 #stage,#cam,#bg,#ov{position:fixed;inset:0;width:100%;height:100%}
 #cam{object-fit:cover;background:#0c1624}
+#cam.mirror{transform:scaleX(-1)}
 #bg{display:none}
 #ov{touch-action:none}
 .glass{background:var(--glass);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
@@ -26,7 +27,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 #top>*{pointer-events:auto}
 .chip{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;font-size:13px;line-height:1.2}
 .dot{width:8px;height:8px;border-radius:50%;background:#888;flex:none}
-.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:#ff7b7b}
+#chipAuto{cursor:pointer}
 .rb{width:44px;height:44px;border-radius:50%;border:1.5px solid rgba(255,255,255,.6);display:flex;align-items:center;justify-content:center;padding:0;background:var(--glass)}
 .rb svg{width:22px;height:22px}
 .rb.on{background:rgba(255,200,87,.25);border-color:var(--warn);color:var(--warn)}
@@ -69,6 +71,21 @@ button{font:inherit;color:inherit;cursor:pointer}
 #dataPanel p,#gpxPanel p{max-width:420px;font-size:14px;line-height:1.45}
 progress{width:100%;max-width:420px}
 #ver{font-size:12px;opacity:.8}
+#side{position:fixed;left:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:10px}
+.info{width:100%;max-width:420px;text-align:left;margin:4px 0 8px;padding:0;list-style:none;font-size:14px;line-height:1.5}
+.info li{padding:6px 0;border-bottom:1px solid rgba(255,255,255,.12)}
+.info li b{font-weight:600}
+.info .ok::before,.info .warn::before,.info .bad::before,.info .nfo::before{content:"●";margin-right:8px}
+.info .ok::before{color:var(--ok)}.info .warn::before{color:var(--warn)}.info .bad::before{color:#ff7b7b}.info .nfo::before{color:#9fb0c6}
+#pkSub,#sunNow,#relNote{max-width:420px;font-size:14px;line-height:1.45;text-align:center;margin:4px 0}
+#sunPanel input[type=date]{padding:10px;border-radius:12px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.08);color:#fff;font-size:16px;color-scheme:dark}
+#sunPanel input[type=range]{width:100%}
+#guidePlan{width:100%;max-width:420px;aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.04)}
+#guideList{width:100%;max-width:420px;text-align:left;padding:0;margin:8px 0;list-style:none;font-size:14px}
+#guideList li{display:flex;gap:10px;align-items:baseline;padding:9px 4px;border-bottom:1px solid rgba(255,255,255,.12);cursor:pointer}
+#guideList .n{flex:none;width:26px;height:26px;border-radius:50%;border:1px solid rgba(255,255,255,.6);display:flex;align-items:center;justify-content:center;font-size:12px}
+#guideList .m{margin-left:auto;opacity:.75;font-size:13px;white-space:nowrap}
+#guideList .h{opacity:.6;font-style:italic}
 .legal{font-size:12px;opacity:.7;margin:6px 0}.legal a{color:inherit}
 .rb.has-update{position:relative}.rb.has-update::after{content:"";position:absolute;top:2px;right:2px;width:11px;height:11px;border-radius:50%;background:var(--warn);border:2px solid #0c1624}
 #news ul{text-align:left;max-width:420px;margin:0 0 8px;padding-left:22px;font-size:15px;line-height:1.5}
@@ -88,8 +105,13 @@ progress{width:100%;max-width:420px}
   <div class="chip glass" id="chipAuto"><span class="dot" id="dotAuto"></span><span id="txtAuto">Recalage auto</span></div>
   <div style="display:flex;gap:8px;align-items:center">
     <div class="chip glass" id="chipPos">—</div>
+    <button class="rb" id="flipBtn" aria-label="Basculer entre la caméra arrière et la caméra avant" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M20 8V6a2 2 0 0 0-2-2h-2"/><path d="M4 16v2a2 2 0 0 0 2 2h2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><circle cx="12" cy="10" r="2.2"/><path d="M8 17c.7-2 2.2-3 4-3s3.3 1 4 3"/></svg></button>
     <button class="rb" id="albumBtn" aria-label="Ouvrir l'album de cartes postales"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></button>
   </div>
+</div>
+<div id="side">
+  <button class="rb" id="sunBtn" aria-label="Soleil et lune derrière la crête"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+  <button class="rb" id="guideBtn" aria-label="Mode guide : liste et plan des sommets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></button>
 </div>
 <div id="hint" class="glass" hidden>Cadenas ouvert : fais glisser le profil sur le paysage (ou utilise les flèches), puis referme le cadenas.</div>
 
@@ -120,6 +142,7 @@ progress{width:100%;max-width:420px}
   <div class="row">
     <button class="btn" id="optBw" aria-pressed="false">Noir et blanc</button>
     <button class="btn sel" id="optNames" aria-pressed="true">Noms</button>
+    <button class="btn" id="optPano" aria-pressed="false">Panorama 360°</button>
   </div>
   <input type="text" id="placeIn" placeholder="Lieu (facultatif)" aria-label="Lieu">
   <div class="row">
@@ -136,6 +159,35 @@ progress{width:100%;max-width:420px}
   <div class="row"><button class="btn" id="closeAlbum">Fermer</button></div>
 </div>
 
+<div id="peakSheet" class="sheet" style="z-index:7" hidden>
+  <h2 id="pkName"></h2>
+  <p id="pkSub"></p>
+  <ul class="info" id="pkInfo"></ul>
+  <div class="row"><button class="btn pri" id="pkTrack">Suivre ce sommet</button><button class="btn" id="pkClose">Fermer</button></div>
+</div>
+<div id="sunPanel" class="sheet" hidden>
+  <h2>Soleil et lune</h2>
+  <p id="relNote2" style="max-width:420px;font-size:13px;opacity:.8;text-align:center;margin:0 0 6px">Heures calculées pour ta position et ta vraie crête.</p>
+  <div class="row"><input type="date" id="sunDate" aria-label="Date"></div>
+  <div class="row" style="width:100%;max-width:420px;flex-wrap:nowrap"><input type="range" id="sunT" min="0" max="1439" aria-label="Heure"><b id="sunTv" style="min-width:48px">12:00</b></div>
+  <div id="sunNow"></div>
+  <ul class="info" id="sunEv"></ul>
+  <div class="row"><button class="btn" id="sunShow" aria-pressed="false">Afficher dans la vue</button><button class="btn" id="sunReset">Maintenant</button></div>
+  <div class="row"><button class="btn" id="closeSun">Fermer</button></div>
+</div>
+<div id="guidePanel" class="sheet" hidden>
+  <h2>Mode guide</h2>
+  <canvas id="guidePlan" width="720" height="720"></canvas>
+  <div class="row"><button class="btn sel" id="gSortD">Distance</button><button class="btn" id="gSortA">Altitude</button><button class="btn" id="gSortZ">Direction</button></div>
+  <ul id="guideList"></ul>
+  <div class="row"><button class="btn" id="closeGuide">Fermer</button></div>
+</div>
+<div id="relPanel" class="sheet" hidden>
+  <h2>Fiabilité de la crête</h2>
+  <p id="relNote"></p>
+  <ul class="info" id="relList"></ul>
+  <div class="row"><button class="btn" id="closeRel">Fermer</button></div>
+</div>
 <div id="dataPanel" class="sheet" hidden>
   <h2>Données hors ligne</h2>
   <p id="dataInfo"></p>
@@ -144,6 +196,7 @@ progress{width:100%;max-width:420px}
     <button class="btn pri" id="dlHere">Mettre à jour ici (60 km)</button>
   </div>
   <p id="dataMsg" style="color:#ffe3a3"></p>
+  <div class="row"><button class="btn sel" id="optHidden" aria-pressed="true">Sommets cachés</button><button class="btn" id="optEco" aria-pressed="false">Mode sobre (batterie)</button></div>
   <div class="updrow"><b id="verLbl">Version …</b><button class="btn" id="updBtn">Vérifier</button></div>
   <p id="updStatus" style="font-size:13px;opacity:.85">La vérification d'une nouvelle version se fait à chaque lancement de l'application. Tu peux néanmoins toucher « Vérifier ». Aucune mise à jour ne s'installe d'elle-même.</p>
   <p class="legal"><a href="conditions.html" target="_blank" rel="noopener">Conditions</a> · <a href="confidentialite.html" target="_blank" rel="noopener">Confidentialité</a> · <a href="credits.html" target="_blank" rel="noopener">Crédits</a></p>
@@ -200,8 +253,9 @@ const S = {
   basis: { r: [1, 0, 0], u: [0, 0, 1], f: [0, 1, 0] },
   manYaw: +(lsGet('bv.manYaw') || 0), manPitch: +(lsGet('bv.manPitch') || 0),
   autoYaw: 0, autoPitch: 0, autoOk: false, autoAt: 0,
-  fov: +(lsGet('bv.fov') || 65),
+  fov: +(lsGet('bv.fov') || 65), fovOther: +(lsGet('bv.fovFront') || 75), front: false,
   locked: true, showGpx: false, gpx: null, gpxPts: null,
+  hid: [], huts: new Map(), track: null, hits: [], trackInfo: null, showHidden: lsGet('bv.hidden') !== '0', eco: lsGet('bv.eco') === '1', showSun: false, sunAt: null, gpsAcc: null, compassAcc: null,
   prof: null, peaks: new Map(), vis: [], places: new Map(), visPlaces: [], nearPlace: null, frozen: false, dataOk: false,
   demoHeading: 0, demoPitch: 2, demoTrueYaw: 2.5, demoTruePitch: -1.2
 };
@@ -239,7 +293,8 @@ const demoPeaksDef = [
   ["Mont Argentier", 37.4, 6.6, 4450, 3.0],
   ["Dôme du Levant", 19.1, 5.8, 3720, 2.4],
   ["Aiguille du Silence", 26.3, 12.3, 4290, 3.0],
-  ["Pointe Cristal", 27.9, -13.6, 4240, 3.0]
+  ["Pointe Cristal", 27.9, -13.6, 4240, 3.0],
+  ["Pic des Ombres", 43.6, -10.9, 3900, 2.0]
 ];
 function demoElev(lat, lon) {
   const ny = (lat - DEMO_BASE.lat) * 111.2, nx = (lon - DEMO_BASE.lon) * 111.2 * Math.cos(DEMO_BASE.lat * D2R);
@@ -259,6 +314,10 @@ function demoPeakList() {
   });
 }
 
+const demoHutsDef = [["Refuge de l'Aube", 12.4, 0.2, 2480], ["Refuge des Lacs", 21.6, -5.0, 2750], ["Refuge Cristal", 26.2, -12.3, 2650]];
+function demoHutList() {
+  return demoHutsDef.map((p, i) => ({ id: 'h' + i, name: p[0], ele: p[3], lat: DEMO_BASE.lat + p[1] / 111.2, lon: DEMO_BASE.lon + p[2] / (111.2 * Math.cos(DEMO_BASE.lat * D2R)) }));
+}
 const demoPlacesDef = [["Val-Clair", 6, 1.5, "town"], ["Saint-Aubin", 9, -4, "village"], ["Les Moulins", 5, 8, "village"], ["Bourg-Rochefort", 12, 3, "town"], ["La Combe", 4, -6, "village"]];
 function demoPlaceList() {
   return demoPlacesDef.map((p, i) => ({ id: 'p' + i, name: p[0], type: p[3], lat: DEMO_BASE.lat + p[1] / 111.2, lon: DEMO_BASE.lon + p[2] / (111.2 * Math.cos(DEMO_BASE.lat * D2R)) }));
@@ -313,6 +372,7 @@ async function ensureTiles(r, net, onProg) {
 function addPeaks(list) {
   for (const e of list || []) {
     if (!e.tags || !e.tags.name) continue;
+    if (e.tags.tourism) { S.huts.set(e.id, { id: e.id, name: e.tags.name, lat: e.lat, lon: e.lon, ele: parseFloat(String(e.tags.ele || '').replace(',', '.')) }); continue; }
     if (e.tags.place) { S.places.set(e.id, { id: e.id, name: e.tags.name, type: e.tags.place, lat: e.lat, lon: e.lon }); continue; }
     const ele = parseFloat(String(e.tags.ele).replace(',', '.'));
     if (!isFinite(ele)) continue;
@@ -328,7 +388,8 @@ async function loadPeaksCache() {
 async function fetchPeaks(lat, lon, km) {
   const dLat = km / 111.2, dLon = km / (111.2 * Math.cos(lat * D2R));
   const b = [lat - dLat, lon - dLon, lat + dLat, lon + dLon].map(v => v.toFixed(3));
-  const q = `[out:json][timeout:90];node["natural"="peak"]["name"]["ele"~"^[0-9]{3,4}"](${b.join(',')});out;`;
+  const bb = b.join(',');
+  const q = `[out:json][timeout:90];(node["natural"="peak"]["name"]["ele"~"^[0-9]{3,4}"](${bb});node["tourism"~"^(alpine_hut|wilderness_hut)$"]["name"](${bb}););out;`;
   const r = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q) });
   if (!r.ok) throw new Error('Overpass ' + r.status);
   const j = await r.json();
@@ -386,18 +447,48 @@ function los(az, d, ang, tol) {
   }
   return true;
 }
+function blocker(az, d, ang) {
+  const a = az * D2R, sa = Math.sin(a), ca = Math.cos(a), cos0 = Math.cos(S.lat * D2R); let best = null;
+  for (let r = 150; r < d - 150; r += Math.max(60, r * 0.015)) {
+    const lat = S.lat + ca * r / RE / D2R, lon = S.lon + sa * r / (RE * cos0) / D2R, h = DEM.get(lat, lon);
+    if (!isFinite(h)) continue;
+    const an = Math.atan2(h - S.h0 - r * r / (2 * RE) * 0.87, r) / D2R;
+    if (!best || an > best.ang) best = { r, lat, lon, ang: an };
+  }
+  return best && best.ang > ang + 0.3 ? best : null;
+}
+function behindName(bl, self) {
+  let near = null, nd = 3500;
+  for (const q of S.peaks.values()) {
+    if (q === self) continue;
+    const dd = approxDist(q, bl);
+    if (dd < nd && approxDist(q, S) < bl.r + 1500) { near = q; nd = dd; }
+  }
+  return near ? near.name : null;
+}
 function computePeaks() {
-  const out = [];
+  const out = [], cand = [];
   for (const p of S.peaks.values()) {
     const b = bearing(p.lat, p.lon);
     if (b.d < 400 || b.d > 100000) continue;
     const ang = Math.atan2(p.ele - S.h0 - b.d * b.d / (2 * RE) * 0.87, b.d) / D2R;
     if (ang < -4) continue;
-    if (!(ang >= horizonAt(b.az) - 0.3 || los(b.az, b.d, ang, 0.3))) continue;
-    out.push({ name: p.name, ele: p.ele, az: b.az, d: b.d, ang, score: p.ele - 8 * b.d / 1000 });
+    if (!(ang >= horizonAt(b.az) - 0.3 || los(b.az, b.d, ang, 0.3))) {
+      if (b.d <= 75000 && ang > -3) cand.push({ p, b, ang, score: p.ele - 8 * b.d / 1000 });
+      continue;
+    }
+    out.push({ key: p.id, name: p.name, ele: p.ele, az: b.az, d: b.d, ang, score: p.ele - 8 * b.d / 1000 });
   }
   out.sort((a, b) => b.score - a.score);
   S.vis = out.slice(0, 200);
+  cand.sort((a, b) => b.score - a.score);
+  S.hid = [];
+  for (const c of cand.slice(0, 30)) {
+    const bl = blocker(c.b.az, c.b.d, c.ang);
+    if (!bl) continue;
+    S.hid.push({ key: c.p.id, name: c.p.name, ele: c.p.ele, az: c.b.az, d: c.b.d, ang: c.ang, hidden: true, behind: behindName(bl, c.p), score: c.score });
+    if (S.hid.length >= 12) break;
+  }
   computePlaces();
   if (S.gpxPts) computeGpx();
 }
@@ -470,16 +561,20 @@ function projector(W, H, over) {
   const src = (over && over.dims) || frameSrc() || { w: W, h: H };
   const sw = Math.min(src.w, src.h), sh = Math.max(src.w, src.h);
   const scale = Math.max(W / sw, H / sh), f = (sh * scale / 2) / Math.tan(((over && over.fov) || S.fov) * D2R / 2);
-  const B = (over && over.basis) || S.basis;
+  const B0 = (over && over.basis) || S.basis, fr = over ? !!over.front : S.front;
+  const B = fr ? { r: B0.r, u: B0.u, f: B0.f.map(v => -v) } : B0; // caméra avant : elle regarde à l'opposé de l'arrière, image en miroir
   const c = over ? over.c : S.manYaw + S.autoYaw + S.iosYaw, p = over ? over.p : S.manPitch + S.autoPitch;
   return {
     f,
-    P(az, el) {
+    D(az, el) { // direction dans le repère de la caméra : [droite, haut, devant]
       const a = (az - c) * D2R, e = (el + p) * D2R, ce = Math.cos(e);
       const x = Math.sin(a) * ce, y = Math.cos(a) * ce, z = Math.sin(e);
-      const zc = x * B.f[0] + y * B.f[1] + z * B.f[2];
-      if (zc <= 0.05) return null;
-      return [W / 2 + f * (x * B.r[0] + y * B.r[1] + z * B.r[2]) / zc, H / 2 - f * (x * B.u[0] + y * B.u[1] + z * B.u[2]) / zc];
+      return [x * B.r[0] + y * B.r[1] + z * B.r[2], x * B.u[0] + y * B.u[1] + z * B.u[2], x * B.f[0] + y * B.f[1] + z * B.f[2]];
+    },
+    P(az, el) {
+      const d = this.D(az, el);
+      if (d[2] <= 0.05) return null;
+      return [W / 2 + f * d[0] / d[2], H / 2 - f * d[1] / d[2]];
     }
   };
 }
@@ -490,7 +585,7 @@ function drawCover(ctx, el, sw, sh, W, H) {
   ctx.drawImage(el, (W - w) / 2, (H - h) / 2, w, h);
 }
 function drawOverlay(ctx, W, H, o) {
-  const u = W / 390, pr = projector(W, H, o.over), P = pr.P;
+  const u = W / 390, pr = projector(W, H, o.over), P = (a, e) => pr.P(a, e);
   const col = o.mono ? '#ffffff' : '#ffffff', sub = o.mono ? '#e6e6e6' : '#dbe6f2';
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   if (S.prof) {
@@ -539,12 +634,43 @@ function drawOverlay(ctx, W, H, o) {
       }
       if (!spot) continue;
       boxes.push(spot.box); placed++;
+      if (o.hits) o.hits.push({ box: spot.box, p });
       ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = u;
       ctx.beginPath(); ctx.moveTo(pt[0], pt[1] - 4 * u); ctx.lineTo(pt[0], spot.yb + 5 * u); ctx.stroke();
       ctx.fillStyle = col; ctx.beginPath(); ctx.arc(pt[0], pt[1], 2.6 * u, 0, 7); ctx.fill();
       ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(8,20,36,.6)';
       ctx.font = `600 ${12 * u}px system-ui,sans-serif`; ctx.strokeText(label, x, spot.yb - 12 * u); ctx.fillStyle = col; ctx.fillText(label, x, spot.yb - 12 * u);
       ctx.font = `${10.5 * u}px system-ui,sans-serif`; ctx.strokeText(alt, x, spot.yb); ctx.fillStyle = sub; ctx.fillText(alt, x, spot.yb);
+    }
+  }
+  if (o.names !== false && S.showHidden && S.hid.length) {
+    let placed = 0;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    for (const p of S.hid) {
+      if (placed >= 4) break;
+      const pt = P(p.az, p.ang);
+      if (!pt || pt[0] < 10 * u || pt[0] > W - 10 * u || pt[1] < 60 * u || pt[1] > H) continue;
+      ctx.font = `600 ${11.5 * u}px system-ui,sans-serif`;
+      const l2 = `derrière ${p.behind || 'le relief'} · ${Math.round(p.ele).toLocaleString('fr-FR')} m`;
+      const w = Math.max(ctx.measureText(p.name).width, ctx.measureText(l2).width) + 8 * u;
+      const x = Math.min(Math.max(pt[0], w / 2 + 4 * u), W - w / 2 - 4 * u);
+      let spot = null;
+      for (let lv = 0; lv < 4 && !spot; lv++) {
+        const yb = pt[1] - 22 * u - lv * 34 * u;
+        if (yb - 28 * u < 56 * u) break;
+        const box = [x - w / 2, yb - 28 * u, x + w / 2, yb + 4 * u];
+        if (!boxes.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) spot = { yb, box };
+      }
+      if (!spot) continue;
+      boxes.push(spot.box); placed++;
+      if (o.hits) o.hits.push({ box: spot.box, p });
+      ctx.setLineDash([3 * u, 3 * u]); ctx.strokeStyle = 'rgba(255,255,255,.65)'; ctx.lineWidth = u;
+      ctx.beginPath(); ctx.moveTo(pt[0], pt[1] - 5 * u); ctx.lineTo(pt[0], spot.yb + 5 * u); ctx.stroke();
+      ctx.beginPath(); ctx.arc(pt[0], pt[1], 3.4 * u, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+      ctx.globalAlpha = 0.85; ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(8,20,36,.6)';
+      ctx.font = `600 ${11.5 * u}px system-ui,sans-serif`; ctx.strokeText(p.name, x, spot.yb - 12 * u); ctx.fillStyle = col; ctx.fillText(p.name, x, spot.yb - 12 * u);
+      ctx.font = `italic ${10 * u}px system-ui,sans-serif`; ctx.strokeText(l2, x, spot.yb); ctx.fillStyle = sub; ctx.fillText(l2, x, spot.yb);
+      ctx.globalAlpha = 1;
     }
   }
   if (o.names !== false && S.visPlaces.length) {
@@ -568,6 +694,8 @@ function drawOverlay(ctx, W, H, o) {
       ctx.font = `${10 * u}px system-ui,sans-serif`; ctx.strokeText(dist, x, yb + 12 * u); ctx.fillStyle = sub; ctx.fillText(dist, x, yb + 12 * u);
     }
   }
+  if (S.showSun && S.lat != null && o.sun !== false) drawSunMoon(ctx, W, H, u, pr);
+  if (o.hits) drawTrack(ctx, W, H, u, pr, o);
 }
 function drawDemoScene() {
   const cv = $('#bg'), W = cv.width, H = cv.height, cx = cv.getContext('2d');
@@ -576,7 +704,7 @@ function drawDemoScene() {
   cx.fillStyle = sky; cx.fillRect(0, 0, W, H);
   const pr = projector(W, H, { c: S.demoTrueYaw, p: S.demoTruePitch });
   const pts = [];
-  const i0 = Math.round(((Math.atan2(S.basis.f[0], S.basis.f[1]) / D2R + 180 + 360) % 360) / 360 * N);
+  const i0 = Math.round(((Math.atan2(S.basis.f[0], S.basis.f[1]) / D2R + (S.front ? 0 : 180) + 360) % 360) / 360 * N);
   for (let k = 0; k <= N; k++) { const i = (i0 + k) % N, pt = pr.P(i * 360 / N, S.prof ? S.prof[i] : -5); if (pt && Math.abs(pt[0]) < W * 2) pts.push(pt); else if (pts.length) pts.push(null); }
   const g = cx.createLinearGradient(0, H * 0.25, 0, H);
   g.addColorStop(0, '#6f7e96'); g.addColorStop(0.35, '#3d4a60'); g.addColorStop(1, '#1d2736');
@@ -647,24 +775,30 @@ function resize() {
   const bg = $('#bg'); bg.width = innerWidth; bg.height = innerHeight;
 }
 addEventListener('resize', resize); resize();
+let lastDraw = 0;
 function frame() {
   requestAnimationFrame(frame);
   if (!S.started) return;
+  const nowT = performance.now();
+  if (S.eco && nowT - lastDraw < 110) return; // mode sobre : environ 9 images par seconde
+  lastDraw = nowT;
   updateBasis();
   if (S.demo) drawDemoScene();
   octx.setTransform(dpr, 0, 0, dpr, 0, 0);
   octx.clearRect(0, 0, innerWidth, innerHeight);
-  drawOverlay(octx, innerWidth, innerHeight, { gpx: S.showGpx });
+  S.hits = [];
+  drawOverlay(octx, innerWidth, innerHeight, { gpx: S.showGpx, hits: S.hits });
 }
 setInterval(() => {
   if (!S.started) return;
   const now = performance.now();
-  if (S.locked && S.prof && !S.frozen && now - S.autoAt > 650) autoAlign();
-  const fresh = now - S.autoAt < 2500 && S.autoOk;
-  $('#dotAuto').className = 'dot ' + (S.locked ? (fresh ? 'ok' : 'warn') : '');
-  $('#txtAuto').textContent = !S.locked ? 'Recalage manuel' : fresh ? 'Recalage auto actif' : 'Gyroscope seul (ciel peu net)';
+  if (S.locked && S.prof && !S.frozen && !S.front && now - S.autoAt > (S.eco ? 1800 : 650)) autoAlign();
+  const fresh = !S.front && now - S.autoAt < 2500 && S.autoOk;
+  S.rel = reliability(fresh);
+  $('#dotAuto').className = 'dot ' + S.rel.level;
+  $('#txtAuto').textContent = !S.locked ? 'Recalage manuel' : fresh ? 'Recalage auto actif' : (S.front ? 'Gyroscope seul (caméra avant)' : 'Gyroscope seul (ciel peu net)');
   $('#dataBtn').classList.toggle('ok', S.dataOk);
-  const h = Math.round(((Math.atan2(S.basis.f[0], S.basis.f[1]) / D2R + (S.manYaw + S.autoYaw + S.iosYaw)) + 720) % 360);
+  const h = Math.round(((Math.atan2(S.basis.f[0], S.basis.f[1]) / D2R + (S.manYaw + S.autoYaw + S.iosYaw) + (S.front ? 180 : 0)) + 720) % 360);
   const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
   $('#chipPos').textContent = S.lat == null ? 'Recherche GPS…' : `Cap ${h}° ${dirs[Math.round(h / 45) % 8]} · ${Math.round(S.h0 || 0).toLocaleString('fr-FR')} m`;
 }, 250);
@@ -676,6 +810,7 @@ function onOrient(e) {
   else if (S.haveAbs) return;
   S.ori = { a: e.alpha, b: e.beta, g: e.gamma };
   S.compass = typeof e.webkitCompassHeading === 'number' ? e.webkitCompassHeading : null;
+  S.compassAcc = typeof e.webkitCompassAccuracy === 'number' && e.webkitCompassAccuracy >= 0 ? e.webkitCompassAccuracy : null;
 }
 async function startSensors() {
   if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
@@ -686,13 +821,15 @@ async function startSensors() {
   addEventListener('deviceorientation', onOrient, true);
 }
 async function startCamera() {
-  const st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
-  const v = $('#cam'); v.srcObject = st; await v.play().catch(() => {});
+  const st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: S.front ? 'user' : 'environment' }, width: { ideal: S.eco ? 1280 : 1920 }, height: { ideal: S.eco ? 720 : 1080 } } });
+  const v = $('#cam');
+  if (v.srcObject) v.srcObject.getTracks().forEach(t => t.stop());
+  v.srcObject = st; await v.play().catch(() => {});
 }
 function startGps() {
   navigator.geolocation.watchPosition(pos => {
-    const { latitude, longitude, altitude } = pos.coords;
-    S.gpsAlt = altitude;
+    const { latitude, longitude, altitude, accuracy } = pos.coords;
+    S.gpsAlt = altitude; S.gpsAcc = accuracy;
     const first = S.lat == null;
     S.lat = latitude; S.lon = longitude;
     if (first || (S.moved && approxDist(S.moved, S) > 150)) onPosition(first);
@@ -719,24 +856,40 @@ function setLocked(l) {
   $('#lock').setAttribute('aria-label', l ? 'Déverrouiller le recalage manuel' : 'Verrouiller le recalage');
   $('#lockIcon').innerHTML = l ? '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>' : '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>';
   $('#hint').hidden = l; $('#tune').hidden = l;
-  if (l) { lsSet('bv.manYaw', S.manYaw); lsSet('bv.manPitch', S.manPitch); lsSet('bv.fov', S.fov); }
+  if (l) { lsSet('bv.manYaw', S.manYaw); lsSet('bv.manPitch', S.manPitch); saveFov(); }
   else { S.manYaw += S.autoYaw; S.manPitch += S.autoPitch; S.autoYaw = 0; S.autoPitch = 0; }
 }
 $('#lock').onclick = () => setLocked(!S.locked);
 const step = (dy, dp) => { S.manYaw += dy; S.manPitch += dp; };
-$('#aLeft').onclick = () => step(0.2, 0); $('#aRight').onclick = () => step(-0.2, 0);
+function saveFov() { lsSet('bv.fov', S.front ? S.fovOther : S.fov); lsSet('bv.fovFront', S.front ? S.fov : S.fovOther); }
+const sg = () => S.front ? -1 : 1; // en miroir, le sens gauche/droite s'inverse
+$('#aLeft').onclick = () => step(0.2 * sg(), 0); $('#aRight').onclick = () => step(-0.2 * sg(), 0);
 $('#aUp').onclick = () => step(0, 0.2); $('#aDown').onclick = () => step(0, -0.2);
 $('#fovMinus').onclick = () => { S.fov = Math.max(40, S.fov - 1); $('#fovVal').textContent = S.fov + '°'; };
 $('#fovPlus').onclick = () => { S.fov = Math.min(95, S.fov + 1); $('#fovVal').textContent = S.fov + '°'; };
 $('#resetOff').onclick = () => { S.manYaw = S.manPitch = S.autoYaw = S.autoPitch = 0; };
+async function setFront(on) {
+  if (on === S.front) return;
+  S.front = on;
+  [S.fov, S.fovOther] = [S.fovOther, S.fov];
+  S.autoYaw = S.autoPitch = 0;
+  $('#fovVal').textContent = S.fov + '°';
+  $('#cam').classList.toggle('mirror', on);
+  $('#flipBtn').classList.toggle('on', on); $('#flipBtn').setAttribute('aria-pressed', String(on));
+  if (S.started && !S.demo) {
+    try { await startCamera(); }
+    catch (e) { setFront(!on); $('#msg').textContent = 'Caméra ' + (on ? 'avant' : 'arrière') + ' indisponible'; }
+  }
+}
+$('#flipBtn').onclick = () => setFront(!S.front);
 let drag = null;
 ov.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; ov.setPointerCapture(e.pointerId); });
 ov.addEventListener('pointermove', e => {
   if (!drag) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag = { x: e.clientX, y: e.clientY };
   const ppd = projector(innerWidth, innerHeight).f * D2R;
-  if (!S.locked) { S.manYaw -= dx / ppd; S.manPitch -= dy / ppd; }
-  else if (S.demo) S.demoHeading = ((S.demoHeading - dx / ppd) % 360 + 360) % 360;
+  if (!S.locked) { S.manYaw -= sg() * dx / ppd; S.manPitch -= dy / ppd; }
+  else if (S.demo) S.demoHeading = ((S.demoHeading - sg() * dx / ppd) % 360 + 360) % 360;
 });
 const endDrag = () => { drag = null; };
 ov.addEventListener('pointerup', endDrag); ov.addEventListener('pointercancel', endDrag);
@@ -820,7 +973,7 @@ function refreshDataPanel() {
 $('#dataBtn').onclick = openData; $('#closeData').onclick = () => { $('#dataPanel').hidden = true; };
 
 /* ---------- carte postale + album ---------- */
-const card = { bw: false, names: true, blob: null, snap: null };
+const card = { bw: false, names: true, pano: false, blob: null, snap: null };
 function toGray(ctx, W, H) {
   const im = ctx.getImageData(0, 0, W, H), d = im.data;
   for (let i = 0; i < d.length; i += 4) { const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; d[i] = d[i + 1] = d[i + 2] = g; }
@@ -829,17 +982,85 @@ function toGray(ctx, W, H) {
 function takeSnapshot() {
   const src = frameSrc(); if (!src) return null;
   const cv = document.createElement('canvas'); cv.width = src.w; cv.height = src.h;
-  cv.getContext('2d').drawImage(src.el, 0, 0, src.w, src.h);
+  const sx = cv.getContext('2d');
+  if (S.front && !S.demo) { sx.translate(src.w, 0); sx.scale(-1, 1); }
+  sx.drawImage(src.el, 0, 0, src.w, src.h);
   const B = S.basis, c = S.manYaw + S.autoYaw + S.iosYaw;
   return {
     cv, w: src.w, h: src.h, aspect: innerHeight / innerWidth, h0: S.h0, lat: S.lat, lon: S.lon,
     near: S.nearPlace ? S.nearPlace.name : null,
-    heading: Math.round(((Math.atan2(B.f[0], B.f[1]) / D2R + c) + 720) % 360),
-    over: { basis: { r: B.r.slice(), u: B.u.slice(), f: B.f.slice() }, c, p: S.manPitch + S.autoPitch, dims: { w: src.w, h: src.h }, fov: S.fov }
+    heading: Math.round(((Math.atan2(B.f[0], B.f[1]) / D2R + c + (S.front ? 180 : 0)) + 720) % 360),
+    over: { basis: { r: B.r.slice(), u: B.u.slice(), f: B.f.slice() }, c, p: S.manPitch + S.autoPitch, dims: { w: src.w, h: src.h }, fov: S.fov, front: S.front }
   };
+}
+function composePano(cv, sn) {
+  const Wc = 2400, pad = 54, foot = 190, Wp = Wc - pad * 2, Hp = 760, prof = S.prof;
+  cv.width = Wc; cv.height = Hp + pad + foot;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#fafaf8'; c.fillRect(0, 0, cv.width, cv.height);
+  const ink = card.bw ? '#111' : '#1b2a41', tint = card.bw ? '#e9e9e6' : '#dfe6ef';
+  const az0 = ((sn.heading - 180) % 360 + 360) % 360; // le cap de la prise de vue est au centre
+  const rel = az => ((az - az0) % 360 + 360) % 360;
+  let lo = 90, hi = -90; if (prof) for (let i = 0; i < N; i++) { lo = Math.min(lo, prof[i]); hi = Math.max(hi, prof[i]); }
+  if (!prof) { lo = -2; hi = 8; }
+  const top = hi + (hi - lo) * 0.55 + 1, bot = lo - 1.2, ppd = (Hp - 70) / (top - bot);
+  const X = az => pad + rel(az) / 360 * Wp, Y = el => pad + 20 + (top - el) * ppd;
+  c.save(); c.beginPath(); c.rect(pad, pad, Wp, Hp); c.clip();
+  if (!card.bw) { c.fillStyle = '#f1f3f6'; c.fillRect(pad, pad, Wp, Hp); }
+  c.strokeStyle = 'rgba(0,0,0,.12)'; c.lineWidth = 1.5;
+  for (let a = 0; a < 360; a += 15) { const x = X(a); c.beginPath(); c.moveTo(x, pad); c.lineTo(x, pad + Hp); c.stroke(); }
+  if (prof) {
+    const i0 = Math.round(az0 / 360 * N);
+    c.beginPath(); c.moveTo(pad, pad + Hp);
+    for (let k = 0; k <= N; k++) { const i = (i0 + k) % N; c.lineTo(pad + k / N * Wp, Y(prof[i])); }
+    c.lineTo(pad + Wp, pad + Hp); c.closePath(); c.fillStyle = tint; c.fill();
+    c.beginPath(); for (let k = 0; k <= N; k++) { const i = (i0 + k) % N, x = pad + k / N * Wp, y = Y(prof[i]); if (k) c.lineTo(x, y); else c.moveTo(x, y); }
+    c.strokeStyle = ink; c.lineWidth = 3; c.lineJoin = 'round'; c.stroke();
+  }
+  c.textAlign = 'center';
+  const card8 = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+  for (let a = 0; a < 360; a += 15) {
+    const x = X(a); if (x < pad + 30 || x > pad + Wp - 30) continue;
+    if (a % 45 === 0) { c.fillStyle = ink; c.font = '600 28px system-ui,sans-serif'; c.fillText(card8[a / 45], x, pad + Hp - 16); }
+    else { c.fillStyle = '#666'; c.font = '22px system-ui,sans-serif'; c.fillText(a + '°', x, pad + Hp - 16); }
+  }
+  if (card.names) {
+    const boxes = []; let placed = 0;
+    for (const p of S.vis) {
+      if (placed >= 30) break;
+      const x = X(p.az), y = Y(p.ang);
+      c.font = '600 27px system-ui,sans-serif';
+      const w = Math.max(c.measureText(p.name).width, 190) + 10, bx = Math.min(Math.max(x, pad + w / 2 + 4), pad + Wp - w / 2 - 4);
+      let spot = null;
+      for (let lv = 0; lv < 6 && !spot; lv++) {
+        const yb = y - 22 - lv * 62, box = [bx - w / 2, yb - 56, bx + w / 2, yb + 8];
+        if (box[1] < pad + 4) break;
+        if (!boxes.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) spot = { yb, box };
+      }
+      if (!spot) continue;
+      boxes.push(spot.box); placed++;
+      c.strokeStyle = ink; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x, y - 4); c.lineTo(x, spot.yb + 8); c.stroke();
+      c.fillStyle = ink; c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill();
+      c.lineJoin = 'round'; c.strokeStyle = 'rgba(250,250,248,.92)'; c.lineWidth = 8;
+      c.font = '600 27px system-ui,sans-serif'; c.strokeText(p.name, bx, spot.yb - 26); c.fillStyle = ink; c.fillText(p.name, bx, spot.yb - 26);
+      c.font = '23px system-ui,sans-serif'; c.strokeText(`${Math.round(p.ele).toLocaleString('fr-FR')} m · ${(p.d / 1000).toFixed(p.d < 10000 ? 1 : 0)} km`, bx, spot.yb);
+      c.fillStyle = '#555'; c.fillText(`${Math.round(p.ele).toLocaleString('fr-FR')} m · ${(p.d / 1000).toFixed(p.d < 10000 ? 1 : 0)} km`, bx, spot.yb);
+    }
+  }
+  c.restore();
+  c.strokeStyle = ink; c.lineWidth = 2; c.strokeRect(pad, pad, Wp, Hp);
+  const place = $('#placeIn').value.trim() || (sn.near ? 'Près de ' + sn.near : 'Belvédère');
+  const date = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  c.fillStyle = '#222'; c.textBaseline = 'alphabetic';
+  c.font = '600 44px system-ui,sans-serif'; c.textAlign = 'left'; c.fillText(place, pad + 6, Hp + pad + 78);
+  c.font = '34px system-ui,sans-serif'; c.fillStyle = '#555'; c.fillText('Panorama 360°', pad + 6, Hp + pad + 130);
+  c.textAlign = 'right'; c.fillStyle = '#222'; c.font = '600 38px system-ui,sans-serif'; c.fillText(`${Math.round(sn.h0 || 0).toLocaleString('fr-FR')} m`, cv.width - pad - 6, Hp + pad + 78);
+  c.font = '34px system-ui,sans-serif'; c.fillStyle = '#555'; c.fillText(date, cv.width - pad - 6, Hp + pad + 130);
+  return true;
 }
 function composeCard(cv) {
   const sn = card.snap; if (!sn) return false;
+  if (card.pano) return composePano(cv, sn);
   const Wi = 1080, Hi = Math.round(Wi * sn.aspect), pad = 54, foot = 190;
   const img = document.createElement('canvas'); img.width = Wi; img.height = Hi;
   const ic = img.getContext('2d', { willReadFrequently: true });
@@ -872,6 +1093,7 @@ $('#shutter').onclick = () => {
   $('#sheet').hidden = false; refreshCard();
 };
 $('#optBw').onclick = () => { setOpt('#optBw', 'bw', !card.bw); refreshCard(); };
+$('#optPano').onclick = () => { setOpt('#optPano', 'pano', !card.pano); refreshCard(); };
 $('#optNames').onclick = () => { setOpt('#optNames', 'names', !card.names); refreshCard(); };
 $('#placeIn').oninput = () => refreshCard();
 $('#closeSheet').onclick = () => { $('#sheet').hidden = true; card.snap = null; S.frozen = false; if (!S.demo) { try { $('#cam').play(); } catch (e) {} } };
@@ -912,6 +1134,290 @@ async function openAlbum() {
 }
 $('#albumBtn').onclick = openAlbum; $('#closeAlbum').onclick = () => { $('#album').hidden = true; };
 
+/* ---------- suivi d'un sommet ---------- */
+function trackTarget() {
+  const k = S.track; if (!k) return null;
+  const t = S.vis.find(p => p.key === k) || S.hid.find(p => p.key === k);
+  if (t) return t;
+  const q = S.peaks.get(k); if (!q || S.lat == null) return null;
+  const b = bearing(q.lat, q.lon);
+  return { key: k, name: q.name, ele: q.ele, az: b.az, d: b.d, ang: Math.atan2(q.ele - S.h0 - b.d * b.d / (2 * RE) * 0.87, b.d) / D2R };
+}
+function drawTrack(ctx, W, H, u, pr, o) {
+  const t = trackTarget(); S.trackInfo = null;
+  if (!t) return;
+  const d = pr.D(t.az, t.ang), off = Math.acos(Math.max(-1, Math.min(1, d[2]))) / D2R;
+  const pt = d[2] > 0.05 ? [W / 2 + pr.f * d[0] / d[2], H / 2 - pr.f * d[1] / d[2]] : null;
+  const acc = '#ffc857';
+  ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+  if (pt && pt[0] > 20 * u && pt[0] < W - 20 * u && pt[1] > 70 * u && pt[1] < H - 60 * u) {
+    S.trackInfo = { on: true, off, name: t.name };
+    ctx.strokeStyle = acc; ctx.lineWidth = 2.4 * u; ctx.beginPath(); ctx.arc(pt[0], pt[1], 15 * u, 0, 7); ctx.stroke();
+    ctx.font = `600 ${11 * u}px system-ui,sans-serif`; ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(8,20,36,.7)';
+    ctx.strokeText('Suivi : ' + t.name, pt[0], pt[1] + 32 * u); ctx.fillStyle = acc; ctx.fillText('Suivi : ' + t.name, pt[0], pt[1] + 32 * u);
+    o.hits.push({ box: [pt[0] - 22 * u, pt[1] - 22 * u, pt[0] + 22 * u, pt[1] + 22 * u], p: t });
+    return;
+  }
+  let dx = d[0], dy = -d[1]; const l = Math.hypot(dx, dy);
+  if (l < 1e-3) { dx = 1; dy = 0; } else { dx /= l; dy /= l; }
+  const mx = 44 * u, top = 118 * u, bot = H - 168 * u, cx = W / 2, cy = (top + bot) / 2;
+  const tx = dx > 0 ? (W - mx - cx) / dx : dx < 0 ? (mx - cx) / dx : 1e9, ty = dy > 0 ? (bot - cy) / dy : dy < 0 ? (top - cy) / dy : 1e9;
+  const tt = Math.min(tx, ty), ax = cx + dx * tt, ay = cy + dy * tt, ang = Math.atan2(dy, dx);
+  S.trackInfo = { on: false, off, name: t.name };
+  ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang);
+  ctx.fillStyle = acc; ctx.strokeStyle = 'rgba(8,20,36,.8)'; ctx.lineWidth = 2 * u;
+  ctx.beginPath(); ctx.moveTo(16 * u, 0); ctx.lineTo(-10 * u, -13 * u); ctx.lineTo(-4 * u, 0); ctx.lineTo(-10 * u, 13 * u); ctx.closePath(); ctx.stroke(); ctx.fill();
+  ctx.restore();
+  const lx = Math.min(Math.max(ax - dx * 40 * u, 60 * u), W - 60 * u), ly = ay - dy * 40 * u;
+  ctx.font = `600 ${11.5 * u}px system-ui,sans-serif`; ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(8,20,36,.7)'; ctx.fillStyle = acc;
+  const txt = `${t.name} · ${Math.round(off)}°`;
+  ctx.strokeText(txt, lx, ly); ctx.fillText(txt, lx, ly);
+  const wd = ctx.measureText(txt).width;
+  o.hits.push({ box: [lx - wd / 2 - 20 * u, ly - 24 * u, lx + wd / 2 + 20 * u, ly + 12 * u], p: t });
+  o.hits.push({ box: [ax - 24 * u, ay - 24 * u, ax + 24 * u, ay + 24 * u], p: t });
+}
+
+/* ---------- soleil et lune (formules astronomiques simplifiées, précision de l'ordre du degré) ---------- */
+const AS = {
+  e: D2R * 23.4397,
+  days: d => d.valueOf() / 86400000 - 10957.5, // jours depuis J2000
+  ra: (l, b) => Math.atan2(Math.sin(l) * Math.cos(AS.e) - Math.tan(b) * Math.sin(AS.e), Math.cos(l)),
+  dec: (l, b) => Math.asin(Math.sin(b) * Math.cos(AS.e) + Math.cos(b) * Math.sin(AS.e) * Math.sin(l)),
+  sun(d) {
+    const M = D2R * (357.5291 + 0.98560028 * d), C = D2R * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
+    const L = M + C + D2R * 102.9372 + Math.PI;
+    return { ra: AS.ra(L, 0), dec: AS.dec(L, 0), dist: 149598000 };
+  },
+  moon(d) {
+    const L = D2R * (218.316 + 13.176396 * d), M = D2R * (134.963 + 13.064993 * d), F = D2R * (93.272 + 13.22935 * d);
+    const l = L + D2R * 6.289 * Math.sin(M), b = D2R * 5.128 * Math.sin(F);
+    return { ra: AS.ra(l, b), dec: AS.dec(l, b), dist: 385001 - 20905 * Math.cos(M) };
+  },
+  pos(c, d, lat, lon) { // azimut depuis le nord (°, sens horaire), hauteur apparente (°)
+    const H = D2R * (280.16 + 360.9856235 * d) - D2R * -lon - c.ra, phi = lat * D2R;
+    const az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(c.dec) * Math.cos(phi));
+    let alt = Math.asin(Math.sin(phi) * Math.sin(c.dec) + Math.cos(phi) * Math.cos(c.dec) * Math.cos(H));
+    alt -= 6371 / c.dist * Math.cos(alt); // parallaxe (utile pour la lune)
+    let a = alt / D2R;
+    if (a > -1) a += 0.0167 / Math.tan(D2R * (a + 7.31 / (a + 4.4))); // réfraction
+    return { az: ((az / D2R + 180) % 360 + 360) % 360, alt: a };
+  },
+  sunPos(date, lat, lon) { const d = AS.days(date); return AS.pos(AS.sun(d), d, lat, lon); },
+  moonPos(date, lat, lon) { const d = AS.days(date); return AS.pos(AS.moon(d), d, lat, lon); },
+  moonFrac(date) {
+    const d = AS.days(date), s = AS.sun(d), m = AS.moon(d);
+    const phi = Math.acos(Math.sin(s.dec) * Math.sin(m.dec) + Math.cos(s.dec) * Math.cos(m.dec) * Math.cos(s.ra - m.ra));
+    const inc = Math.atan2(s.dist * Math.sin(phi), m.dist - s.dist * Math.cos(phi));
+    const ang = Math.atan2(Math.cos(s.dec) * Math.sin(s.ra - m.ra), Math.sin(s.dec) * Math.cos(m.dec) - Math.cos(s.dec) * Math.sin(m.dec) * Math.cos(s.ra - m.ra));
+    return { frac: (1 + Math.cos(inc)) / 2, waxing: ang < 0 };
+  }
+};
+const hhmm = d => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+function bodyAt(kind, date) { return kind === 'sun' ? AS.sunPos(date, S.lat, S.lon) : AS.moonPos(date, S.lat, S.lon); }
+// la crête cache le disque si son centre est sous le profil
+const behindRidge = pos => !!S.prof && pos.alt < horizonAt(pos.az);
+function dayEvents(kind, day) { // day : Date à minuit local
+  const out = []; let prevUp = null, prevVis = null;
+  for (let i = 0; i <= 720; i++) {
+    const t = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, i * 2), p = bodyAt(kind, t);
+    const up = p.alt > (kind === 'sun' ? -0.83 : 0) + 0.0, vis = up && !behindRidge(p);
+    if (prevUp !== null && up !== prevUp) out.push({ t: hhmm(t), at: t, cls: 'nfo', text: (kind === 'sun' ? (up ? 'Lever théorique (horizon plat)' : 'Coucher théorique (horizon plat)') : (up ? 'Se lève (horizon plat)' : 'Se couche (horizon plat)')) });
+    if (prevVis !== null && vis !== prevVis) out.push({ t: hhmm(t), at: t, cls: vis ? 'ok' : 'warn', text: vis ? 'Apparaît au-dessus de ta crête' : (up ? 'Disparaît derrière ta crête' : 'Disparaît') });
+    prevUp = up; prevVis = vis;
+  }
+  out.sort((a, b) => a.at - b.at);
+  return out;
+}
+function drawSunMoon(ctx, W, H, u, pr) {
+  const date = S.sunAt || new Date();
+  for (const kind of ['sun', 'moon']) {
+    const p = bodyAt(kind, date); if (p.alt < -3) continue;
+    const pt = pr.P(p.az, p.alt); if (!pt || pt[0] < 0 || pt[0] > W || pt[1] < 40 * u || pt[1] > H) continue;
+    const hid = behindRidge(p), r = (kind === 'sun' ? 9 : 8) * u;
+    ctx.save(); ctx.globalAlpha = hid ? 0.6 : 1;
+    if (kind === 'sun') {
+      ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = 1.6 * u;
+      for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; ctx.beginPath(); ctx.moveTo(pt[0] + Math.cos(a) * (r + 3 * u), pt[1] + Math.sin(a) * (r + 3 * u)); ctx.lineTo(pt[0] + Math.cos(a) * (r + 8 * u), pt[1] + Math.sin(a) * (r + 8 * u)); ctx.stroke(); }
+      ctx.fillStyle = '#ffd36b'; ctx.beginPath(); ctx.arc(pt[0], pt[1], r, 0, 7); ctx.fill();
+    } else {
+      const m = AS.moonFrac(date);
+      ctx.fillStyle = '#2b3550'; ctx.beginPath(); ctx.arc(pt[0], pt[1], r, 0, 7); ctx.fill();
+      ctx.fillStyle = '#eef2ff'; ctx.beginPath();
+      const k = Math.cos(Math.PI * m.frac), dir = m.waxing ? 1 : -1; // k de 1 (nouvelle) à -1 (pleine)
+      ctx.arc(pt[0], pt[1], r, -Math.PI / 2, Math.PI / 2, dir < 0);
+      ctx.ellipse(pt[0], pt[1], Math.abs(k) * r, r, 0, Math.PI / 2, -Math.PI / 2, (k > 0) === (dir > 0));
+      ctx.fill();
+      ctx.strokeStyle = '#eef2ff'; ctx.lineWidth = 1 * u; ctx.beginPath(); ctx.arc(pt[0], pt[1], r, 0, 7); ctx.stroke();
+    }
+    if (hid) { ctx.setLineDash([3 * u, 3 * u]); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2 * u; ctx.beginPath(); ctx.arc(pt[0], pt[1], r + 12 * u, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+    ctx.globalAlpha = 1; ctx.textAlign = 'center'; ctx.font = `600 ${11 * u}px system-ui,sans-serif`; ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(8,20,36,.7)';
+    const txt = (kind === 'sun' ? 'Soleil ' : 'Lune ') + hhmm(date) + (hid ? ' · derrière la crête' : '');
+    ctx.strokeText(txt, pt[0], pt[1] + r + 24 * u); ctx.fillStyle = kind === 'sun' ? '#ffd36b' : '#eef2ff'; ctx.fillText(txt, pt[0], pt[1] + r + 24 * u);
+    ctx.restore();
+  }
+}
+
+/* ---------- fiabilité de la crête ---------- */
+function reliability(fresh) {
+  const it = [];
+  const add = (cls, text) => it.push({ cls, text });
+  add(S.dataOk ? 'ok' : 'bad', S.dataOk ? 'Relief téléchargé pour cet endroit.' : 'Relief absent ici : télécharge la zone (bouton « données »).');
+  if (S.lat == null) add('bad', 'Position pas encore trouvée.');
+  else if (S.gpsAcc != null && S.gpsAcc > 100) add('warn', `Position imprécise (±${Math.round(S.gpsAcc)} m) : la crête peut être décalée près des reliefs proches.`);
+  else if (!S.demo) add('ok', S.gpsAcc != null ? `Position précise (±${Math.round(S.gpsAcc)} m).` : 'Position trouvée.');
+  if (!S.demo) {
+    if (S.compassAcc != null && S.compassAcc > 25) add('warn', `Boussole peu précise (±${Math.round(S.compassAcc)}°) : fais un 8 avec le téléphone pour l'étalonner.`);
+    else if (!S.haveAbs && S.compass == null) add('warn', 'Pas de boussole absolue : la direction vient du gyroscope seul.');
+    else add('ok', 'Boussole disponible.');
+  }
+  if (S.front) add('warn', 'Caméra avant : le recalage par l\'image est coupé, règle à la main avec le cadenas.');
+  else if (!S.locked) add('nfo', 'Réglage manuel en cours.');
+  else if (fresh) add('ok', 'Recalage par l\'image actif : la crête colle au paysage.');
+  else add('warn', 'Ciel peu net (nuages, contre-jour, brume) : le gyroscope garde la dernière orientation.');
+  if (Math.abs(S.basis.f[2]) > 0.85) add('warn', 'Téléphone très incliné vers le haut ou le bas : vise l\'horizon.');
+  add('nfo', 'Relief à environ 100 m : les arêtes fines sont lissées, les sommets proches peuvent être un peu décalés.');
+  const level = it.some(i => i.cls === 'bad') ? 'bad' : it.some(i => i.cls === 'warn') ? 'warn' : 'ok';
+  return { level, items: it };
+}
+function openRel() {
+  const r = S.rel || reliability(false);
+  $('#relNote').textContent = r.level === 'ok' ? 'Tout va bien : tu peux te fier à la crête.' : r.level === 'warn' ? 'À prendre avec prudence : voici pourquoi.' : 'La crête n\'est pas fiable pour l\'instant.';
+  const ul = $('#relList'); ul.textContent = '';
+  for (const i of r.items) { const li = document.createElement('li'); li.className = i.cls; li.textContent = i.text; ul.append(li); }
+  $('#relPanel').hidden = false;
+}
+$('#chipAuto').onclick = openRel; $('#closeRel').onclick = () => { $('#relPanel').hidden = true; };
+
+/* ---------- fiche d'un sommet ---------- */
+const DIRS16 = ['nord', 'nord-nord-est', 'nord-est', 'est-nord-est', 'est', 'est-sud-est', 'sud-est', 'sud-sud-est', 'sud', 'sud-sud-ouest', 'sud-ouest', 'ouest-sud-ouest', 'ouest', 'ouest-nord-ouest', 'nord-ouest', 'nord-nord-ouest'];
+const km = d => (d / 1000).toFixed(d < 10000 ? 1 : 0).replace('.', ',') + ' km';
+let sheetPeak = null;
+function nearestHut(p) {
+  const q = S.peaks.get(p.key); const ref = q || null; if (!ref) return null;
+  let best = null, bd = 8000;
+  for (const h of S.huts.values()) { const d = approxDist(h, ref); if (d < bd) { best = h; bd = d; } }
+  return best ? { h: best, d: bd } : null;
+}
+function openPeak(p) {
+  sheetPeak = p;
+  $('#pkName').textContent = p.name;
+  $('#pkSub').textContent = p.hidden ? `Caché derrière ${p.behind || 'le relief'}` : 'Visible depuis ta position';
+  const ul = $('#pkInfo'); ul.textContent = '';
+  const add = (k, v, cls) => { const li = document.createElement('li'); if (cls) li.className = cls; const b = document.createElement('b'); b.textContent = k + ' : '; li.append(b, v); ul.append(li); };
+  const rel = Math.round(p.ele - (S.h0 || 0)), fmt = n => n.toLocaleString('fr-FR');
+  add('Altitude', `${fmt(Math.round(p.ele))} m (${rel >= 0 ? '+' : '−'}${fmt(Math.abs(rel))} m par rapport à toi)`);
+  add('Distance', km(p.d));
+  add('Direction', `${Math.round(p.az)}° (${DIRS16[Math.round(p.az / 22.5) % 16]})`);
+  add('Hauteur dans la vue', `${p.ang >= 0 ? '+' : '−'}${Math.abs(p.ang).toFixed(1).replace('.', ',')}° au-dessus de l'horizontale`);
+  const nh = nearestHut(p);
+  if (nh) add('Refuge proche', `${nh.h.name}, à ${km(nh.d)} du sommet${isFinite(nh.h.ele) ? ' (' + fmt(Math.round(nh.h.ele)) + ' m)' : ''}`);
+  else add('Refuge proche', S.huts.size ? 'aucun connu à moins de 8 km' : 'données de refuges absentes : « Mettre à jour ici » les télécharge');
+  const tracked = S.track === p.key;
+  $('#pkTrack').textContent = tracked ? 'Ne plus suivre' : 'Suivre ce sommet';
+  $('#peakSheet').hidden = false;
+}
+$('#pkClose').onclick = () => { $('#peakSheet').hidden = true; };
+$('#pkTrack').onclick = () => { S.track = S.track === sheetPeak.key ? null : sheetPeak.key; $('#peakSheet').hidden = true; if (!$('#guidePanel').hidden) $('#guidePanel').hidden = true; };
+// un toucher (sans glisser) sur un nom ouvre sa fiche
+let tapStart = null;
+ov.addEventListener('pointerdown', e => { tapStart = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+ov.addEventListener('pointerup', e => {
+  const t = tapStart; tapStart = null;
+  if (!t || performance.now() - t.t > 450 || Math.hypot(e.clientX - t.x, e.clientY - t.y) > 8 || S.frozen) return;
+  for (let i = S.hits.length - 1; i >= 0; i--) { const h = S.hits[i], b = h.box; if (e.clientX >= b[0] && e.clientX <= b[2] && e.clientY >= b[1] && e.clientY <= b[3]) { openPeak(h.p); return; } }
+});
+
+/* ---------- soleil et lune : panneau ---------- */
+const pad2 = n => String(n).padStart(2, '0');
+function sunDateTime() {
+  const [y, m, d] = ($('#sunDate').value || '').split('-').map(Number), mn = +$('#sunT').value;
+  const dt = isFinite(y) && y ? new Date(y, m - 1, d, Math.floor(mn / 60), mn % 60) : new Date();
+  return dt;
+}
+function refreshSun() {
+  if (S.lat == null) { $('#sunNow').textContent = 'Position pas encore trouvée.'; $('#sunEv').textContent = ''; return; }
+  const dt = sunDateTime(); $('#sunTv').textContent = hhmm(dt);
+  if (S.showSun) S.sunAt = dt;
+  const sp = bodyAt('sun', dt), mp = bodyAt('moon', dt), mf = AS.moonFrac(dt);
+  const f1 = n => n.toFixed(1).replace('.', ',');
+  const state = p => p.alt < -0.8 ? 'sous l\'horizon' : behindRidge(p) ? 'derrière ta crête' : 'visible au-dessus de ta crête';
+  $('#sunNow').innerHTML = '';
+  const l1 = document.createElement('div'), l2 = document.createElement('div');
+  l1.textContent = `Soleil à ${hhmm(dt)} : direction ${Math.round(sp.az)}°, hauteur ${f1(sp.alt)}° (${state(sp)})`;
+  l2.textContent = `Lune : ${Math.round(mf.frac * 100)} % éclairée, direction ${Math.round(mp.az)}°, hauteur ${f1(mp.alt)}° (${state(mp)})`;
+  $('#sunNow').append(l1, l2);
+  const day = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()), ul = $('#sunEv'); ul.textContent = '';
+  for (const kind of ['sun', 'moon']) {
+    const ev = dayEvents(kind, day);
+    const h = document.createElement('li'); h.className = 'nfo'; h.innerHTML = ''; const b = document.createElement('b'); b.textContent = kind === 'sun' ? 'Soleil' : 'Lune'; h.append(b); ul.append(h);
+    if (!ev.length) { const li = document.createElement('li'); li.className = 'nfo'; li.textContent = 'aucun passage ce jour-là'; ul.append(li); }
+    for (const e of ev.slice(0, 8)) { const li = document.createElement('li'); li.className = e.cls; li.textContent = `${e.t} · ${e.text}`; ul.append(li); }
+  }
+}
+function setSunNow() {
+  const n = new Date(); $('#sunDate').value = `${n.getFullYear()}-${pad2(n.getMonth() + 1)}-${pad2(n.getDate())}`; $('#sunT').value = n.getHours() * 60 + n.getMinutes();
+  S.sunAt = null; refreshSun();
+}
+$('#sunBtn').onclick = () => { if (!$('#sunDate').value) setSunNow(); else refreshSun(); $('#sunPanel').hidden = false; };
+$('#closeSun').onclick = () => { $('#sunPanel').hidden = true; };
+$('#sunDate').oninput = $('#sunT').oninput = refreshSun;
+$('#sunReset').onclick = setSunNow;
+$('#sunShow').onclick = () => { S.showSun = !S.showSun; $('#sunShow').classList.toggle('sel', S.showSun); $('#sunShow').setAttribute('aria-pressed', String(S.showSun)); S.sunAt = S.showSun ? sunDateTime() : null; if (S.showSun) $('#sunPanel').hidden = true; };
+
+/* ---------- mode guide ---------- */
+let guideSort = 'd';
+function guideItems() {
+  const base = S.vis.slice(0, 40).concat(S.hid);
+  const key = { d: (a, b) => a.d - b.d, a: (a, b) => b.ele - a.ele, z: (a, b) => a.az - b.az }[guideSort];
+  return base.slice().sort(key);
+}
+function heading() { return ((Math.atan2(S.basis.f[0], S.basis.f[1]) / D2R + S.manYaw + S.autoYaw + S.iosYaw + (S.front ? 180 : 0)) % 360 + 360) % 360; }
+function drawGuidePlan(items) {
+  const cv = $('#guidePlan'), c = cv.getContext('2d'), W = cv.width, C = W / 2;
+  c.clearRect(0, 0, W, W);
+  const maxd = Math.max(10000, ...items.map(i => i.d)), R = Math.ceil(maxd / 10000) * 10000, sc = (C - 46) / R;
+  c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 1.5; c.fillStyle = 'rgba(255,255,255,.55)'; c.font = '20px system-ui,sans-serif'; c.textAlign = 'left';
+  for (let k = 1; k <= 4; k++) { c.beginPath(); c.arc(C, C, R * k / 4 * sc, 0, 7); c.stroke(); c.fillText(Math.round(R * k / 4000) + ' km', C + 6, C - R * k / 4 * sc + 20); }
+  c.textAlign = 'center'; c.font = '600 24px system-ui,sans-serif'; c.fillStyle = '#fff';
+  for (const [t, a] of [['N', 0], ['E', 90], ['S', 180], ['O', 270]]) c.fillText(t, C + Math.sin(a * D2R) * (C - 18), C - Math.cos(a * D2R) * (C - 18) + 8);
+  const h = heading() * D2R, half = Math.atan(Math.tan(S.fov * D2R / 2) * Math.min(innerWidth, innerHeight) / Math.max(innerWidth, innerHeight));
+  c.fillStyle = 'rgba(255,200,87,.16)'; c.beginPath(); c.moveTo(C, C); c.arc(C, C, C - 36, h - Math.PI / 2 - half, h - Math.PI / 2 + half); c.closePath(); c.fill();
+  c.fillStyle = '#fff'; c.beginPath(); c.arc(C, C, 6, 0, 7); c.fill();
+  items.forEach((p, i) => {
+    const x = C + Math.sin(p.az * D2R) * p.d * sc, y = C - Math.cos(p.az * D2R) * p.d * sc;
+    c.fillStyle = p.hidden ? 'rgba(255,255,255,.45)' : '#7ec8ff'; c.beginPath(); c.arc(x, y, 14, 0, 7); c.fill();
+    c.fillStyle = '#0c1624'; c.font = '600 16px system-ui,sans-serif'; c.fillText(String(i + 1), x, y + 6);
+  });
+}
+function openGuide() {
+  const items = guideItems();
+  drawGuidePlan(items);
+  const ul = $('#guideList'); ul.textContent = '';
+  items.forEach((p, i) => {
+    const li = document.createElement('li');
+    const n = document.createElement('span'); n.className = 'n'; n.textContent = i + 1;
+    const nm = document.createElement('span'); nm.textContent = p.name;
+    if (p.hidden) { const hs = document.createElement('span'); hs.className = 'h'; hs.textContent = ' (caché)'; nm.append(hs); }
+    const m = document.createElement('span'); m.className = 'm'; m.textContent = `${Math.round(p.ele).toLocaleString('fr-FR')} m · ${km(p.d)} · ${Math.round(p.az)}°`;
+    li.append(n, nm, m); li.onclick = () => openPeak(p); ul.append(li);
+  });
+  $('#guidePanel').hidden = false;
+  for (const [id, k] of [['#gSortD', 'd'], ['#gSortA', 'a'], ['#gSortZ', 'z']]) $(id).classList.toggle('sel', guideSort === k);
+}
+$('#guideBtn').onclick = openGuide; $('#closeGuide').onclick = () => { $('#guidePanel').hidden = true; };
+for (const [id, k] of [['#gSortD', 'd'], ['#gSortA', 'a'], ['#gSortZ', 'z']]) $(id).onclick = () => { guideSort = k; openGuide(); };
+
+/* ---------- options d'affichage et mode sobre ---------- */
+function syncOpts() {
+  for (const [id, on] of [['#optHidden', S.showHidden], ['#optEco', S.eco]]) { $(id).classList.toggle('sel', on); $(id).setAttribute('aria-pressed', String(on)); }
+}
+$('#optHidden').onclick = () => { S.showHidden = !S.showHidden; lsSet('bv.hidden', S.showHidden ? '1' : '0'); syncOpts(); };
+$('#optEco').onclick = async () => {
+  S.eco = !S.eco; lsSet('bv.eco', S.eco ? '1' : '0'); syncOpts();
+  if (S.started && !S.demo) { try { await startCamera(); } catch (e) {} }
+};
+syncOpts();
+
 /* ---------- démarrage ---------- */
 async function begin(demo) {
   S.demo = demo; DEM.demo = demo;
@@ -921,6 +1427,7 @@ async function begin(demo) {
       S.lat = DEMO_BASE.lat; S.lon = DEMO_BASE.lon;
       for (const p of demoPeakList()) S.peaks.set(p.id, p);
       for (const p of demoPlaceList()) S.places.set(p.id, p);
+      for (const p of demoHutList()) S.huts.set(p.id, p);
       S.started = true; computeSkyline(); $('#start').hidden = true;
       return;
     }
@@ -942,7 +1449,7 @@ $('#fovVal').textContent = S.fov + '°';
 /* ---------- version et mises à jour (même principe que Mon Carnet de Salle) ---------- */
 // sw.js installe et télécharge tout seul la nouvelle version, mais continue de servir l'ancienne
 // tant que tu n'as pas touché « Installer » : aucune mise à jour ne s'installe d'elle-même.
-const APP_VERSION='0.5.1';
+const APP_VERSION='0.6.0';
 const runningVersion = APP_VERSION;
 const UPDATE_SEEN_KEY = 'bv.maj_vue', UPDATE_CHECK_MIN_MS = 30 * 60 * 1000;
 let activeVersion = null, updateState = null, lastUpdateCheck = 0, newsOpen = false, newsTimer = null;
@@ -1020,7 +1527,7 @@ async function checkForUpdate() {
   } catch (e) { setUpdateStatusText('Vérification impossible : ' + (e.message || e.name || 'erreur inconnue')); }
 }
 async function applyUpdate() {
-  try { lsSet('bv.manYaw', S.manYaw + S.autoYaw); lsSet('bv.manPitch', S.manPitch + S.autoPitch); lsSet('bv.fov', S.fov); } catch (e) {}
+  try { lsSet('bv.manYaw', S.manYaw + S.autoYaw); lsSet('bv.manPitch', S.manPitch + S.autoPitch); saveFov(); } catch (e) {}
   if (updateState) await swAsk('ACCEPTER', 4000);
   location.reload();
 }
@@ -1040,7 +1547,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   });
 }
 if (qs.get('demo') === '1') begin(true);
-window.__bv = S; window.__bvCompute = computeSkyline;
+window.__bv = S; window.__bvx = { AS, bodyAt, dayEvents, reliability, guideItems, openPeak, trackTarget }; window.__bvCompute = computeSkyline;
 requestAnimationFrame(frame);
 })();
 </script>

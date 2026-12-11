@@ -1,7 +1,7 @@
 # Belvédère (prototype)
 
 [![Licence](https://img.shields.io/badge/licence-PolyForm%20Strict%201.0.0-lightgrey)](LICENSE)
-![version](https://img.shields.io/badge/version-0.5.1-blue)
+![version](https://img.shields.io/badge/version-0.6.0-blue)
 
 Application web (PWA) : la caméra du téléphone s'ouvre, la ligne de crête calculée à partir du relief est tracée par-dessus, et les sommets visibles sont nommés avec leur altitude et leur distance.
 
@@ -26,6 +26,13 @@ Ouvrir ensuite l'adresse sur le téléphone, appuyer sur « Commencer », puis �
 - Tracé GPX : bouton dédié avec son propre panneau (importer, afficher ou masquer, télécharger les données du tracé, retirer) ; pointillés quand le chemin passe derrière un relief.
 - Données hors ligne : bouton de téléchargement, « Mettre à jour ici » (60 km autour de la position) ; indicateur vert si les données couvrent la position.
 - Carte postale : au déclenchement, l'image est figée (la caméra se met en pause) ; les options noir et blanc, noms et lieu s'appliquent à cette image fixe ; altitude, cap et date en bas ; partage direct, album intégré.
+- Sommets cachés : ceux qui existent mais sont masqués par un relief proche s'affichent en pointillé avec « derrière X » (option dans le panneau des données).
+- Fiche d'un sommet (toucher son nom) : altitude, distance, direction, hauteur dans la vue, refuge OpenStreetMap proche si connu ; bouton « Suivre » qui affiche un cercle, ou une flèche quand il est hors champ.
+- Soleil et lune : position à n'importe quelle heure, heures où ils passent derrière ta vraie crête, affichage dans la vue.
+- Mode guide : plan vu de dessus et liste triable (distance, altitude, direction) des sommets visibles et cachés.
+- Pastille de fiabilité (en haut à gauche, toucher pour le détail) : relief, GPS, boussole, recalage, inclinaison.
+- Carte postale : caméra avant (bouton en haut) et option panorama 360° dessiné.
+- Mode sobre (panneau des données) : moins d'images par seconde et vidéo en 720p pour économiser la batterie.
 
 ## Limites connues
 
