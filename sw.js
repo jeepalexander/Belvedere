@@ -7,7 +7,7 @@ const PREFIX = 'belvedere-shell-';
 const CACHE_NAME = PREFIX + APP_VERSION;
 const ETAT_CACHE = 'belvedere-etat';
 const ACCEPTEE = './__acceptee__';
-const ASSETS = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'nouveautes.json','conditions.html','confidentialite.html','credits.html'];
+const ASSETS = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icon.svg', 'nouveautes.json','conditions.html','confidentialite.html','credits.html'];
 
 // Comme dans Mon Carnet de Salle : la nouvelle version s'installe et se télécharge toute seule, mais
 // l'ancienne reste servie tant que l'usager n'a pas touché « Installer » (message ACCEPTER) — même après

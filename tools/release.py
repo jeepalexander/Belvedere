@@ -2,7 +2,7 @@
 
   python3 tools/release.py --titre "Texte court" --notes notes.md --nouveautes phrases.txt
       1. récupère main sur GitHub ; si une autre conversation a publié entre-temps, repart de sa version
-      2. version suivante dans manifest.webmanifest, sw.js, index.html (APP_VERSION) et le badge du README
+      2. version suivante dans manifest.webmanifest, sw.js, app.js (APP_VERSION) et le badge du README
       3. ajoute l'entrée du CHANGELOG (les rubriques « ### » reçoivent « (co-auteur : Claude) »)
       4. ajoute les phrases de --nouveautes dans nouveautes.json (fenêtre « Nouvelle version »)
       5. commit « Claude <version> : <titre> » signé co-auteur, envoi sur main (production, servie par GitHub Pages)
@@ -84,7 +84,9 @@ def ecrire_versions(v, a, notes, rubrique):
         p.write_text(t2, encoding='utf-8')
     sub('manifest.webmanifest', r'("version"\s*:\s*")[\d.]+(")', r'\g<1>' + v + r'\g<2>')
     sub('sw.js', r"const APP_VERSION = '[\d.]+';", f"const APP_VERSION = '{v}';")
-    sub('index.html', r"const APP_VERSION\s*=\s*'[\d.]+';", f"const APP_VERSION='{v}';")
+    sub('app.js', r"const APP_VERSION\s*=\s*'[\d.]+';", f"const APP_VERSION='{v}';")  # code sorti de index.html (CSP stricte)
+    # adresse du script versionnée : au rechargement après « Installer », le navigateur ne reprend pas l'ancien app.js
+    sub('index.html', r'src="app\.js\?v=[\d.]+"', f'src="app.js?v={v}"')
     sub('README.md', r'badge/version-[\d.]+-', f'badge/version-{v}-')
     cl = REPO / 'CHANGELOG.md'
     c = cl.read_text(encoding='utf-8')
@@ -92,7 +94,7 @@ def ecrire_versions(v, a, notes, rubrique):
         sys.exit(f'ÉCHEC : le CHANGELOG a déjà une entrée {v}')
     i = c.index('## [')
     cl.write_text(c[:i] + entree_changelog(v, notes, rubrique) + c[i:], encoding='utf-8')
-    print(f'  {a} -> {v} : manifest.webmanifest, sw.js, index.html, badge du README, CHANGELOG')
+    print(f'  {a} -> {v} : manifest.webmanifest, sw.js, app.js, badge du README, CHANGELOG')
 
 
 def ecrire_nouveautes(version, phrases):

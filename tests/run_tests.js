@@ -161,6 +161,11 @@ const srv = http.createServer((q, r) => {
     await p.click('#flipBtn'); await p.waitForTimeout(700);
     ok(await p.evaluate(() => __bv.front === false) && Math.abs(await cap() - cap0) <= 3, 'retour à la caméra arrière, cap retrouvé');
     ok(errs.length === 0, 'aucune erreur dans la console' + (errs.length ? ' : ' + errs.join(' | ') : ''));
+    // CSP stricte : aucun script écrit dans les pages, script-src sans 'unsafe-inline' (les violations arrivent aussi en erreurs de console)
+    for (const f of ['index.html', 'conditions.html', 'confidentialite.html', 'credits.html']) {
+      const h = read(f), csp = (h.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
+      ok(csp && !/script-src[^;]*'unsafe-(inline|eval)'/.test(csp) && !/<script(?![^>]*\bsrc=)[^>]*>/.test(h) && !/\son[a-z]+=["']/.test(h), f + ' : CSP stricte, aucun script dans la page');
+    }
 
     // ---------- 2. mises à jour : rien ne s'installe sans accord
     const q = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage();
@@ -168,7 +173,8 @@ const srv = http.createServer((q, r) => {
     await q.goto(base); await q.waitForTimeout(1500); await q.reload(); await q.waitForTimeout(1500);
     ok((await st()).ver.includes(version), 'version installée affichée : ' + version);
     const [a, bb, c] = version.split('.').map(Number); const next = `${a}.${bb}.${c + 1}`;
-    for (const f of ['sw.js', 'index.html']) fs.writeFileSync(path.join(root, f), read(f).replace(/APP_VERSION\s*=\s*'[\d.]+'/, `APP_VERSION='${next}'`));
+    for (const f of ['sw.js', 'app.js']) fs.writeFileSync(path.join(root, f), read(f).replace(/APP_VERSION\s*=\s*'[\d.]+'/, `APP_VERSION='${next}'`));
+    fs.writeFileSync(path.join(root, 'index.html'), read('index.html').replace(/app\.js\?v=[\d.]+/, `app.js?v=${next}`));
     const nj = JSON.parse(read('nouveautes.json')); nj[next] = ['Phrase de test.']; fs.writeFileSync(path.join(root, 'nouveautes.json'), JSON.stringify(nj));
     await q.click('#demoBtn'); await q.waitForTimeout(400);
     await q.click('#dataBtn'); await q.click('#updBtn'); await q.waitForTimeout(3500);

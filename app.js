@@ -1,0 +1,1341 @@
+// Copyright (c) 2026 Jean-Philippe Alexander. SPDX-License-Identifier: PolyForm-Strict-1.0.0 (voir LICENSE et NOTICE)
+// Code de l'application Belvédère, sorti tel quel de index.html (co-auteur : Claude) : la CSP de la page n'autorise plus
+// aucun script écrit dans la page ('unsafe-inline' absent de script-src). APP_VERSION est mis à jour ici par tools/release.py.
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const D2R = Math.PI / 180, RE = 6371000;
+const qs = new URLSearchParams(location.search);
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+/* ---------- état ---------- */
+const S = {
+  demo: false, started: false,
+  lat: null, lon: null, gpsAlt: null, h0: null, moved: null,
+  ori: null, haveAbs: false, compass: null, iosYaw: 0, rawBasis: null,
+  basis: { r: [1, 0, 0], u: [0, 0, 1], f: [0, 1, 0] },
+  manYaw: +(lsGet('bv.manYaw') || 0), manPitch: +(lsGet('bv.manPitch') || 0),
+  autoYaw: 0, autoPitch: 0, autoOk: false, autoAt: 0,
+  fov: +(lsGet('bv.fov') || 65), fovOther: +(lsGet('bv.fovFront') || 75), front: false,
+  locked: true, showGpx: false, gpx: null, gpxPts: null,
+  hid: [], huts: new Map(), track: null, hits: [], trackInfo: null, showHidden: lsGet('bv.hidden') !== '0', eco: lsGet('bv.eco') === '1', showSun: false, sunAt: null, gpsAcc: null, compassAcc: null,
+  prof: null, peaks: new Map(), vis: [], places: new Map(), visPlaces: [], nearPlace: null, frozen: false, dataOk: false,
+  demoHeading: 0, demoPitch: 2, demoTrueYaw: 2.5, demoTruePitch: -1.2
+};
+const N = 1440;
+
+/* ---------- relief (MNT) ---------- */
+const DEMZ = 10;
+const DEM = {
+  tiles: new Map(), demo: false,
+  xy(lat, lon) {
+    const n = 2 ** DEMZ, s = Math.sin(lat * D2R);
+    return [(lon + 180) / 360 * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n];
+  },
+  px(gx, gy) {
+    const t = this.tiles.get((gx >> 8) * 2048 + (gy >> 8));
+    return t ? t[(gy & 255) * 256 + (gx & 255)] : NaN;
+  },
+  get(lat, lon) {
+    if (this.demo) return demoElev(lat, lon);
+    const [tx, ty] = this.xy(lat, lon);
+    const px = tx * 256 - 0.5, py = ty * 256 - 0.5;
+    const x0 = Math.floor(px), y0 = Math.floor(py), fx = px - x0, fy = py - y0;
+    const a = this.px(x0, y0), b = this.px(x0 + 1, y0), c = this.px(x0, y0 + 1), d = this.px(x0 + 1, y0 + 1);
+    return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
+  }
+};
+
+/* relief fictif pour la démo */
+const DEMO_BASE = { lat: 45.9, lon: 6.9 };
+const demoPeaksDef = [
+  ["Dent des Corbeaux", 7.5, -2.7, 2590, 1.3],
+  ["Aiguille Rouge", 15.8, -2.5, 3570, 2.0],
+  ["Pic de l'Aube", 13.0, 0.7, 3300, 1.8],
+  ["Grande Aiguille Bleue", 23.3, -5.8, 4260, 2.5],
+  ["Mont Argentier", 37.4, 6.6, 4450, 3.0],
+  ["Dôme du Levant", 19.1, 5.8, 3720, 2.4],
+  ["Aiguille du Silence", 26.3, 12.3, 4290, 3.0],
+  ["Pointe Cristal", 27.9, -13.6, 4240, 3.0],
+  ["Pic des Ombres", 43.6, -10.9, 3900, 2.0]
+];
+function demoElev(lat, lon) {
+  const ny = (lat - DEMO_BASE.lat) * 111.2, nx = (lon - DEMO_BASE.lon) * 111.2 * Math.cos(DEMO_BASE.lat * D2R);
+  let h = 900;
+  for (const p of demoPeaksDef) {
+    const d = Math.hypot(nx - p[2], ny - p[1]);
+    h += (p[3] - 900) * Math.exp(-Math.pow(d / p[4], 1.45));
+  }
+  const rg = (a, b, f) => 1 - Math.abs(Math.sin(nx * a + ny * b + f));
+  const ridge = 0.5 * rg(2.1, 1.3, 0.4) + 0.3 * rg(5.3, -3.1, 1.7) + 0.2 * rg(11, 7.7, 0.9);
+  return 700 + (h - 700) * (0.82 + 0.36 * ridge);
+}
+function demoPeakList() {
+  return demoPeaksDef.map((p, i) => {
+    const lat = DEMO_BASE.lat + p[1] / 111.2, lon = DEMO_BASE.lon + p[2] / (111.2 * Math.cos(DEMO_BASE.lat * D2R));
+    return { id: 'd' + i, name: p[0], ele: Math.round(demoElev(lat, lon) / 10) * 10, lat, lon };
+  });
+}
+
+const demoHutsDef = [["Refuge de l'Aube", 12.4, 0.2, 2480], ["Refuge des Lacs", 21.6, -5.0, 2750], ["Refuge Cristal", 26.2, -12.3, 2650]];
+function demoHutList() {
+  return demoHutsDef.map((p, i) => ({ id: 'h' + i, name: p[0], ele: p[3], lat: DEMO_BASE.lat + p[1] / 111.2, lon: DEMO_BASE.lon + p[2] / (111.2 * Math.cos(DEMO_BASE.lat * D2R)) }));
+}
+const demoPlacesDef = [["Val-Clair", 6, 1.5, "town"], ["Saint-Aubin", 9, -4, "village"], ["Les Moulins", 5, 8, "village"], ["Bourg-Rochefort", 12, 3, "town"], ["La Combe", 4, -6, "village"]];
+function demoPlaceList() {
+  return demoPlacesDef.map((p, i) => ({ id: 'p' + i, name: p[0], type: p[3], lat: DEMO_BASE.lat + p[1] / 111.2, lon: DEMO_BASE.lon + p[2] / (111.2 * Math.cos(DEMO_BASE.lat * D2R)) }));
+}
+
+function tileRange(lat, lon, km) {
+  const dLat = km / 111.2, dLon = km / (111.2 * Math.cos(lat * D2R));
+  const [x0, y0] = DEM.xy(lat + dLat, lon - dLon), [x1, y1] = DEM.xy(lat - dLat, lon + dLon);
+  return { x0: Math.max(0, Math.floor(x0)), x1: Math.min(1023, Math.floor(x1)), y0: Math.max(0, Math.floor(y0)), y1: Math.min(1023, Math.floor(y1)) };
+}
+async function getResp(url, net) {
+  let c = null;
+  try { c = await caches.open('belvedere-data'); const m = await c.match(url); if (m) return m; } catch (e) { c = null; }
+  if (!net) return null;
+  const r = await fetch(url, { mode: 'cors' });
+  if (!r.ok) return null;
+  if (c) { try { await c.put(url, r.clone()); } catch (e) {} }
+  return r;
+}
+async function loadTile(x, y, net) {
+  const k = x * 2048 + y;
+  if (DEM.tiles.has(k)) return true;
+  try {
+    const r = await getResp(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${DEMZ}/${x}/${y}.png`, net);
+    if (!r) return false;
+    const bmp = await createImageBitmap(await r.blob());
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+    const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(bmp, 0, 0);
+    const d = cx.getImageData(0, 0, 256, 256).data, a = new Float32Array(65536);
+    for (let i = 0; i < 65536; i++) a[i] = d[4 * i] * 256 + d[4 * i + 1] + d[4 * i + 2] / 256 - 32768;
+    DEM.tiles.set(k, a);
+    return true;
+  } catch (e) { return false; }
+}
+async function ensureTiles(r, net, onProg) {
+  const todo = [];
+  for (let x = r.x0; x <= r.x1; x++) for (let y = r.y0; y <= r.y1; y++) if (!DEM.tiles.has(x * 2048 + y)) todo.push([x, y]);
+  let done = 0, fail = 0;
+  const worker = async () => {
+    while (todo.length) {
+      const [x, y] = todo.pop();
+      if (!(await loadTile(x, y, net))) fail++;
+      done++; if (onProg) onProg(done, done + todo.length);
+    }
+  };
+  const total = todo.length;
+  await Promise.all(Array.from({ length: 6 }, worker));
+  return { total, fail };
+}
+
+/* ---------- sommets (OpenStreetMap) ---------- */
+function addPeaks(list) {
+  for (const e of list || []) {
+    if (!e.tags || !e.tags.name) continue;
+    if (e.tags.tourism) { S.huts.set(e.id, { id: e.id, name: e.tags.name, lat: e.lat, lon: e.lon, ele: parseFloat(String(e.tags.ele || '').replace(',', '.')) }); continue; }
+    if (e.tags.place) { S.places.set(e.id, { id: e.id, name: e.tags.name, type: e.tags.place, lat: e.lat, lon: e.lon }); continue; }
+    const ele = parseFloat(String(e.tags.ele).replace(',', '.'));
+    if (!isFinite(ele)) continue;
+    S.peaks.set(e.id, { id: e.id, name: e.tags.name, ele, lat: e.lat, lon: e.lon });
+  }
+}
+async function loadPeaksCache() {
+  try {
+    const c = await caches.open('belvedere-peaks');
+    for (const k of await c.keys()) { const r = await c.match(k); addPeaks((await r.json()).elements); }
+  } catch (e) {}
+}
+async function fetchPeaks(lat, lon, km) {
+  const dLat = km / 111.2, dLon = km / (111.2 * Math.cos(lat * D2R));
+  const b = [lat - dLat, lon - dLon, lat + dLat, lon + dLon].map(v => v.toFixed(3));
+  const bb = b.join(',');
+  const q = `[out:json][timeout:90];(node["natural"="peak"]["name"]["ele"~"^[0-9]{3,4}"](${bb});node["tourism"~"^(alpine_hut|wilderness_hut)$"]["name"](${bb}););out;`;
+  const r = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q) });
+  if (!r.ok) throw new Error('Overpass ' + r.status);
+  const j = await r.json();
+  addPeaks(j.elements);
+  try { const c = await caches.open('belvedere-peaks'); await c.put(new Request('https://belvedere.local/peaks/' + b.join('_')), new Response(JSON.stringify({ elements: j.elements }))); } catch (e) {}
+  try { await fetchPlaces(lat, lon, Math.min(km, 45)); } catch (e) {}
+}
+async function fetchPlaces(lat, lon, km) {
+  const dLat = km / 111.2, dLon = km / (111.2 * Math.cos(lat * D2R));
+  const b = [lat - dLat, lon - dLon, lat + dLat, lon + dLon].map(v => v.toFixed(3));
+  const q = `[out:json][timeout:60];node["place"~"^(city|town|village)$"]["name"](${b.join(',')});out;`;
+  const r = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q) });
+  if (!r.ok) throw new Error('Overpass ' + r.status);
+  const j = await r.json();
+  addPeaks(j.elements);
+  try { const c = await caches.open('belvedere-peaks'); await c.put(new Request('https://belvedere.local/places/' + b.join('_')), new Response(JSON.stringify({ elements: j.elements }))); } catch (e) {}
+}
+
+/* ---------- profil de crête ---------- */
+function computeSkyline() {
+  if (S.lat == null) return;
+  const g = DEM.get(S.lat, S.lon);
+  S.h0 = (isFinite(g) ? g : (S.gpsAlt || 0)) + 1.7;
+  const cos0 = Math.cos(S.lat * D2R), prof = new Float32Array(N), maxM = 80000;
+  for (let i = 0; i < N; i++) {
+    const az = i * 2 * Math.PI / N, sa = Math.sin(az), ca = Math.cos(az);
+    let best = -90;
+    for (let d = 150; d <= maxM; d += Math.max(60, d * 0.015)) {
+      const h = DEM.get(S.lat + ca * d / RE / D2R, S.lon + sa * d / (RE * cos0) / D2R);
+      if (!isFinite(h)) continue;
+      const a = Math.atan2(h - S.h0 - d * d / (2 * RE) * 0.87, d) / D2R;
+      if (a > best) best = a;
+    }
+    prof[i] = best;
+  }
+  S.prof = prof;
+  computePeaks();
+  S.moved = { lat: S.lat, lon: S.lon };
+  S.dataOk = isFinite(g);
+}
+function horizonAt(az) {
+  const f = ((az % 360) + 360) % 360 / 360 * N, i = Math.floor(f) % N, j = (i + 1) % N, t = f - Math.floor(f);
+  return S.prof[i] * (1 - t) + S.prof[j] * t;
+}
+function bearing(lat, lon) {
+  const cos0 = Math.cos(S.lat * D2R);
+  const dy = (lat - S.lat) * D2R * RE, dx = (lon - S.lon) * D2R * RE * cos0;
+  return { az: (Math.atan2(dx, dy) / D2R + 360) % 360, d: Math.hypot(dx, dy) };
+}
+function los(az, d, ang, tol) {
+  const a = az * D2R, sa = Math.sin(a), ca = Math.cos(a), cos0 = Math.cos(S.lat * D2R);
+  for (let r = 150; r < d - 150; r += Math.max(60, r * 0.015)) {
+    const h = DEM.get(S.lat + ca * r / RE / D2R, S.lon + sa * r / (RE * cos0) / D2R);
+    if (isFinite(h) && Math.atan2(h - S.h0 - r * r / (2 * RE) * 0.87, r) / D2R > ang + tol) return false;
+  }
+  return true;
+}
+function blocker(az, d, ang) {
+  const a = az * D2R, sa = Math.sin(a), ca = Math.cos(a), cos0 = Math.cos(S.lat * D2R); let best = null;
+  for (let r = 150; r < d - 150; r += Math.max(60, r * 0.015)) {
+    const lat = S.lat + ca * r / RE / D2R, lon = S.lon + sa * r / (RE * cos0) / D2R, h = DEM.get(lat, lon);
+    if (!isFinite(h)) continue;
+    const an = Math.atan2(h - S.h0 - r * r / (2 * RE) * 0.87, r) / D2R;
+    if (!best || an > best.ang) best = { r, lat, lon, ang: an };
+  }
+  return best && best.ang > ang + 0.3 ? best : null;
+}
+function behindName(bl, self) {
+  let near = null, nd = 3500;
+  for (const q of S.peaks.values()) {
+    if (q === self) continue;
+    const dd = approxDist(q, bl);
+    if (dd < nd && approxDist(q, S) < bl.r + 1500) { near = q; nd = dd; }
+  }
+  return near ? near.name : null;
+}
+function computePeaks() {
+  const out = [], cand = [];
+  for (const p of S.peaks.values()) {
+    const b = bearing(p.lat, p.lon);
+    if (b.d < 400 || b.d > 100000) continue;
+    const ang = Math.atan2(p.ele - S.h0 - b.d * b.d / (2 * RE) * 0.87, b.d) / D2R;
+    if (ang < -4) continue;
+    if (!(ang >= horizonAt(b.az) - 0.3 || los(b.az, b.d, ang, 0.3))) {
+      if (b.d <= 75000 && ang > -3) cand.push({ p, b, ang, score: p.ele - 8 * b.d / 1000 });
+      continue;
+    }
+    out.push({ key: p.id, name: p.name, ele: p.ele, az: b.az, d: b.d, ang, score: p.ele - 8 * b.d / 1000 });
+  }
+  out.sort((a, b) => b.score - a.score);
+  S.vis = out.slice(0, 200);
+  cand.sort((a, b) => b.score - a.score);
+  S.hid = [];
+  for (const c of cand.slice(0, 30)) {
+    const bl = blocker(c.b.az, c.b.d, c.ang);
+    if (!bl) continue;
+    S.hid.push({ key: c.p.id, name: c.p.name, ele: c.p.ele, az: c.b.az, d: c.b.d, ang: c.ang, hidden: true, behind: behindName(bl, c.p), score: c.score });
+    if (S.hid.length >= 12) break;
+  }
+  computePlaces();
+  if (S.gpxPts) computeGpx();
+}
+function computePlaces() {
+  const out = []; let near = null;
+  for (const p of S.places.values()) {
+    const b = bearing(p.lat, p.lon);
+    if (b.d < 25000 && (!near || b.d < near.d)) near = { name: p.name, d: b.d };
+    if (b.d < 600 || b.d > 45000) continue;
+    const g = DEM.get(p.lat, p.lon), e = (isFinite(g) ? g : S.h0 - 50) + 8;
+    const ang = Math.atan2(e - S.h0 - b.d * b.d / (2 * RE) * 0.87, b.d) / D2R;
+    if (!los(b.az, b.d, ang, 0.3)) continue;
+    out.push({ name: p.name, az: b.az, d: b.d, ang, score: (p.type === 'city' ? 3 : p.type === 'town' ? 2 : 1) * 12000 - b.d });
+  }
+  out.sort((a, b) => b.score - a.score);
+  S.visPlaces = out.slice(0, 40);
+  S.nearPlace = near;
+}
+function computeGpx() {
+  // Le tracé est posé sur le même relief que celui qui donne l'altitude des yeux (S.h0 = sol + 1,7 m) :
+  // un point du tracé à tes pieds se retrouve donc 1,7 m sous tes yeux, et non à leur hauteur.
+  // Les altitudes du fichier (GPS, autre relief) ne servent qu'à défaut de relief, recalées sur ta position.
+  let bias = 0, nd = 300;
+  for (const p of S.gpxPts) {
+    if (!isFinite(p.ele)) continue;
+    const b = bearing(p.lat, p.lon);
+    if (b.d < nd) { nd = b.d; bias = S.h0 - 1.7 - p.ele; }
+  }
+  S.gpxProj = S.gpxPts.map(p => {
+    const b = bearing(p.lat, p.lon), g = DEM.get(p.lat, p.lon);
+    const e = isFinite(g) ? g : isFinite(p.ele) ? p.ele + bias : S.h0 - 1.7;
+    const d = Math.max(b.d, 3);
+    const ang = Math.atan2(e - S.h0 - d * d / (2 * RE) * 0.87, d) / D2R;
+    // caché si un relief s'interpose entre toi et le point (et non s'il est sous la ligne de crête)
+    const hid = b.d > 300 && b.d <= 25000 && !los(b.az, b.d, ang, 0.4);
+    return { az: b.az, d: b.d, ang, hid, r: Math.hypot(d, e - S.h0) };
+  });
+}
+
+/* ---------- orientation / projection ---------- */
+function basisFromOri(o) {
+  const a = o.a * D2R, b = o.b * D2R, g = o.g * D2R;
+  const cA = Math.cos(a), sA = Math.sin(a), cB = Math.cos(b), sB = Math.sin(b), cG = Math.cos(g), sG = Math.sin(g);
+  return {
+    r: [cA * cG - sA * sB * sG, cG * sA + cA * sB * sG, -cB * sG],
+    u: [-cB * sA, cA * cB, sB],
+    f: [-(cG * sA * sB + cA * sG), -(sA * sG - cA * cG * sB), -(cB * cG)]
+  };
+}
+function basisDemo() {
+  const h = S.demoHeading * D2R, p = S.demoPitch * D2R;
+  return {
+    r: [Math.cos(h), -Math.sin(h), 0],
+    u: [-Math.sin(h) * Math.sin(p), -Math.cos(h) * Math.sin(p), Math.cos(p)],
+    f: [Math.sin(h) * Math.cos(p), Math.cos(h) * Math.cos(p), Math.sin(p)]
+  };
+}
+function norm(v) { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }
+function updateBasis() {
+  let raw = null;
+  if (S.demo) raw = basisDemo();
+  else if (S.ori) raw = basisFromOri(S.ori);
+  if (!raw) return;
+  if (!S.demo && S.compass != null) {
+    const hRel = Math.atan2(raw.f[0], raw.f[1]) / D2R;
+    if (Math.abs(raw.f[2]) < 0.85) {
+      const diff = ((S.compass - hRel) % 360 + 540) % 360 - 180;
+      if (!S.iosYawInit) { S.iosYaw = diff; S.iosYawInit = true; }
+      else S.iosYaw += (((diff - S.iosYaw) + 540) % 360 - 180) * 0.08;
+    }
+  }
+  const k = S.demo ? 1 : 0.4, b = S.basis;
+  for (const key of ['r', 'u', 'f']) b[key] = norm(b[key].map((v, i) => v + (raw[key][i] - v) * k));
+}
+function frameSrc() {
+  if (S.demo) return { el: $('#bg'), w: $('#bg').width, h: $('#bg').height };
+  const v = $('#cam');
+  return v.readyState >= 2 && v.videoWidth ? { el: v, w: v.videoWidth, h: v.videoHeight } : null;
+}
+function projector(W, H, over) {
+  const src = (over && over.dims) || frameSrc() || { w: W, h: H };
+  const sw = Math.min(src.w, src.h), sh = Math.max(src.w, src.h);
+  const scale = Math.max(W / sw, H / sh), f = (sh * scale / 2) / Math.tan(((over && over.fov) || S.fov) * D2R / 2);
+  const B0 = (over && over.basis) || S.basis, fr = over ? !!over.front : S.front;
+  const B = fr ? { r: B0.r, u: B0.u, f: B0.f.map(v => -v) } : B0; // caméra avant : elle regarde à l'opposé de l'arrière, image en miroir
+  const c = over ? over.c : S.manYaw + S.autoYaw + S.iosYaw, p = over ? over.p : S.manPitch + S.autoPitch;
+  return {
+    f,
+    D(az, el) { // direction dans le repère de la caméra : [droite, haut, devant]
+      const a = (az - c) * D2R, e = (el + p) * D2R, ce = Math.cos(e);
+      const x = Math.sin(a) * ce, y = Math.cos(a) * ce, z = Math.sin(e);
+      return [x * B.r[0] + y * B.r[1] + z * B.r[2], x * B.u[0] + y * B.u[1] + z * B.u[2], x * B.f[0] + y * B.f[1] + z * B.f[2]];
+    },
+    P(az, el) {
+      const d = this.D(az, el);
+      if (d[2] <= 0.05) return null;
+      return [W / 2 + f * d[0] / d[2], H / 2 - f * d[1] / d[2]];
+    }
+  };
+}
+
+/* ---------- dessin ---------- */
+function drawCover(ctx, el, sw, sh, W, H) {
+  const s = Math.max(W / sw, H / sh), w = sw * s, h = sh * s;
+  ctx.drawImage(el, (W - w) / 2, (H - h) / 2, w, h);
+}
+function drawOverlay(ctx, W, H, o) {
+  const u = W / 390, pr = projector(W, H, o.over), P = (a, e) => pr.P(a, e);
+  const col = o.mono ? '#ffffff' : '#ffffff', sub = o.mono ? '#e6e6e6' : '#dbe6f2';
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (S.prof) {
+    const path = new Path2D(); let pen = false;
+    for (let i = 0; i <= N; i++) {
+      const pt = P(i * 360 / N, S.prof[i % N]);
+      if (!pt || Math.abs(pt[0]) > W * 3) { pen = false; continue; }
+      if (pen) path.lineTo(pt[0], pt[1]); else { path.moveTo(pt[0], pt[1]); pen = true; }
+    }
+    ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = (o.lw || 1.6) * u + 2 * u; ctx.stroke(path);
+    ctx.strokeStyle = col; ctx.lineWidth = (o.lw || 1.6) * u; ctx.stroke(path);
+  }
+  if (o.gpx && S.gpxProj) {
+    // Chaque point est placé en 3D devant la caméra (direction × distance), puis chaque segment est coupé
+    // au plan de la caméra : un point à côté de toi ou derrière toi (le départ, à tes pieds) relie quand même
+    // le tracé au bord de l'écran, au lieu de faire disparaître le segment.
+    ctx.lineWidth = 3 * u;
+    const NEAR = 1, cut = (a, b) => { const t = (NEAR - a[2]) / (b[2] - a[2]); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, NEAR]; };
+    const scr = v => [W / 2 + pr.f * v[0] / v[2], H / 2 - pr.f * v[1] / v[2]];
+    let prev = null;
+    for (const g of S.gpxProj) {
+      if (g.d > 25000) { prev = null; continue; }
+      const dv = pr.D(g.az, g.ang), v = [dv[0] * g.r, dv[1] * g.r, dv[2] * g.r];
+      if (prev && (prev.v[2] > NEAR || v[2] > NEAR)) {
+        const a = prev.v[2] > NEAR ? prev.v : cut(prev.v, v), b = v[2] > NEAR ? v : cut(v, prev.v);
+        const pa = scr(a), pb = scr(b), dash = g.hid && prev.hid;
+        ctx.setLineDash(dash ? [5 * u, 5 * u] : []);
+        ctx.strokeStyle = o.mono ? '#fff' : '#ffc857'; ctx.globalAlpha = dash ? 0.55 : 1;
+        ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]); ctx.stroke();
+      }
+      prev = { v, hid: g.hid };
+    }
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
+  const boxes = [];
+  if (o.names !== false && S.vis.length) {
+    let placed = 0;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    for (const p of S.vis) {
+      if (placed >= 14) break;
+      const pt = P(p.az, p.ang);
+      if (!pt || pt[0] < 10 * u || pt[0] > W - 10 * u || pt[1] < 60 * u || pt[1] > H) continue;
+      ctx.font = `600 ${12 * u}px system-ui,sans-serif`;
+      const label = p.name, alt = `${Math.round(p.ele).toLocaleString('fr-FR')} m · ${(p.d / 1000).toFixed(p.d < 10000 ? 1 : 0)} km`;
+      const w = Math.max(ctx.measureText(label).width, ctx.measureText(alt).width) + 8 * u;
+      const x = Math.min(Math.max(pt[0], w / 2 + 4 * u), W - w / 2 - 4 * u);
+      let spot = null;
+      for (let lv = 0; lv < 5 && !spot; lv++) {
+        const yb = pt[1] - 22 * u - lv * 34 * u;
+        if (yb - 28 * u < 56 * u) break;
+        const box = [x - w / 2, yb - 28 * u, x + w / 2, yb + 4 * u];
+        if (!boxes.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) spot = { yb, box };
+      }
+      if (!spot) continue;
+      boxes.push(spot.box); placed++;
+      if (o.hits) o.hits.push({ box: spot.box, p });
+      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = u;
+      ctx.beginPath(); ctx.moveTo(pt[0], pt[1] - 4 * u); ctx.lineTo(pt[0], spot.yb + 5 * u); ctx.stroke();
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(pt[0], pt[1], 2.6 * u, 0, 7); ctx.fill();
+      ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(8,20,36,.6)';
+      ctx.font = `600 ${12 * u}px system-ui,sans-serif`; ctx.strokeText(label, x, spot.yb - 12 * u); ctx.fillStyle = col; ctx.fillText(label, x, spot.yb - 12 * u);
+      ctx.font = `${10.5 * u}px system-ui,sans-serif`; ctx.strokeText(alt, x, spot.yb); ctx.fillStyle = sub; ctx.fillText(alt, x, spot.yb);
+    }
+  }
+  if (o.names !== false && S.showHidden && S.hid.length) {
+    let placed = 0;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    for (const p of S.hid) {
+      if (placed >= 4) break;
+      const pt = P(p.az, p.ang);
+      if (!pt || pt[0] < 10 * u || pt[0] > W - 10 * u || pt[1] < 60 * u || pt[1] > H) continue;
+      ctx.font = `600 ${11.5 * u}px system-ui,sans-serif`;
+      const l2 = `derrière ${p.behind || 'le relief'} · ${Math.round(p.ele).toLocaleString('fr-FR')} m`;
+      const w = Math.max(ctx.measureText(p.name).width, ctx.measureText(l2).width) + 8 * u;
+      const x = Math.min(Math.max(pt[0], w / 2 + 4 * u), W - w / 2 - 4 * u);
+      let spot = null;
+      for (let lv = 0; lv < 4 && !spot; lv++) {
+        const yb = pt[1] - 22 * u - lv * 34 * u;
+        if (yb - 28 * u < 56 * u) break;
+        const box = [x - w / 2, yb - 28 * u, x + w / 2, yb + 4 * u];
+        if (!boxes.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) spot = { yb, box };
+      }
+      if (!spot) continue;
+      boxes.push(spot.box); placed++;
+      if (o.hits) o.hits.push({ box: spot.box, p });
+      ctx.setLineDash([3 * u, 3 * u]); ctx.strokeStyle = 'rgba(255,255,255,.65)'; ctx.lineWidth = u;
+      ctx.beginPath(); ctx.moveTo(pt[0], pt[1] - 5 * u); ctx.lineTo(pt[0], spot.yb + 5 * u); ctx.stroke();
+      ctx.beginPath(); ctx.arc(pt[0], pt[1], 3.4 * u, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+      ctx.globalAlpha = 0.85; ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(8,20,36,.6)';
+      ctx.font = `600 ${11.5 * u}px system-ui,sans-serif`; ctx.strokeText(p.name, x, spot.yb - 12 * u); ctx.fillStyle = col; ctx.fillText(p.name, x, spot.yb - 12 * u);
+      ctx.font = `italic ${10 * u}px system-ui,sans-serif`; ctx.strokeText(l2, x, spot.yb); ctx.fillStyle = sub; ctx.fillText(l2, x, spot.yb);
+      ctx.globalAlpha = 1;
+    }
+  }
+  if (o.names !== false && S.visPlaces.length) {
+    let placed = 0;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    for (const p of S.visPlaces) {
+      if (placed >= 6) break;
+      const pt = P(p.az, p.ang);
+      if (!pt || pt[0] < 14 * u || pt[0] > W - 14 * u || pt[1] < 80 * u || pt[1] > H * 0.8) continue;
+      ctx.font = `600 ${11.5 * u}px system-ui,sans-serif`;
+      const dist = `${(p.d / 1000).toFixed(p.d < 10000 ? 1 : 0)} km`;
+      const w = Math.max(ctx.measureText(p.name).width, ctx.measureText(dist).width) + 8 * u;
+      const x = Math.min(Math.max(pt[0], w / 2 + 4 * u), W - w / 2 - 4 * u), yb = pt[1] + 16 * u;
+      const box = [x - w / 2, pt[1] + 4 * u, x + w / 2, yb + 15 * u];
+      if (boxes.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+      boxes.push(box); placed++;
+      ctx.fillStyle = o.mono ? '#fff' : '#ffd9a0'; ctx.strokeStyle = 'rgba(8,20,36,.7)'; ctx.lineWidth = 1.2 * u;
+      ctx.fillRect(pt[0] - 3 * u, pt[1] - 3 * u, 6 * u, 6 * u); ctx.strokeRect(pt[0] - 3 * u, pt[1] - 3 * u, 6 * u, 6 * u);
+      ctx.lineWidth = 3 * u;
+      ctx.strokeText(p.name, x, yb); ctx.fillText(p.name, x, yb);
+      ctx.font = `${10 * u}px system-ui,sans-serif`; ctx.strokeText(dist, x, yb + 12 * u); ctx.fillStyle = sub; ctx.fillText(dist, x, yb + 12 * u);
+    }
+  }
+  if (S.showSun && S.lat != null && o.sun !== false) drawSunMoon(ctx, W, H, u, pr);
+  if (o.hits) drawTrack(ctx, W, H, u, pr, o);
+}
+function drawDemoScene() {
+  const cv = $('#bg'), W = cv.width, H = cv.height, cx = cv.getContext('2d');
+  const sky = cx.createLinearGradient(0, 0, 0, H * 0.62);
+  sky.addColorStop(0, '#10233d'); sky.addColorStop(0.55, '#2f5a88'); sky.addColorStop(1, '#d7a27c');
+  cx.fillStyle = sky; cx.fillRect(0, 0, W, H);
+  const pr = projector(W, H, { c: S.demoTrueYaw, p: S.demoTruePitch });
+  const pts = [];
+  const i0 = Math.round(((Math.atan2(S.basis.f[0], S.basis.f[1]) / D2R + (S.front ? 0 : 180) + 360) % 360) / 360 * N);
+  for (let k = 0; k <= N; k++) { const i = (i0 + k) % N, pt = pr.P(i * 360 / N, S.prof ? S.prof[i] : -5); if (pt && Math.abs(pt[0]) < W * 2) pts.push(pt); else if (pts.length) pts.push(null); }
+  const g = cx.createLinearGradient(0, H * 0.25, 0, H);
+  g.addColorStop(0, '#6f7e96'); g.addColorStop(0.35, '#3d4a60'); g.addColorStop(1, '#1d2736');
+  cx.fillStyle = g;
+  let run = [];
+  const flush = () => { if (run.length > 1) { cx.beginPath(); cx.moveTo(run[0][0], H); for (const p of run) cx.lineTo(p[0], p[1]); cx.lineTo(run[run.length - 1][0], H); cx.closePath(); cx.fill(); } run = []; };
+  for (const p of pts) { if (p) run.push(p); else flush(); } flush();
+  const fg = cx.createLinearGradient(0, H * 0.78, 0, H); fg.addColorStop(0, 'rgba(15,22,32,0)'); fg.addColorStop(1, 'rgba(15,22,32,.9)');
+  cx.fillStyle = fg; cx.fillRect(0, H * 0.78, W, H * 0.22);
+}
+
+/* ---------- recalage automatique par l'image ---------- */
+const AA = { cv: document.createElement('canvas'), cx: null };
+function autoAlign() {
+  const src = frameSrc(); if (!src || !S.prof) return;
+  const W = innerWidth, H = innerHeight, w = 96, h = Math.round(w * H / W);
+  AA.cv.width = w; AA.cv.height = h;
+  const cx = AA.cx || (AA.cx = AA.cv.getContext('2d', { willReadFrequently: true }));
+  drawCover(cx, src.el, src.w, src.h, w, h);
+  const d = cx.getImageData(0, 0, w, h).data, L = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) L[i] = 0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2];
+  const yDet = new Float32Array(w).fill(NaN);
+  for (let x = 0; x < w; x++) {
+    for (let y = 2; y < h * 0.9; y++) {
+      const up = (L[(y - 2) * w + x] + L[(y - 1) * w + x]) / 2, dn = (L[(y + 1) * w + x] + L[(y + 2) * w + x]) / 2;
+      if (Math.abs(up - dn) > 22) { yDet[x] = y; break; }
+    }
+  }
+  const pr = projector(w, h), yPred = new Float32Array(w).fill(NaN);
+  let prev = null;
+  for (let i = 0; i <= N; i++) {
+    const pt = pr.P(i * 360 / N, S.prof[i % N]);
+    if (pt && prev && Math.abs(pt[0] - prev[0]) < w) {
+      const x0 = Math.round(Math.min(pt[0], prev[0])), x1 = Math.round(Math.max(pt[0], prev[0]));
+      for (let x = Math.max(0, x0); x <= Math.min(w - 1, x1); x++) {
+        const t = x1 === x0 ? 0 : (x - prev[0]) / (pt[0] - prev[0]), y = prev[1] + (pt[1] - prev[1]) * Math.min(Math.max(t, 0), 1);
+        if (!(yPred[x] <= y)) yPred[x] = y;
+      }
+    }
+    prev = pt;
+  }
+  const R = Math.round(Math.min(w * 0.18, 5 * pr.f * D2R)), Ry = Math.round(Math.min(h * 0.12, 4 * pr.f * D2R));
+  const cost = (dx, dy) => {
+    let s = 0, n = 0;
+    for (let x = 0; x < w; x++) {
+      const xp = x - dx; if (xp < 0 || xp >= w) continue;
+      if (isNaN(yDet[x]) || isNaN(yPred[xp])) continue;
+      s += Math.min(Math.abs(yDet[x] - (yPred[xp] + dy)), 12); n++;
+    }
+    return n >= w * 0.3 ? s / n : Infinity;
+  };
+  let best = Infinity, bx = 0, by = 0;
+  for (let dx = -R; dx <= R; dx++) for (let dy = -Ry; dy <= Ry; dy++) { const c = cost(dx, dy); if (c < best) { best = c; bx = dx; by = dy; } }
+  S.autoOk = best < 4.5; S.autoAt = performance.now();
+  if (S.autoOk) {
+    const ppd = pr.f * D2R;
+    S.autoYaw = Math.max(-10, Math.min(10, S.autoYaw - 0.4 * bx / ppd));
+    S.autoPitch = Math.max(-8, Math.min(8, S.autoPitch - 0.4 * by / ppd));
+  }
+}
+
+/* ---------- boucle principale ---------- */
+const ov = $('#ov'), octx = ov.getContext('2d');
+let dpr = 1;
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  ov.width = innerWidth * dpr; ov.height = innerHeight * dpr;
+  const bg = $('#bg'); bg.width = innerWidth; bg.height = innerHeight;
+}
+addEventListener('resize', resize); resize();
+let lastDraw = 0;
+function frame() {
+  requestAnimationFrame(frame);
+  if (!S.started) return;
+  const nowT = performance.now();
+  if (S.eco && nowT - lastDraw < 110) return; // mode sobre : environ 9 images par seconde
+  lastDraw = nowT;
+  updateBasis();
+  if (S.demo) drawDemoScene();
+  octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  octx.clearRect(0, 0, innerWidth, innerHeight);
+  S.hits = [];
+  drawOverlay(octx, innerWidth, innerHeight, { gpx: S.showGpx, hits: S.hits });
+}
+setInterval(() => {
+  if (!S.started) return;
+  const now = performance.now();
+  if (S.locked && S.prof && !S.frozen && !S.front && now - S.autoAt > (S.eco ? 1800 : 650)) autoAlign();
+  const fresh = !S.front && now - S.autoAt < 2500 && S.autoOk;
+  S.rel = reliability(fresh);
+  $('#dotAuto').className = 'dot ' + S.rel.level;
+  $('#txtAuto').textContent = !S.locked ? 'Recalage manuel' : fresh ? 'Recalage auto actif' : (S.front ? 'Gyroscope seul (caméra avant)' : 'Gyroscope seul (ciel peu net)');
+  $('#dataBtn').classList.toggle('ok', S.dataOk);
+  const h = Math.round(((Math.atan2(S.basis.f[0], S.basis.f[1]) / D2R + (S.manYaw + S.autoYaw + S.iosYaw) + (S.front ? 180 : 0)) + 720) % 360);
+  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+  $('#chipPos').textContent = S.lat == null ? 'Recherche GPS…' : `Cap ${h}° ${dirs[Math.round(h / 45) % 8]} · ${Math.round(S.h0 || 0).toLocaleString('fr-FR')} m`;
+}, 250);
+
+/* ---------- capteurs ---------- */
+function onOrient(e) {
+  if (e.alpha == null) return;
+  if (e.type === 'deviceorientationabsolute') S.haveAbs = true;
+  else if (S.haveAbs) return;
+  S.ori = { a: e.alpha, b: e.beta, g: e.gamma };
+  S.compass = typeof e.webkitCompassHeading === 'number' ? e.webkitCompassHeading : null;
+  S.compassAcc = typeof e.webkitCompassAccuracy === 'number' && e.webkitCompassAccuracy >= 0 ? e.webkitCompassAccuracy : null;
+}
+async function startSensors() {
+  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    const r = await DeviceOrientationEvent.requestPermission();
+    if (r !== 'granted') throw new Error('Accès à la boussole refusé');
+  }
+  addEventListener('deviceorientationabsolute', onOrient, true);
+  addEventListener('deviceorientation', onOrient, true);
+}
+async function startCamera() {
+  const st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: S.front ? 'user' : 'environment' }, width: { ideal: S.eco ? 1280 : 1920 }, height: { ideal: S.eco ? 720 : 1080 } } });
+  const v = $('#cam');
+  if (v.srcObject) v.srcObject.getTracks().forEach(t => t.stop());
+  v.srcObject = st; await v.play().catch(() => {});
+}
+function startGps() {
+  navigator.geolocation.watchPosition(pos => {
+    const { latitude, longitude, altitude, accuracy } = pos.coords;
+    S.gpsAlt = altitude; S.gpsAcc = accuracy;
+    const first = S.lat == null, prov = S.provisional;
+    S.lat = latitude; S.lon = longitude; S.provisional = false;
+    if (first || prov || (S.moved && approxDist(S.moved, S) > 150)) onPosition(first);
+  }, err => { $('#msg').textContent = 'GPS : ' + err.message; }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
+}
+function approxDist(a, b) { return Math.hypot((a.lat - b.lat) * 111200, (a.lon - b.lon) * 111200 * Math.cos(b.lat * D2R)); }
+async function onPosition(first) {
+  setChip('Chargement du relief…');
+  const r = tileRange(S.lat, S.lon, 60);
+  const online = navigator.onLine;
+  await ensureTiles(r, online, (d, t) => setChip(`Relief ${d}/${t}`));
+  computeSkyline(); // relief, tracé et sommets déjà en cache s'affichent tout de suite, sans attendre le réseau
+  if (!S.provisional) lsSet('bv.lastPos', JSON.stringify({ lat: S.lat, lon: S.lon, t: Date.now() }));
+  let more = false;
+  if (online && first && !hasNearbyPeaks()) { try { await fetchPeaks(S.lat, S.lon, 60); more = true; } catch (e) { $('#chipPos').textContent = 'Sommets : réseau indisponible'; } }
+  else if (online && first && !S.nearPlace && ![...S.places.values()].some(p => approxDist(p, S) < 30000)) { try { await fetchPlaces(S.lat, S.lon, 45); more = true; } catch (e) {} }
+  if (more) computePeaks();
+}
+function hasNearbyPeaks() { for (const p of S.peaks.values()) if (approxDist(p, S) < 30000) return true; return false; }
+function setChip(t) { $('#chipPos').textContent = t; }
+
+/* ---------- cadenas, recalage manuel ---------- */
+function setLocked(l) {
+  S.locked = l;
+  $('#lockWrap').classList.toggle('open', !l);
+  $('#lock').setAttribute('aria-pressed', String(!l));
+  $('#lock').setAttribute('aria-label', l ? 'Déverrouiller le recalage manuel' : 'Verrouiller le recalage');
+  $('#lockIcon').innerHTML = l ? '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>' : '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>';
+  $('#hint').hidden = l; $('#tune').hidden = l;
+  if (l) { lsSet('bv.manYaw', S.manYaw); lsSet('bv.manPitch', S.manPitch); saveFov(); }
+  else { S.manYaw += S.autoYaw; S.manPitch += S.autoPitch; S.autoYaw = 0; S.autoPitch = 0; }
+}
+$('#lock').onclick = () => setLocked(!S.locked);
+const step = (dy, dp) => { S.manYaw += dy; S.manPitch += dp; };
+function saveFov() { lsSet('bv.fov', S.front ? S.fovOther : S.fov); lsSet('bv.fovFront', S.front ? S.fov : S.fovOther); }
+const sg = () => S.front ? -1 : 1; // en miroir, le sens gauche/droite s'inverse
+$('#aLeft').onclick = () => step(0.2 * sg(), 0); $('#aRight').onclick = () => step(-0.2 * sg(), 0);
+$('#aUp').onclick = () => step(0, 0.2); $('#aDown').onclick = () => step(0, -0.2);
+$('#fovMinus').onclick = () => { S.fov = Math.max(40, S.fov - 1); $('#fovVal').textContent = S.fov + '°'; };
+$('#fovPlus').onclick = () => { S.fov = Math.min(95, S.fov + 1); $('#fovVal').textContent = S.fov + '°'; };
+$('#resetOff').onclick = () => { S.manYaw = S.manPitch = S.autoYaw = S.autoPitch = 0; };
+async function setFront(on) {
+  if (on === S.front) return;
+  S.front = on;
+  [S.fov, S.fovOther] = [S.fovOther, S.fov];
+  S.autoYaw = S.autoPitch = 0;
+  $('#fovVal').textContent = S.fov + '°';
+  $('#cam').classList.toggle('mirror', on);
+  $('#flipBtn').classList.toggle('on', on); $('#flipBtn').setAttribute('aria-pressed', String(on));
+  if (S.started && !S.demo) {
+    try { await startCamera(); }
+    catch (e) { setFront(!on); $('#msg').textContent = 'Caméra ' + (on ? 'avant' : 'arrière') + ' indisponible'; }
+  }
+}
+$('#flipBtn').onclick = () => setFront(!S.front);
+let drag = null;
+ov.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; ov.setPointerCapture(e.pointerId); });
+ov.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag = { x: e.clientX, y: e.clientY };
+  const ppd = projector(innerWidth, innerHeight).f * D2R;
+  if (!S.locked) { S.manYaw -= sg() * dx / ppd; S.manPitch -= dy / ppd; }
+  else if (S.demo) S.demoHeading = ((S.demoHeading - sg() * dx / ppd) % 360 + 360) % 360;
+});
+const endDrag = () => { drag = null; };
+ov.addEventListener('pointerup', endDrag); ov.addEventListener('pointercancel', endDrag);
+
+/* ---------- GPX ---------- */
+function parseGpx(txt) {
+  const doc = new DOMParser().parseFromString(txt, 'application/xml');
+  let nodes = [...doc.getElementsByTagName('trkpt')];
+  if (!nodes.length) nodes = [...doc.getElementsByTagName('rtept')];
+  return nodes.map(n => {
+    const e = n.getElementsByTagName('ele')[0];
+    return { lat: +n.getAttribute('lat'), lon: +n.getAttribute('lon'), ele: e ? +e.textContent : NaN };
+  }).filter(p => isFinite(p.lat) && isFinite(p.lon));
+}
+function setGpx(txt, save) {
+  const pts = parseGpx(txt);
+  if (pts.length < 2) throw new Error('Aucun point de tracé trouvé dans ce fichier');
+  S.gpxPts = pts; S.showGpx = true; $('#gpxBtn').classList.add('on');
+  if (save) { lsSet('bv.gpx', txt); lsSet('bv.gpxOn', '1'); }
+  if (S.prof) computeGpx();
+  refreshGpxPanel();
+}
+function openGpx() { $('#gpxPanel').hidden = false; $('#gpxMsg').textContent = ''; refreshGpxPanel(); }
+function refreshGpxPanel() {
+  const has = !!S.gpxPts;
+  $('#gpxInfo').textContent = has ? `Tracé chargé : ${S.gpxPts.length} points. Il s'affiche en jaune sur la vue ; en pointillés quand il passe derrière un relief.` : 'Aucun tracé. Importe un fichier GPX (GR, itinéraire de randonnée…) pour le voir se dessiner devant toi.';
+  $('#gpxToggle').hidden = !has; $('#dlGpx').hidden = !has; $('#clrGpx').hidden = !has;
+  $('#gpxToggle').textContent = S.showGpx ? 'Masquer le tracé' : 'Afficher le tracé';
+  $('#gpxBtn').classList.toggle('on', has && S.showGpx);
+}
+$('#gpxBtn').onclick = openGpx;
+$('#closeGpx').onclick = () => { $('#gpxPanel').hidden = true; };
+$('#gpxToggle').onclick = () => { S.showGpx = !S.showGpx; lsSet('bv.gpxOn', S.showGpx ? '1' : '0'); refreshGpxPanel(); $('#gpxPanel').hidden = true; };
+$('#impGpx').onclick = () => $('#gpxIn').click();
+$('#gpxIn').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { setGpx(await f.text(), true); $('#gpxMsg').textContent = 'Tracé importé. Pense à télécharger ses données pour le mode hors ligne.'; } catch (err) { $('#gpxMsg').textContent = err.message; }
+  e.target.value = '';
+};
+$('#clrGpx').onclick = () => { S.gpxPts = null; S.gpxProj = null; S.showGpx = false; lsSet('bv.gpx', ''); refreshGpxPanel(); };
+function gpxBox() {
+  let a = 90, b = -90, c = 180, d = -180;
+  for (const p of S.gpxPts) { a = Math.min(a, p.lat); b = Math.max(b, p.lat); c = Math.min(c, p.lon); d = Math.max(d, p.lon); }
+  return { a, b, c, d };
+}
+$('#dlGpx').onclick = async () => {
+  const bx = gpxBox(), m = 45, cl = (bx.a + bx.b) / 2, dLat = m / 111.2, dLon = m / (111.2 * Math.cos(cl * D2R));
+  const [x0, y0] = DEM.xy(bx.b + dLat, bx.c - dLon), [x1, y1] = DEM.xy(bx.a - dLat, bx.d + dLon);
+  const r = { x0: Math.max(0, Math.floor(x0)), x1: Math.min(1023, Math.floor(x1)), y0: Math.max(0, Math.floor(y0)), y1: Math.min(1023, Math.floor(y1)) };
+  const n = (r.x1 - r.x0 + 1) * (r.y1 - r.y0 + 1);
+  if (n > 400) { $('#gpxMsg').textContent = `Tracé trop étendu (${n} tuiles). Découpe-le en étapes.`; return; }
+  await runDownload(r, async () => {
+    const km = Math.max((bx.b - bx.a) * 111.2, (bx.d - bx.c) * 111.2 * Math.cos(cl * D2R)) / 2 + m;
+    if (km < 150) await fetchPeaks(cl, (bx.c + bx.d) / 2, km);
+  }, { prog: $('#gprog'), msg: $('#gpxMsg') });
+};
+async function runDownload(r, peaksJob, ui) {
+  ui = ui || { prog: $('#prog'), msg: $('#dataMsg') };
+  const prog = ui.prog, msg = ui.msg; prog.hidden = false; prog.value = 0;
+  msg.textContent = 'Téléchargement du relief…';
+  try {
+    const res = await ensureTiles(r, true, (d, t) => { prog.max = t; prog.value = d; });
+    msg.textContent = 'Téléchargement des sommets et des villes…';
+    await peaksJob();
+    msg.textContent = res.fail ? `Terminé, ${res.fail} tuile(s) manquante(s) (zone hors couverture ou réseau).` : 'Données prêtes pour le mode hors ligne.';
+    if (S.lat != null) setTimeout(computeSkyline, 20);
+  } catch (err) { msg.textContent = 'Échec : ' + err.message; }
+  prog.hidden = true; refreshDataPanel();
+}
+$('#dlHere').onclick = () => {
+  if (S.demo) { $('#dataMsg').textContent = 'Mode démo : relief fictif, rien à télécharger.'; return; }
+  if (S.lat == null) { $('#dataMsg').textContent = 'Position GPS pas encore disponible.'; return; }
+  runDownload(tileRange(S.lat, S.lon, 60), () => fetchPeaks(S.lat, S.lon, 60));
+};
+function openData() { $('#dataPanel').hidden = false; $('#dataMsg').textContent = ''; refreshDataPanel(); }
+function refreshDataPanel() {
+  const t = DEM.tiles.size;
+  $('#dataInfo').textContent = S.demo ? 'Mode démo : relief et sommets fictifs.' :
+    `Relief en mémoire : ${t} tuile${t > 1 ? 's' : ''} (≈ ${Math.round(t * 0.12 * 10) / 10} Mo). Sommets connus : ${S.peaks.size.toLocaleString('fr-FR')}. Villes et villages : ${S.places.size.toLocaleString('fr-FR')}. Données ici : ${S.dataOk ? 'oui' : 'non'}.`;
+}
+$('#dataBtn').onclick = openData; $('#closeData').onclick = () => { $('#dataPanel').hidden = true; };
+
+/* ---------- carte postale + album ---------- */
+const card = { bw: false, names: true, pano: false, blob: null, snap: null };
+function toGray(ctx, W, H) {
+  const im = ctx.getImageData(0, 0, W, H), d = im.data;
+  for (let i = 0; i < d.length; i += 4) { const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; d[i] = d[i + 1] = d[i + 2] = g; }
+  ctx.putImageData(im, 0, 0);
+}
+function takeSnapshot() {
+  const src = frameSrc(); if (!src) return null;
+  const cv = document.createElement('canvas'); cv.width = src.w; cv.height = src.h;
+  const sx = cv.getContext('2d');
+  if (S.front && !S.demo) { sx.translate(src.w, 0); sx.scale(-1, 1); }
+  sx.drawImage(src.el, 0, 0, src.w, src.h);
+  const B = S.basis, c = S.manYaw + S.autoYaw + S.iosYaw;
+  return {
+    cv, w: src.w, h: src.h, aspect: innerHeight / innerWidth, h0: S.h0, lat: S.lat, lon: S.lon,
+    near: S.nearPlace ? S.nearPlace.name : null,
+    heading: Math.round(((Math.atan2(B.f[0], B.f[1]) / D2R + c + (S.front ? 180 : 0)) + 720) % 360),
+    over: { basis: { r: B.r.slice(), u: B.u.slice(), f: B.f.slice() }, c, p: S.manPitch + S.autoPitch, dims: { w: src.w, h: src.h }, fov: S.fov, front: S.front }
+  };
+}
+function composePano(cv, sn) {
+  const Wc = 2400, pad = 54, foot = 190, Wp = Wc - pad * 2, Hp = 760, prof = S.prof;
+  cv.width = Wc; cv.height = Hp + pad + foot;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#fafaf8'; c.fillRect(0, 0, cv.width, cv.height);
+  const ink = card.bw ? '#111' : '#1b2a41', tint = card.bw ? '#e9e9e6' : '#dfe6ef';
+  const az0 = ((sn.heading - 180) % 360 + 360) % 360; // le cap de la prise de vue est au centre
+  const rel = az => ((az - az0) % 360 + 360) % 360;
+  let lo = 90, hi = -90; if (prof) for (let i = 0; i < N; i++) { lo = Math.min(lo, prof[i]); hi = Math.max(hi, prof[i]); }
+  if (!prof) { lo = -2; hi = 8; }
+  const top = hi + (hi - lo) * 0.55 + 1, bot = lo - 1.2, ppd = (Hp - 70) / (top - bot);
+  const X = az => pad + rel(az) / 360 * Wp, Y = el => pad + 20 + (top - el) * ppd;
+  c.save(); c.beginPath(); c.rect(pad, pad, Wp, Hp); c.clip();
+  if (!card.bw) { c.fillStyle = '#f1f3f6'; c.fillRect(pad, pad, Wp, Hp); }
+  c.strokeStyle = 'rgba(0,0,0,.12)'; c.lineWidth = 1.5;
+  for (let a = 0; a < 360; a += 15) { const x = X(a); c.beginPath(); c.moveTo(x, pad); c.lineTo(x, pad + Hp); c.stroke(); }
+  if (prof) {
+    const i0 = Math.round(az0 / 360 * N);
+    c.beginPath(); c.moveTo(pad, pad + Hp);
+    for (let k = 0; k <= N; k++) { const i = (i0 + k) % N; c.lineTo(pad + k / N * Wp, Y(prof[i])); }
+    c.lineTo(pad + Wp, pad + Hp); c.closePath(); c.fillStyle = tint; c.fill();
+    c.beginPath(); for (let k = 0; k <= N; k++) { const i = (i0 + k) % N, x = pad + k / N * Wp, y = Y(prof[i]); if (k) c.lineTo(x, y); else c.moveTo(x, y); }
+    c.strokeStyle = ink; c.lineWidth = 3; c.lineJoin = 'round'; c.stroke();
+  }
+  c.textAlign = 'center';
+  const card8 = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+  for (let a = 0; a < 360; a += 15) {
+    const x = X(a); if (x < pad + 30 || x > pad + Wp - 30) continue;
+    if (a % 45 === 0) { c.fillStyle = ink; c.font = '600 28px system-ui,sans-serif'; c.fillText(card8[a / 45], x, pad + Hp - 16); }
+    else { c.fillStyle = '#666'; c.font = '22px system-ui,sans-serif'; c.fillText(a + '°', x, pad + Hp - 16); }
+  }
+  if (card.names) {
+    const boxes = []; let placed = 0;
+    for (const p of S.vis) {
+      if (placed >= 30) break;
+      const x = X(p.az), y = Y(p.ang);
+      c.font = '600 27px system-ui,sans-serif';
+      const w = Math.max(c.measureText(p.name).width, 190) + 10, bx = Math.min(Math.max(x, pad + w / 2 + 4), pad + Wp - w / 2 - 4);
+      let spot = null;
+      for (let lv = 0; lv < 6 && !spot; lv++) {
+        const yb = y - 22 - lv * 62, box = [bx - w / 2, yb - 56, bx + w / 2, yb + 8];
+        if (box[1] < pad + 4) break;
+        if (!boxes.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) spot = { yb, box };
+      }
+      if (!spot) continue;
+      boxes.push(spot.box); placed++;
+      c.strokeStyle = ink; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x, y - 4); c.lineTo(x, spot.yb + 8); c.stroke();
+      c.fillStyle = ink; c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill();
+      c.lineJoin = 'round'; c.strokeStyle = 'rgba(250,250,248,.92)'; c.lineWidth = 8;
+      c.font = '600 27px system-ui,sans-serif'; c.strokeText(p.name, bx, spot.yb - 26); c.fillStyle = ink; c.fillText(p.name, bx, spot.yb - 26);
+      c.font = '23px system-ui,sans-serif'; c.strokeText(`${Math.round(p.ele).toLocaleString('fr-FR')} m · ${(p.d / 1000).toFixed(p.d < 10000 ? 1 : 0)} km`, bx, spot.yb);
+      c.fillStyle = '#555'; c.fillText(`${Math.round(p.ele).toLocaleString('fr-FR')} m · ${(p.d / 1000).toFixed(p.d < 10000 ? 1 : 0)} km`, bx, spot.yb);
+    }
+  }
+  c.restore();
+  c.strokeStyle = ink; c.lineWidth = 2; c.strokeRect(pad, pad, Wp, Hp);
+  const place = $('#placeIn').value.trim() || (sn.near ? 'Près de ' + sn.near : 'Belvédère');
+  const date = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  c.fillStyle = '#222'; c.textBaseline = 'alphabetic';
+  c.font = '600 44px system-ui,sans-serif'; c.textAlign = 'left'; c.fillText(place, pad + 6, Hp + pad + 78);
+  c.font = '34px system-ui,sans-serif'; c.fillStyle = '#555'; c.fillText('Panorama 360°', pad + 6, Hp + pad + 130);
+  c.textAlign = 'right'; c.fillStyle = '#222'; c.font = '600 38px system-ui,sans-serif'; c.fillText(`${Math.round(sn.h0 || 0).toLocaleString('fr-FR')} m`, cv.width - pad - 6, Hp + pad + 78);
+  c.font = '34px system-ui,sans-serif'; c.fillStyle = '#555'; c.fillText(date, cv.width - pad - 6, Hp + pad + 130);
+  return true;
+}
+function composeCard(cv) {
+  const sn = card.snap; if (!sn) return false;
+  if (card.pano) return composePano(cv, sn);
+  const Wi = 1080, Hi = Math.round(Wi * sn.aspect), pad = 54, foot = 190;
+  const img = document.createElement('canvas'); img.width = Wi; img.height = Hi;
+  const ic = img.getContext('2d', { willReadFrequently: true });
+  drawCover(ic, sn.cv, sn.w, sn.h, Wi, Hi);
+  if (card.bw) toGray(ic, Wi, Hi);
+  drawOverlay(ic, Wi, Hi, { mono: card.bw, names: card.names, gpx: S.showGpx, lw: 1.3, over: sn.over });
+  cv.width = Wi + pad * 2; cv.height = Hi + pad + foot;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#fafaf8'; c.fillRect(0, 0, cv.width, cv.height);
+  c.drawImage(img, pad, pad);
+  const place = $('#placeIn').value.trim() || (sn.near ? 'Près de ' + sn.near : sn.lat == null ? 'Belvédère' : `${Math.abs(sn.lat).toFixed(3)}° ${sn.lat >= 0 ? 'N' : 'S'} · ${Math.abs(sn.lon).toFixed(3)}° ${sn.lon >= 0 ? 'E' : 'O'}`);
+  const date = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  c.fillStyle = '#222'; c.textBaseline = 'alphabetic';
+  c.font = '600 44px system-ui,sans-serif'; c.textAlign = 'left'; c.fillText(place, pad + 6, Hi + pad + 78);
+  c.font = '34px system-ui,sans-serif'; c.fillStyle = '#555'; c.fillText(`Cap ${sn.heading}°`, pad + 6, Hi + pad + 130);
+  c.textAlign = 'right'; c.fillStyle = '#222'; c.font = '600 38px system-ui,sans-serif'; c.fillText(`${Math.round(sn.h0 || 0).toLocaleString('fr-FR')} m`, cv.width - pad - 6, Hi + pad + 78);
+  c.font = '34px system-ui,sans-serif'; c.fillStyle = '#555'; c.fillText(date, cv.width - pad - 6, Hi + pad + 130);
+  return true;
+}
+function refreshCard() {
+  const cv = $('#cardPrev');
+  if (composeCard(cv)) cv.toBlob(b => { card.blob = b; }, 'image/jpeg', 0.92);
+}
+function setOpt(id, key, on) { card[key] = on; const b = $(id); b.classList.toggle('sel', on); b.setAttribute('aria-pressed', String(on)); }
+$('#shutter').onclick = () => {
+  const sn = takeSnapshot(); if (!sn) return;
+  card.snap = sn; S.frozen = true;
+  if (!S.demo) { try { $('#cam').pause(); } catch (e) {} }
+  $('#sheetMsg').textContent = ''; $('#placeIn').placeholder = sn.near ? 'Lieu (par défaut : près de ' + sn.near + ')' : 'Lieu (facultatif)';
+  $('#sheet').hidden = false; refreshCard();
+};
+$('#optBw').onclick = () => { setOpt('#optBw', 'bw', !card.bw); refreshCard(); };
+$('#optPano').onclick = () => { setOpt('#optPano', 'pano', !card.pano); refreshCard(); };
+$('#optNames').onclick = () => { setOpt('#optNames', 'names', !card.names); refreshCard(); };
+$('#placeIn').oninput = () => refreshCard();
+$('#closeSheet').onclick = () => { $('#sheet').hidden = true; card.snap = null; S.frozen = false; if (!S.demo) { try { $('#cam').play(); } catch (e) {} } };
+async function shareBlob(b, name) {
+  const f = new File([b], name, { type: 'image/jpeg' });
+  if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: 'Belvédère' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+$('#shareBtn').onclick = () => { if (card.blob) shareBlob(card.blob, 'belvedere-' + Date.now() + '.jpg'); };
+$('#saveBtn').onclick = async () => {
+  if (!card.blob) return;
+  try { await idbPut({ blob: card.blob, ts: Date.now(), place: $('#placeIn').value.trim() }); $('#sheetMsg').textContent = 'Ajoutée à l\'album.'; } catch (e) { $('#sheetMsg').textContent = 'Album indisponible : ' + e.message; }
+};
+function idb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('belvedere', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('cards', { keyPath: 'id', autoIncrement: true });
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function idbPut(v) { const d = await idb(); return new Promise((res, rej) => { const t = d.transaction('cards', 'readwrite'); t.objectStore('cards').add(v); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
+async function idbAll() { const d = await idb(); return new Promise((res, rej) => { const q = d.transaction('cards').objectStore('cards').getAll(); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
+async function idbDel(id) { const d = await idb(); return new Promise(res => { const t = d.transaction('cards', 'readwrite'); t.objectStore('cards').delete(id); t.oncomplete = res; }); }
+async function openAlbum() {
+  const g = $('#grid'); g.textContent = ''; $('#album').hidden = false;
+  let items = [];
+  try { items = (await idbAll()).reverse(); } catch (e) {}
+  if (!items.length) { g.textContent = 'Aucune carte postale pour l\'instant.'; return; }
+  for (const it of items) {
+    const fig = document.createElement('figure'), im = new Image(), row = document.createElement('div');
+    im.src = URL.createObjectURL(it.blob); im.alt = 'Carte postale ' + new Date(it.ts).toLocaleDateString('fr-FR');
+    row.className = 'row';
+    const sh = document.createElement('button'); sh.className = 'btn'; sh.textContent = 'Partager'; sh.onclick = () => shareBlob(it.blob, 'belvedere-' + it.ts + '.jpg');
+    const de = document.createElement('button'); de.className = 'btn'; de.textContent = 'Supprimer'; de.onclick = async () => { await idbDel(it.id); openAlbum(); };
+    row.append(sh, de); fig.append(im, row); g.append(fig);
+  }
+}
+$('#albumBtn').onclick = openAlbum; $('#closeAlbum').onclick = () => { $('#album').hidden = true; };
+
+/* ---------- suivi d'un sommet ---------- */
+function trackTarget() {
+  const k = S.track; if (!k) return null;
+  const t = S.vis.find(p => p.key === k) || S.hid.find(p => p.key === k);
+  if (t) return t;
+  const q = S.peaks.get(k); if (!q || S.lat == null) return null;
+  const b = bearing(q.lat, q.lon);
+  return { key: k, name: q.name, ele: q.ele, az: b.az, d: b.d, ang: Math.atan2(q.ele - S.h0 - b.d * b.d / (2 * RE) * 0.87, b.d) / D2R };
+}
+function drawTrack(ctx, W, H, u, pr, o) {
+  const t = trackTarget(); S.trackInfo = null;
+  if (!t) return;
+  const d = pr.D(t.az, t.ang), off = Math.acos(Math.max(-1, Math.min(1, d[2]))) / D2R;
+  const pt = d[2] > 0.05 ? [W / 2 + pr.f * d[0] / d[2], H / 2 - pr.f * d[1] / d[2]] : null;
+  const acc = '#ffc857';
+  ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+  if (pt && pt[0] > 20 * u && pt[0] < W - 20 * u && pt[1] > 70 * u && pt[1] < H - 60 * u) {
+    S.trackInfo = { on: true, off, name: t.name };
+    ctx.strokeStyle = acc; ctx.lineWidth = 2.4 * u; ctx.beginPath(); ctx.arc(pt[0], pt[1], 15 * u, 0, 7); ctx.stroke();
+    ctx.font = `600 ${11 * u}px system-ui,sans-serif`; ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(8,20,36,.7)';
+    ctx.strokeText('Suivi : ' + t.name, pt[0], pt[1] + 32 * u); ctx.fillStyle = acc; ctx.fillText('Suivi : ' + t.name, pt[0], pt[1] + 32 * u);
+    o.hits.push({ box: [pt[0] - 22 * u, pt[1] - 22 * u, pt[0] + 22 * u, pt[1] + 22 * u], p: t });
+    return;
+  }
+  let dx = d[0], dy = -d[1]; const l = Math.hypot(dx, dy);
+  if (l < 1e-3) { dx = 1; dy = 0; } else { dx /= l; dy /= l; }
+  const mx = 44 * u, top = 118 * u, bot = H - 168 * u, cx = W / 2, cy = (top + bot) / 2;
+  const tx = dx > 0 ? (W - mx - cx) / dx : dx < 0 ? (mx - cx) / dx : 1e9, ty = dy > 0 ? (bot - cy) / dy : dy < 0 ? (top - cy) / dy : 1e9;
+  const tt = Math.min(tx, ty), ax = cx + dx * tt, ay = cy + dy * tt, ang = Math.atan2(dy, dx);
+  S.trackInfo = { on: false, off, name: t.name };
+  ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang);
+  ctx.fillStyle = acc; ctx.strokeStyle = 'rgba(8,20,36,.8)'; ctx.lineWidth = 2 * u;
+  ctx.beginPath(); ctx.moveTo(16 * u, 0); ctx.lineTo(-10 * u, -13 * u); ctx.lineTo(-4 * u, 0); ctx.lineTo(-10 * u, 13 * u); ctx.closePath(); ctx.stroke(); ctx.fill();
+  ctx.restore();
+  const lx = Math.min(Math.max(ax - dx * 40 * u, 60 * u), W - 60 * u), ly = ay - dy * 40 * u;
+  ctx.font = `600 ${11.5 * u}px system-ui,sans-serif`; ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(8,20,36,.7)'; ctx.fillStyle = acc;
+  const txt = `${t.name} · ${Math.round(off)}°`;
+  ctx.strokeText(txt, lx, ly); ctx.fillText(txt, lx, ly);
+  const wd = ctx.measureText(txt).width;
+  o.hits.push({ box: [lx - wd / 2 - 20 * u, ly - 24 * u, lx + wd / 2 + 20 * u, ly + 12 * u], p: t });
+  o.hits.push({ box: [ax - 24 * u, ay - 24 * u, ax + 24 * u, ay + 24 * u], p: t });
+}
+
+/* ---------- soleil et lune (formules astronomiques simplifiées, précision de l'ordre du degré) ---------- */
+const AS = {
+  e: D2R * 23.4397,
+  days: d => d.valueOf() / 86400000 - 10957.5, // jours depuis J2000
+  ra: (l, b) => Math.atan2(Math.sin(l) * Math.cos(AS.e) - Math.tan(b) * Math.sin(AS.e), Math.cos(l)),
+  dec: (l, b) => Math.asin(Math.sin(b) * Math.cos(AS.e) + Math.cos(b) * Math.sin(AS.e) * Math.sin(l)),
+  sun(d) {
+    const M = D2R * (357.5291 + 0.98560028 * d), C = D2R * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
+    const L = M + C + D2R * 102.9372 + Math.PI;
+    return { ra: AS.ra(L, 0), dec: AS.dec(L, 0), dist: 149598000 };
+  },
+  moon(d) {
+    const L = D2R * (218.316 + 13.176396 * d), M = D2R * (134.963 + 13.064993 * d), F = D2R * (93.272 + 13.22935 * d);
+    const l = L + D2R * 6.289 * Math.sin(M), b = D2R * 5.128 * Math.sin(F);
+    return { ra: AS.ra(l, b), dec: AS.dec(l, b), dist: 385001 - 20905 * Math.cos(M) };
+  },
+  pos(c, d, lat, lon) { // azimut depuis le nord (°, sens horaire), hauteur apparente (°)
+    const H = D2R * (280.16 + 360.9856235 * d) - D2R * -lon - c.ra, phi = lat * D2R;
+    const az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(c.dec) * Math.cos(phi));
+    let alt = Math.asin(Math.sin(phi) * Math.sin(c.dec) + Math.cos(phi) * Math.cos(c.dec) * Math.cos(H));
+    alt -= 6371 / c.dist * Math.cos(alt); // parallaxe (utile pour la lune)
+    let a = alt / D2R;
+    if (a > -1) a += 0.0167 / Math.tan(D2R * (a + 7.31 / (a + 4.4))); // réfraction
+    return { az: ((az / D2R + 180) % 360 + 360) % 360, alt: a };
+  },
+  sunPos(date, lat, lon) { const d = AS.days(date); return AS.pos(AS.sun(d), d, lat, lon); },
+  moonPos(date, lat, lon) { const d = AS.days(date); return AS.pos(AS.moon(d), d, lat, lon); },
+  moonFrac(date) {
+    const d = AS.days(date), s = AS.sun(d), m = AS.moon(d);
+    const phi = Math.acos(Math.sin(s.dec) * Math.sin(m.dec) + Math.cos(s.dec) * Math.cos(m.dec) * Math.cos(s.ra - m.ra));
+    const inc = Math.atan2(s.dist * Math.sin(phi), m.dist - s.dist * Math.cos(phi));
+    const ang = Math.atan2(Math.cos(s.dec) * Math.sin(s.ra - m.ra), Math.sin(s.dec) * Math.cos(m.dec) - Math.cos(s.dec) * Math.sin(m.dec) * Math.cos(s.ra - m.ra));
+    return { frac: (1 + Math.cos(inc)) / 2, waxing: ang < 0 };
+  }
+};
+const hhmm = d => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+function bodyAt(kind, date) { return kind === 'sun' ? AS.sunPos(date, S.lat, S.lon) : AS.moonPos(date, S.lat, S.lon); }
+// la crête cache le disque si son centre est sous le profil
+const behindRidge = pos => !!S.prof && pos.alt < horizonAt(pos.az);
+function dayEvents(kind, day) { // day : Date à minuit local
+  const out = []; let prevUp = null, prevVis = null;
+  for (let i = 0; i <= 720; i++) {
+    const t = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, i * 2), p = bodyAt(kind, t);
+    const up = p.alt > (kind === 'sun' ? -0.83 : 0) + 0.0, vis = up && !behindRidge(p);
+    if (prevUp !== null && up !== prevUp) out.push({ t: hhmm(t), at: t, cls: 'nfo', text: (kind === 'sun' ? (up ? 'Lever théorique (horizon plat)' : 'Coucher théorique (horizon plat)') : (up ? 'Se lève (horizon plat)' : 'Se couche (horizon plat)')) });
+    if (prevVis !== null && vis !== prevVis) out.push({ t: hhmm(t), at: t, cls: vis ? 'ok' : 'warn', text: vis ? 'Apparaît au-dessus de ta crête' : (up ? 'Disparaît derrière ta crête' : 'Disparaît') });
+    prevUp = up; prevVis = vis;
+  }
+  out.sort((a, b) => a.at - b.at);
+  return out;
+}
+function drawSunMoon(ctx, W, H, u, pr) {
+  const date = S.sunAt || new Date();
+  for (const kind of ['sun', 'moon']) {
+    const p = bodyAt(kind, date); if (p.alt < -3) continue;
+    const pt = pr.P(p.az, p.alt); if (!pt || pt[0] < 0 || pt[0] > W || pt[1] < 40 * u || pt[1] > H) continue;
+    const hid = behindRidge(p), r = (kind === 'sun' ? 9 : 8) * u;
+    ctx.save(); ctx.globalAlpha = hid ? 0.6 : 1;
+    if (kind === 'sun') {
+      ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = 1.6 * u;
+      for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; ctx.beginPath(); ctx.moveTo(pt[0] + Math.cos(a) * (r + 3 * u), pt[1] + Math.sin(a) * (r + 3 * u)); ctx.lineTo(pt[0] + Math.cos(a) * (r + 8 * u), pt[1] + Math.sin(a) * (r + 8 * u)); ctx.stroke(); }
+      ctx.fillStyle = '#ffd36b'; ctx.beginPath(); ctx.arc(pt[0], pt[1], r, 0, 7); ctx.fill();
+    } else {
+      const m = AS.moonFrac(date);
+      ctx.fillStyle = '#2b3550'; ctx.beginPath(); ctx.arc(pt[0], pt[1], r, 0, 7); ctx.fill();
+      ctx.fillStyle = '#eef2ff'; ctx.beginPath();
+      const k = Math.cos(Math.PI * m.frac), dir = m.waxing ? 1 : -1; // k de 1 (nouvelle) à -1 (pleine)
+      ctx.arc(pt[0], pt[1], r, -Math.PI / 2, Math.PI / 2, dir < 0);
+      ctx.ellipse(pt[0], pt[1], Math.abs(k) * r, r, 0, Math.PI / 2, -Math.PI / 2, (k > 0) === (dir > 0));
+      ctx.fill();
+      ctx.strokeStyle = '#eef2ff'; ctx.lineWidth = 1 * u; ctx.beginPath(); ctx.arc(pt[0], pt[1], r, 0, 7); ctx.stroke();
+    }
+    if (hid) { ctx.setLineDash([3 * u, 3 * u]); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2 * u; ctx.beginPath(); ctx.arc(pt[0], pt[1], r + 12 * u, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+    ctx.globalAlpha = 1; ctx.textAlign = 'center'; ctx.font = `600 ${11 * u}px system-ui,sans-serif`; ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(8,20,36,.7)';
+    const txt = (kind === 'sun' ? 'Soleil ' : 'Lune ') + hhmm(date) + (hid ? ' · derrière la crête' : '');
+    ctx.strokeText(txt, pt[0], pt[1] + r + 24 * u); ctx.fillStyle = kind === 'sun' ? '#ffd36b' : '#eef2ff'; ctx.fillText(txt, pt[0], pt[1] + r + 24 * u);
+    ctx.restore();
+  }
+}
+
+/* ---------- fiabilité de la crête ---------- */
+function reliability(fresh) {
+  const it = [];
+  const add = (cls, text) => it.push({ cls, text });
+  add(S.dataOk ? 'ok' : 'bad', S.dataOk ? 'Relief téléchargé pour cet endroit.' : 'Relief absent ici : télécharge la zone (bouton « données »).');
+  if (S.lat == null) add('bad', 'Position pas encore trouvée.');
+  else if (S.gpsAcc != null && S.gpsAcc > 100) add('warn', `Position imprécise (±${Math.round(S.gpsAcc)} m) : la crête peut être décalée près des reliefs proches.`);
+  else if (!S.demo) add('ok', S.gpsAcc != null ? `Position précise (±${Math.round(S.gpsAcc)} m).` : 'Position trouvée.');
+  if (!S.demo) {
+    if (S.compassAcc != null && S.compassAcc > 25) add('warn', `Boussole peu précise (±${Math.round(S.compassAcc)}°) : fais un 8 avec le téléphone pour l'étalonner.`);
+    else if (!S.haveAbs && S.compass == null) add('warn', 'Pas de boussole absolue : la direction vient du gyroscope seul.');
+    else add('ok', 'Boussole disponible.');
+  }
+  if (S.front) add('warn', 'Caméra avant : le recalage par l\'image est coupé, règle à la main avec le cadenas.');
+  else if (!S.locked) add('nfo', 'Réglage manuel en cours.');
+  else if (fresh) add('ok', 'Recalage par l\'image actif : la crête colle au paysage.');
+  else add('warn', 'Ciel peu net (nuages, contre-jour, brume) : le gyroscope garde la dernière orientation.');
+  if (Math.abs(S.basis.f[2]) > 0.85) add('warn', 'Téléphone très incliné vers le haut ou le bas : vise l\'horizon.');
+  add('nfo', 'Relief à environ 100 m : les arêtes fines sont lissées, les sommets proches peuvent être un peu décalés.');
+  const level = it.some(i => i.cls === 'bad') ? 'bad' : it.some(i => i.cls === 'warn') ? 'warn' : 'ok';
+  return { level, items: it };
+}
+function openRel() {
+  const r = S.rel || reliability(false);
+  $('#relNote').textContent = r.level === 'ok' ? 'Tout va bien : tu peux te fier à la crête.' : r.level === 'warn' ? 'À prendre avec prudence : voici pourquoi.' : 'La crête n\'est pas fiable pour l\'instant.';
+  const ul = $('#relList'); ul.textContent = '';
+  for (const i of r.items) { const li = document.createElement('li'); li.className = i.cls; li.textContent = i.text; ul.append(li); }
+  $('#relPanel').hidden = false;
+}
+$('#chipAuto').onclick = openRel; $('#closeRel').onclick = () => { $('#relPanel').hidden = true; };
+
+/* ---------- fiche d'un sommet ---------- */
+const DIRS16 = ['nord', 'nord-nord-est', 'nord-est', 'est-nord-est', 'est', 'est-sud-est', 'sud-est', 'sud-sud-est', 'sud', 'sud-sud-ouest', 'sud-ouest', 'ouest-sud-ouest', 'ouest', 'ouest-nord-ouest', 'nord-ouest', 'nord-nord-ouest'];
+const km = d => (d / 1000).toFixed(d < 10000 ? 1 : 0).replace('.', ',') + ' km';
+let sheetPeak = null;
+function nearestHut(p) {
+  const q = S.peaks.get(p.key); const ref = q || null; if (!ref) return null;
+  let best = null, bd = 8000;
+  for (const h of S.huts.values()) { const d = approxDist(h, ref); if (d < bd) { best = h; bd = d; } }
+  return best ? { h: best, d: bd } : null;
+}
+function openPeak(p) {
+  sheetPeak = p;
+  $('#pkName').textContent = p.name;
+  $('#pkSub').textContent = p.hidden ? `Caché derrière ${p.behind || 'le relief'}` : 'Visible depuis ta position';
+  const ul = $('#pkInfo'); ul.textContent = '';
+  const add = (k, v, cls) => { const li = document.createElement('li'); if (cls) li.className = cls; const b = document.createElement('b'); b.textContent = k + ' : '; li.append(b, v); ul.append(li); };
+  const rel = Math.round(p.ele - (S.h0 || 0)), fmt = n => n.toLocaleString('fr-FR');
+  add('Altitude', `${fmt(Math.round(p.ele))} m (${rel >= 0 ? '+' : '−'}${fmt(Math.abs(rel))} m par rapport à toi)`);
+  add('Distance', km(p.d));
+  add('Direction', `${Math.round(p.az)}° (${DIRS16[Math.round(p.az / 22.5) % 16]})`);
+  add('Hauteur dans la vue', `${p.ang >= 0 ? '+' : '−'}${Math.abs(p.ang).toFixed(1).replace('.', ',')}° au-dessus de l'horizontale`);
+  const nh = nearestHut(p);
+  if (nh) add('Refuge proche', `${nh.h.name}, à ${km(nh.d)} du sommet${isFinite(nh.h.ele) ? ' (' + fmt(Math.round(nh.h.ele)) + ' m)' : ''}`);
+  else add('Refuge proche', S.huts.size ? 'aucun connu à moins de 8 km' : 'données de refuges absentes : « Mettre à jour ici » les télécharge');
+  const tracked = S.track === p.key;
+  $('#pkTrack').textContent = tracked ? 'Ne plus suivre' : 'Suivre ce sommet';
+  $('#peakSheet').hidden = false;
+}
+$('#pkClose').onclick = () => { $('#peakSheet').hidden = true; };
+$('#pkTrack').onclick = () => { S.track = S.track === sheetPeak.key ? null : sheetPeak.key; $('#peakSheet').hidden = true; if (!$('#guidePanel').hidden) $('#guidePanel').hidden = true; };
+// un toucher (sans glisser) sur un nom ouvre sa fiche
+let tapStart = null;
+ov.addEventListener('pointerdown', e => { tapStart = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+ov.addEventListener('pointerup', e => {
+  const t = tapStart; tapStart = null;
+  if (!t || performance.now() - t.t > 450 || Math.hypot(e.clientX - t.x, e.clientY - t.y) > 8 || S.frozen) return;
+  for (let i = S.hits.length - 1; i >= 0; i--) { const h = S.hits[i], b = h.box; if (e.clientX >= b[0] && e.clientX <= b[2] && e.clientY >= b[1] && e.clientY <= b[3]) { openPeak(h.p); return; } }
+});
+
+/* ---------- soleil et lune : panneau ---------- */
+const pad2 = n => String(n).padStart(2, '0');
+function sunDateTime() {
+  const [y, m, d] = ($('#sunDate').value || '').split('-').map(Number), mn = +$('#sunT').value;
+  const dt = isFinite(y) && y ? new Date(y, m - 1, d, Math.floor(mn / 60), mn % 60) : new Date();
+  return dt;
+}
+function refreshSun() {
+  if (S.lat == null) { $('#sunNow').textContent = 'Position pas encore trouvée.'; $('#sunEv').textContent = ''; return; }
+  const dt = sunDateTime(); $('#sunTv').textContent = hhmm(dt);
+  if (S.showSun) S.sunAt = dt;
+  const sp = bodyAt('sun', dt), mp = bodyAt('moon', dt), mf = AS.moonFrac(dt);
+  const f1 = n => n.toFixed(1).replace('.', ',');
+  const state = p => p.alt < -0.8 ? 'sous l\'horizon' : behindRidge(p) ? 'derrière ta crête' : 'visible au-dessus de ta crête';
+  $('#sunNow').innerHTML = '';
+  const l1 = document.createElement('div'), l2 = document.createElement('div');
+  l1.textContent = `Soleil à ${hhmm(dt)} : direction ${Math.round(sp.az)}°, hauteur ${f1(sp.alt)}° (${state(sp)})`;
+  l2.textContent = `Lune : ${Math.round(mf.frac * 100)} % éclairée, direction ${Math.round(mp.az)}°, hauteur ${f1(mp.alt)}° (${state(mp)})`;
+  $('#sunNow').append(l1, l2);
+  const day = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()), ul = $('#sunEv'); ul.textContent = '';
+  for (const kind of ['sun', 'moon']) {
+    const ev = dayEvents(kind, day);
+    const h = document.createElement('li'); h.className = 'nfo'; h.innerHTML = ''; const b = document.createElement('b'); b.textContent = kind === 'sun' ? 'Soleil' : 'Lune'; h.append(b); ul.append(h);
+    if (!ev.length) { const li = document.createElement('li'); li.className = 'nfo'; li.textContent = 'aucun passage ce jour-là'; ul.append(li); }
+    for (const e of ev.slice(0, 8)) { const li = document.createElement('li'); li.className = e.cls; li.textContent = `${e.t} · ${e.text}`; ul.append(li); }
+  }
+}
+function setSunNow() {
+  const n = new Date(); $('#sunDate').value = `${n.getFullYear()}-${pad2(n.getMonth() + 1)}-${pad2(n.getDate())}`; $('#sunT').value = n.getHours() * 60 + n.getMinutes();
+  S.sunAt = null; refreshSun();
+}
+$('#sunBtn').onclick = () => { if (!$('#sunDate').value) setSunNow(); else refreshSun(); $('#sunPanel').hidden = false; };
+$('#closeSun').onclick = () => { $('#sunPanel').hidden = true; };
+$('#sunDate').oninput = $('#sunT').oninput = refreshSun;
+$('#sunReset').onclick = setSunNow;
+$('#sunShow').onclick = () => { S.showSun = !S.showSun; $('#sunShow').classList.toggle('sel', S.showSun); $('#sunShow').setAttribute('aria-pressed', String(S.showSun)); S.sunAt = S.showSun ? sunDateTime() : null; if (S.showSun) $('#sunPanel').hidden = true; };
+
+/* ---------- mode guide ---------- */
+let guideSort = 'd';
+function guideItems() {
+  const base = S.vis.slice(0, 40).concat(S.hid);
+  const key = { d: (a, b) => a.d - b.d, a: (a, b) => b.ele - a.ele, z: (a, b) => a.az - b.az }[guideSort];
+  return base.slice().sort(key);
+}
+function heading() { return ((Math.atan2(S.basis.f[0], S.basis.f[1]) / D2R + S.manYaw + S.autoYaw + S.iosYaw + (S.front ? 180 : 0)) % 360 + 360) % 360; }
+function drawGuidePlan(items) {
+  const cv = $('#guidePlan'), c = cv.getContext('2d'), W = cv.width, C = W / 2;
+  c.clearRect(0, 0, W, W);
+  const maxd = Math.max(10000, ...items.map(i => i.d)), R = Math.ceil(maxd / 10000) * 10000, sc = (C - 46) / R;
+  c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 1.5; c.fillStyle = 'rgba(255,255,255,.55)'; c.font = '20px system-ui,sans-serif'; c.textAlign = 'left';
+  for (let k = 1; k <= 4; k++) { c.beginPath(); c.arc(C, C, R * k / 4 * sc, 0, 7); c.stroke(); c.fillText(Math.round(R * k / 4000) + ' km', C + 6, C - R * k / 4 * sc + 20); }
+  c.textAlign = 'center'; c.font = '600 24px system-ui,sans-serif'; c.fillStyle = '#fff';
+  for (const [t, a] of [['N', 0], ['E', 90], ['S', 180], ['O', 270]]) c.fillText(t, C + Math.sin(a * D2R) * (C - 18), C - Math.cos(a * D2R) * (C - 18) + 8);
+  const h = heading() * D2R, half = Math.atan(Math.tan(S.fov * D2R / 2) * Math.min(innerWidth, innerHeight) / Math.max(innerWidth, innerHeight));
+  c.fillStyle = 'rgba(255,200,87,.16)'; c.beginPath(); c.moveTo(C, C); c.arc(C, C, C - 36, h - Math.PI / 2 - half, h - Math.PI / 2 + half); c.closePath(); c.fill();
+  c.fillStyle = '#fff'; c.beginPath(); c.arc(C, C, 6, 0, 7); c.fill();
+  items.forEach((p, i) => {
+    const x = C + Math.sin(p.az * D2R) * p.d * sc, y = C - Math.cos(p.az * D2R) * p.d * sc;
+    c.fillStyle = p.hidden ? 'rgba(255,255,255,.45)' : '#7ec8ff'; c.beginPath(); c.arc(x, y, 14, 0, 7); c.fill();
+    c.fillStyle = '#0c1624'; c.font = '600 16px system-ui,sans-serif'; c.fillText(String(i + 1), x, y + 6);
+  });
+}
+function openGuide() {
+  const items = guideItems();
+  drawGuidePlan(items);
+  const ul = $('#guideList'); ul.textContent = '';
+  items.forEach((p, i) => {
+    const li = document.createElement('li');
+    const n = document.createElement('span'); n.className = 'n'; n.textContent = i + 1;
+    const nm = document.createElement('span'); nm.textContent = p.name;
+    if (p.hidden) { const hs = document.createElement('span'); hs.className = 'h'; hs.textContent = ' (caché)'; nm.append(hs); }
+    const m = document.createElement('span'); m.className = 'm'; m.textContent = `${Math.round(p.ele).toLocaleString('fr-FR')} m · ${km(p.d)} · ${Math.round(p.az)}°`;
+    li.append(n, nm, m); li.onclick = () => openPeak(p); ul.append(li);
+  });
+  $('#guidePanel').hidden = false;
+  for (const [id, k] of [['#gSortD', 'd'], ['#gSortA', 'a'], ['#gSortZ', 'z']]) $(id).classList.toggle('sel', guideSort === k);
+}
+$('#guideBtn').onclick = openGuide; $('#closeGuide').onclick = () => { $('#guidePanel').hidden = true; };
+for (const [id, k] of [['#gSortD', 'd'], ['#gSortA', 'a'], ['#gSortZ', 'z']]) $(id).onclick = () => { guideSort = k; openGuide(); };
+
+/* ---------- options d'affichage et mode sobre ---------- */
+function syncOpts() {
+  for (const [id, on] of [['#optHidden', S.showHidden], ['#optEco', S.eco]]) { $(id).classList.toggle('sel', on); $(id).setAttribute('aria-pressed', String(on)); }
+}
+$('#optHidden').onclick = () => { S.showHidden = !S.showHidden; lsSet('bv.hidden', S.showHidden ? '1' : '0'); syncOpts(); };
+$('#optEco').onclick = async () => {
+  S.eco = !S.eco; lsSet('bv.eco', S.eco ? '1' : '0'); syncOpts();
+  if (S.started && !S.demo) { try { await startCamera(); } catch (e) {} }
+};
+syncOpts();
+
+/* ---------- démarrage ---------- */
+async function begin(demo) {
+  S.demo = demo; DEM.demo = demo;
+  try {
+    if (demo) {
+      $('#cam').style.display = 'none'; $('#bg').style.display = 'block';
+      S.lat = DEMO_BASE.lat; S.lon = DEMO_BASE.lon;
+      for (const p of demoPeakList()) S.peaks.set(p.id, p);
+      for (const p of demoPlaceList()) S.places.set(p.id, p);
+      for (const p of demoHutList()) S.huts.set(p.id, p);
+      S.started = true; computeSkyline(); $('#start').hidden = true;
+      return;
+    }
+    $('#msg').textContent = 'Autorisations en cours…';
+    await startSensors();
+    await startCamera();
+    await loadPeaksCache();
+    const saved = lsGet('bv.gpx'); if (saved) { try { setGpx(saved, false); S.showGpx = lsGet('bv.gpxOn') === '1'; refreshGpxPanel(); } catch (e) {} }
+    try { // en attendant le premier point GPS : la dernière position (moins de 30 min) affiche déjà relief et tracé
+      const lp = JSON.parse(lsGet('bv.lastPos') || 'null');
+      if (lp && Date.now() - lp.t < 30 * 60000 && S.lat == null) { S.lat = lp.lat; S.lon = lp.lon; S.provisional = true; onPosition(true); }
+    } catch (e) {}
+    startGps();
+    S.started = true; $('#start').hidden = true;
+    try { if (navigator.wakeLock) navigator.wakeLock.request('screen'); } catch (e) {}
+  } catch (e) {
+    $('#msg').textContent = (e && e.message) || String(e);
+  }
+}
+$('#goBtn').onclick = () => begin(false);
+$('#demoBtn').onclick = () => begin(true);
+$('#fovVal').textContent = S.fov + '°';
+/* ---------- version et mises à jour (même principe que Mon Carnet de Salle) ---------- */
+// sw.js installe et télécharge tout seul la nouvelle version, mais continue de servir l'ancienne
+// tant que tu n'as pas touché « Installer » : aucune mise à jour ne s'installe d'elle-même.
+const APP_VERSION='0.6.4';
+const runningVersion = APP_VERSION;
+const UPDATE_SEEN_KEY = 'bv.maj_vue', UPDATE_CHECK_MIN_MS = 30 * 60 * 1000;
+let activeVersion = null, updateState = null, lastUpdateCheck = 0, newsOpen = false, newsTimer = null;
+function compareVersions(a, b) {
+  const x = String(a || '').split('.').map(Number), y = String(b || '').split('.').map(Number);
+  for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; }
+  return 0;
+}
+const isUpdateReady = () => !!(activeVersion && compareVersions(activeVersion, runningVersion) > 0);
+function swAsk(type, timeout = 2500) {
+  const sw = 'serviceWorker' in navigator && navigator.serviceWorker.controller;
+  if (!sw) return Promise.resolve(null);
+  return new Promise(res => {
+    const ch = new MessageChannel(), t = setTimeout(() => res(null), timeout);
+    ch.port1.onmessage = e => { clearTimeout(t); res(e.data); };
+    try { sw.postMessage({ type }, [ch.port2]); } catch (e) { clearTimeout(t); res(null); }
+  });
+}
+async function refreshUpdateState() {
+  const e = await swAsk('ETAT_MAJ');
+  if (e && typeof e.version === 'string') { updateState = e; activeVersion = e.version; }
+  return e;
+}
+function newsBetween(all, de, a) {
+  const out = [];
+  Object.keys(all || {}).filter(v => compareVersions(v, de) > 0 && compareVersions(v, a) <= 0).sort(compareVersions)
+    .forEach(v => (Array.isArray(all[v]) ? all[v] : []).forEach(t => { if (t && !out.includes(t)) out.push(t); }));
+  return out.length ? out : ['Petites corrections et améliorations.'];
+}
+function setUpdateStatusText(t) { if (!isUpdateReady()) $('#updStatus').textContent = t; }
+function renderUpdateStatus() {
+  const ready = isUpdateReady();
+  $('#ver').textContent = $('#verLbl').textContent = 'Version ' + runningVersion;
+  const b = $('#updBtn'); b.classList.toggle('pri', ready); b.textContent = ready ? 'Installer' : 'Vérifier';
+  b.onclick = ready ? openUpdateNews : checkForUpdate;
+  $('#dataBtn').classList.toggle('has-update', ready);
+  $('#dataBtn').setAttribute('aria-label', ready ? 'Données et version, mise à jour disponible' : 'Données hors ligne');
+  if (ready) $('#updStatus').textContent = 'Mise à jour téléchargée : version ' + activeVersion;
+  clearTimeout(newsTimer); newsTimer = setTimeout(maybeShowUpdateNews, 1200);
+}
+// La fenêtre s'ouvre d'elle-même une seule fois par version, et seulement sur l'écran d'accueil :
+// jamais pendant une observation. Ensuite, seuls la pastille et le bouton « Installer » la rouvrent.
+function maybeShowUpdateNews() {
+  if (S.started || newsOpen || !updateState || !isUpdateReady()) return;
+  let seen = null; try { seen = localStorage.getItem(UPDATE_SEEN_KEY); } catch (e) {}
+  if (seen === activeVersion) return;
+  lsSet(UPDATE_SEEN_KEY, activeVersion);
+  openUpdateNews();
+}
+async function openUpdateNews() {
+  if (newsOpen) return;
+  newsOpen = true;
+  try {
+    if (!updateState || updateState.version !== activeVersion) await refreshUpdateState();
+    if (!updateState) return applyUpdate();
+    $('#newsText').textContent = `La version ${activeVersion} est prête. Voici ce qui change\u00a0:`;
+    const ul = $('#newsList'); ul.textContent = '';
+    for (const t of newsBetween(updateState.nouveautes, runningVersion, activeVersion)) { const li = document.createElement('li'); li.textContent = t; ul.append(li); }
+    $('#news').hidden = false;
+    const ok = await new Promise(res => { $('#newsOk').onclick = () => res(true); $('#newsLater').onclick = () => res(false); });
+    $('#news').hidden = true;
+    if (ok) return applyUpdate();
+  } finally { newsOpen = false; }
+}
+async function checkForUpdate() {
+  if (!('serviceWorker' in navigator)) { setUpdateStatusText('Mises à jour indisponibles sur ce navigateur.'); return; }
+  setUpdateStatusText('Vérification…');
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) { setUpdateStatusText("Mode hors ligne pas encore installé : relance l'application."); return; }
+    lastUpdateCheck = Date.now();
+    await reg.update();
+    if (reg.installing || reg.waiting) setUpdateStatusText('Téléchargement de la mise à jour…'); // SW_ACTIVATED suivra
+    else { const t = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); setUpdateStatusText(`À jour · vérifié à ${t}`); }
+  } catch (e) { setUpdateStatusText('Vérification impossible : ' + (e.message || e.name || 'erreur inconnue')); }
+}
+async function applyUpdate() {
+  try { lsSet('bv.manYaw', S.manYaw + S.autoYaw); lsSet('bv.manPitch', S.manPitch + S.autoPitch); saveFov(); } catch (e) {}
+  if (updateState) await swAsk('ACCEPTER', 4000);
+  location.reload();
+}
+renderUpdateStatus();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.addEventListener('message', e => {
+    const d = e.data; if (!d || d.type !== 'SW_ACTIVATED' || typeof d.version !== 'string') return;
+    activeVersion = d.version; refreshUpdateState().then(renderUpdateStatus);
+  });
+  navigator.serviceWorker.addEventListener('controllerchange', () => refreshUpdateState().then(e => { if (e) renderUpdateStatus(); }));
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { lastUpdateCheck = Date.now(); reg.update().catch(() => {}); }).catch(() => {});
+  refreshUpdateState().then(e => { if (e) renderUpdateStatus(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || Date.now() - lastUpdateCheck < UPDATE_CHECK_MIN_MS) return;
+    lastUpdateCheck = Date.now();
+    navigator.serviceWorker.getRegistration().then(reg => reg && reg.update()).catch(() => {});
+  });
+}
+if (qs.get('demo') === '1') begin(true);
+window.__bv = S; window.__bvx = { AS, bodyAt, dayEvents, reliability, guideItems, openPeak, trackTarget, setGpx, refreshGpxPanel, elev: (a, b) => DEM.get(a, b) }; window.__bvCompute = computeSkyline;
+requestAnimationFrame(frame);
+})();
