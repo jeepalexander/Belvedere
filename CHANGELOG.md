@@ -4,6 +4,14 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.6.8] - 2026-12-12
+### Sécurité (co-auteur : Claude)
+- CSP stricte sur les quatre pages : plus aucun script écrit dans la page ('unsafe-inline' retiré), seuls Overpass et le relief (Amazon S3) restent joignables. Le code de l'app est sorti de index.html dans app.js.
+### Mises à jour (co-auteur : Claude)
+- Adresse du script versionnée (app.js?v=…) : après « Installer », le rechargement prend bien le nouveau code.
+
+---
+
 ## [0.6.7] - 2026-12-12
 ### Mode guide (co-auteur : Claude)
 - Mode guide (vue boussole) : ta direction toujours en haut. Le cône du champ de vision reste fixe vers le haut ; le plan (N, E, S, O et sommets) tourne en dessous selon le cap du téléphone.
