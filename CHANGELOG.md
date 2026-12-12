@@ -4,6 +4,13 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.6.5] - 2026-12-12
+### Ajouté (co-auteur : Claude)
+- Profil du tracé GPX en bas de l'écran : altitude le long du tracé, position marquée, distance restante, montée et descente restantes, altitude d'arrivée. Masquable depuis le panneau GPX (choix mémorisé). Caché quand le cadenas est ouvert.
+- Coupe du relief vers un sommet : toucher un nom ouvre un volet avec le relief entre toi et lui, le point bas, la ligne de visée (dégagée ou coupée) et les dénivelés ; le nom choisi est surligné. Le bouton « Fiche du sommet » ouvre la fiche habituelle.
+
+---
+
 ## [0.6.4] - 2026-12-12
 ### Tracé GPX (co-auteur : Claude)
 - Tracé GPX : chaque segment est coupé au bord de l'écran (plan de la caméra) au lieu d'être effacé quand un de ses points est à côté de toi ou derrière toi ; le tracé rejoint le bas de l'écran.

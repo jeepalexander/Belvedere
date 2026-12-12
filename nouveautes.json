@@ -6,5 +6,6 @@
   "0.5.0": ["Tu peux lire les conditions, la confidentialité et les crédits depuis le panneau des données."],
   "0.6.0": ["Nouveau : sommets cachés, fiche et suivi d'un sommet, soleil et lune, mode guide, indicateur de fiabilité, panorama 360° et mode sobre."],
   "0.6.3": ["Le tracé GPX est maintenant posé sur le relief : il commence à tes pieds au lieu de flotter en l'air.", "Il ne passe en pointillés que lorsqu'un relief te le cache vraiment.", "Les boutons ont changé de place : lumière et boussole à gauche du bouton photo, caméra à sa droite, cadenas en bas à droite, téléchargement et tracé en haut à droite.", "À la réouverture, le relief et ton tracé reviennent plus vite, et le tracé reste affiché si tu l'avais laissé affiché."],
-  "0.6.4": ["Le tracé GPX rejoint maintenant le bas de l'écran quand il passe près de toi, même sans point juste à tes pieds."]
+  "0.6.4": ["Le tracé GPX rejoint maintenant le bas de l'écran quand il passe près de toi, même sans point juste à tes pieds."],
+  "0.6.5": ["Le profil de ton tracé GPX s'affiche en bas de l'écran : tu vois où tu en es, ce qui reste, la montée et la descente.", "Touche le nom d'un sommet : une coupe du relief montre ce qui vous sépare et si rien ne le cache. Sa fiche est à un bouton.", "Tu peux masquer le profil du tracé dans le panneau GPX."]
 }

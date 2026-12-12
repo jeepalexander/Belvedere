@@ -50,6 +50,20 @@ const srv = http.createServer((q, r) => {
       return r;
     });
     ok(gx.a0 < -20 && gx.a5 < -0.5 && !gx.hid0, `tracé GPX posé au sol : départ à ${gx.a0.toFixed(1)}°, à 100 m ${gx.a5.toFixed(1)}° (sous l'horizon), calcul ${gx.ms.toFixed(0)} ms`);
+    // profil du tracé : nom, position marquée, ce qui reste ; masqué au choix
+    const pf = await p.evaluate(async () => {
+      const S = __bv, pts = [];
+      for (let i = -40; i <= 120; i++) { const lat = S.lat + i * 25 / 111200; pts.push(`<trkpt lat="${lat}" lon="${S.lon}"></trkpt>`); }
+      __bvx.setGpx(`<gpx><trk><name>Boucle d'essai</name><trkseg>${pts.join('')}</trkseg></trk></gpx>`, false);
+      await new Promise(r => setTimeout(r, 700));
+      const q = id => document.getElementById(id), r = { vis: !q('gpxProf').hidden, name: q('gpName').textContent, km: q('gpKm').textContent, st: q('gpSt').textContent, dot: !!q('gpSvg').querySelector('circle'), path: q('gpSvg').querySelectorAll('path').length };
+      document.getElementById('gpxProfBtn').click(); await new Promise(r => setTimeout(r, 500));
+      r.off = q('gpxProf').hidden;
+      document.getElementById('gpxProfBtn').click();
+      S.gpxPts = null; S.gpxProj = null; S.gpxProf = null; S.showGpx = false; __bvx.refreshGpxPanel();
+      return r;
+    });
+    ok(pf.vis && pf.name === "Boucle d'essai" && /^1,0 \/ 4,0 km$/.test(pf.km) && /Reste 3,0 km/.test(pf.st) && pf.dot && pf.path === 3 && pf.off, `profil du tracé affiché en bas, position marquée (${pf.km} ; ${pf.st}), masquable`);
     // tracé qui passe sous tes pieds sans point tout près (8 m derrière, 7 m devant), téléphone incliné vers le sol :
     // il rejoint quand même le bas de l'écran (segment coupé au plan de la caméra au lieu d'être effacé)
     const low = await p.evaluate(async () => {
@@ -85,10 +99,16 @@ const srv = http.createServer((q, r) => {
     await p.screenshot({ path: (process.env.BV_SHOTS || os.tmpdir()) + '/hidden.png' });
     const hit = await p.evaluate(() => { const free = x => { const e = document.elementFromPoint((x.box[0] + x.box[2]) / 2, (x.box[1] + x.box[3]) / 2); return e && e.id === 'ov'; }; const h = __bv.hits.find(x => !x.p.hidden && free(x)) || __bv.hits.find(free); return { x: (h.box[0] + h.box[2]) / 2, y: (h.box[1] + h.box[3]) / 2, name: h.p.name, key: h.p.key }; });
     await p.mouse.click(hit.x, hit.y); await p.waitForTimeout(300);
-    ok(await p.evaluate(n => !document.querySelector('#peakSheet').hidden && document.querySelector('#pkName').textContent === n, hit.name), 'toucher un nom ouvre sa fiche : ' + hit.name);
+    const cp = await p.evaluate(k => ({ open: !document.querySelector('#coupe').hidden, t: document.querySelector('#cpName').textContent, pts: (document.querySelector('#cpSvg path') || { getAttribute: () => '' }).getAttribute('d').split('L').length, info: document.querySelector('#cpInfo').textContent, sel: __bv.sel === k, prof: document.querySelector('#gpxProf').hidden }), hit.key);
+    ok(cp.open && cp.t === 'Coupe vers ' + hit.name.split(' / ')[0] && cp.pts > 50 && /Sommet/.test(cp.info) && cp.sel, 'toucher un nom ouvre la coupe du relief vers lui, nom surligné : ' + hit.name);
+    await p.screenshot({ path: (process.env.BV_SHOTS || os.tmpdir()) + '/coupe.png' });
+    await p.click('#cpFiche'); await p.waitForTimeout(300);
+    ok(await p.evaluate(n => !document.querySelector('#peakSheet').hidden && document.querySelector('#pkName').textContent === n, hit.name), 'la coupe ouvre la fiche du sommet : ' + hit.name);
     ok(await p.evaluate(() => /Altitude/.test(document.querySelector('#pkInfo').textContent) && /Distance/.test(document.querySelector('#pkInfo').textContent)), 'la fiche donne altitude et distance');
     await p.click('#pkTrack'); await p.waitForTimeout(300);
     ok(await p.evaluate(k => __bv.track === k && document.querySelector('#peakSheet').hidden, hit.key), 'suivi activé depuis la fiche');
+    await p.click('#cpClose'); await p.waitForTimeout(200);
+    ok(await p.evaluate(() => document.querySelector('#coupe').hidden && __bv.sel === null), 'la coupe se ferme');
     await p.evaluate(() => { __bv.demoHeading = (__bv.demoHeading + 180) % 360; }); await p.waitForTimeout(600);
     ok(await p.evaluate(() => __bv.trackInfo && __bv.trackInfo.on === false && __bv.trackInfo.off > 60), 'flèche de suivi quand le sommet est hors champ');
     await p.screenshot({ path: (process.env.BV_SHOTS || os.tmpdir()) + '/track.png' });
