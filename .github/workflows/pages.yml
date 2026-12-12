@@ -1,8 +1,6 @@
-# Publication GitHub Pages :
-#   main -> https://jeepalexander.github.io/Belvedere/      (production)
-#   dev  -> https://jeepalexander.github.io/Belvedere/dev/  (version de test)
+# Publication GitHub Pages : main -> https://jeepalexander.github.io/Belvedere/
 # Réglage nécessaire : Settings › Pages › Source = « GitHub Actions ».
-name: Publier le site (production + test)
+name: Publier le site
 
 on:
   push:
@@ -24,17 +22,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { ref: main, path: main }
-      - uses: actions/checkout@v4
-        with: { ref: dev, path: dev }
       - name: Assembler le site
         run: |
-          mkdir -p site/dev
+          mkdir -p site
           EXCL="--exclude=.git --exclude=.github --exclude=tests --exclude=tools --exclude=node_modules --exclude=package*.json --exclude=*.md --exclude=LICENSE --exclude=NOTICE"
           rsync -a $EXCL main/ site/
-          rsync -a $EXCL dev/ site/dev/
       - name: Vérifier que tous les fichiers du service worker sont publiés
         run: |
-          for d in site site/dev; do
+          for d in site; do
             for f in $(node -e "const s=require('fs').readFileSync('$d/sw.js','utf8');const m=s.match(/const ASSETS = \\[(.*?)\\]/);console.log(m[1].split(',').map(x=>x.trim().replace(/['\"]/g,'')).filter(x=>x&&x!=='./').join(' '))"); do
               test -f "$d/$f" || { echo "MANQUE $d/$f"; exit 1; }
             done

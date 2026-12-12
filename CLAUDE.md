@@ -3,12 +3,11 @@
 Mêmes règles de versionnement que Mon Carnet de Salle (suivi-fitness). Ce fichier ne reprend que les règles, jamais les documents privés de ce projet.
 
 ## Branches
-- `dev` : où l'on publie chaque version. `main` : production, servie par GitHub Pages (https://jeepalexander.github.io/Belvedere/).
-- **Règle actuelle (décidée par l'autrice le 11/12/2026) : publier systématiquement sur `dev` ET `main`** (`tools/release.py` fait les deux ; `--dev-seulement` pour s'abstenir, seulement si elle le demande). Elle pourra revenir à « production après un oui » : suivre alors sa consigne.
-- Plusieurs conversations peuvent travailler en même temps : `git fetch` avant de commencer ; `tools/release.py` repart toujours de `origin/dev`.
+- **Une seule branche, `main`** (décision de l'autrice du 12/12/2026 : plus de branche `dev`) : chaque version est publiée directement sur `main`, servie par GitHub Pages (https://jeepalexander.github.io/Belvedere/).
+- Plusieurs conversations peuvent travailler en même temps : `git fetch` avant de commencer ; `tools/release.py` repart toujours de `origin/main`.
 
 ## À chaque version
-- Utiliser `python3 tools/release.py` (voir `--help`) : il augmente le numéro dans `sw.js` (`APP_VERSION`), `index.html`, `manifest.webmanifest` et le badge du README, complète `CHANGELOG.md` (Keep a Changelog), ajoute les phrases à `nouveautes.json`, fait le commit et l'envoie sur `dev`.
+- Utiliser `python3 tools/release.py` (voir `--help`) : il augmente le numéro dans `sw.js` (`APP_VERSION`), `index.html`, `manifest.webmanifest` et le badge du README, complète `CHANGELOG.md` (Keep a Changelog), ajoute les phrases à `nouveautes.json`, fait le commit et l'envoie sur `main`.
 - Regrouper les petites demandes dans une seule version.
 - Commits signés : `Co-Authored-By: Claude …` et ligne `Claude-Session:`. Rubriques du CHANGELOG suffixées « (co-auteur : Claude) ».
 - `--nouveautes` : phrases simples, une par ligne, au tutoiement. **Les montrer à l'usager avant de publier.**

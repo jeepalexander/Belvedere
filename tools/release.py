@@ -1,15 +1,14 @@
 """Publication d'une version de Belvédère (mêmes règles que Mon Carnet de Salle, adaptées).
 
   python3 tools/release.py --titre "Texte court" --notes notes.md --nouveautes phrases.txt
-      1. récupère dev sur GitHub ; si une autre conversation a publié entre-temps, repart de sa version
+      1. récupère main sur GitHub ; si une autre conversation a publié entre-temps, repart de sa version
       2. version suivante dans manifest.webmanifest, sw.js, index.html (APP_VERSION) et le badge du README
       3. ajoute l'entrée du CHANGELOG (les rubriques « ### » reçoivent « (co-auteur : Claude) »)
       4. ajoute les phrases de --nouveautes dans nouveautes.json (fenêtre « Nouvelle version »)
-      5. commit « Claude <version> : <titre> » signé co-auteur, envoi sur dev, puis fusion dans main (production)
-         (règle actuelle voulue par l'autrice : publier sur les deux systématiquement ; --dev-seulement pour s'en abstenir)
+      5. commit « Claude <version> : <titre> » signé co-auteur, envoi sur main (production, servie par GitHub Pages)
+         (décision de l'autrice du 12/12/2026 : plus de branche dev, on publie directement sur main)
 
-  python3 tools/release.py --etat                   versions de dev et de main
-  python3 tools/release.py --production --confirme  dev -> main (seulement avec l'accord explicite de l'usager)
+  python3 tools/release.py --etat                   version de main
 
 Options : --essai (montre sans rien écrire ni envoyer), --sans-envoi, --version 0.5.0, --rubrique "Carte postale",
 --session <URL de la conversation>, --coauteur "Claude Sonnet 5.5 <noreply@anthropic.com>".
@@ -22,7 +21,7 @@ import argparse, datetime, json, os, re, subprocess, sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-REFS = {b: f'+refs/heads/{b}:refs/remotes/origin/{b}' for b in ('dev', 'main')}
+REF = '+refs/heads/main:refs/remotes/origin/main'
 
 
 def sh(*cmd, check=True):
@@ -53,19 +52,16 @@ def version_manifeste(texte):
     return vtuple(v) if v else (0, 0, 0)  # main d'avant le versionnement : pas de numéro dans le manifeste
 
 
-def recuperer_dev():
-    if subprocess.run(['git', 'fetch', '--depth=50', 'origin', REFS['dev']], cwd=REPO, capture_output=True).returncode:
-        return 'dev n\'existe pas encore sur GitHub : il sera créé par cet envoi'
+def recuperer_main():
+    git('fetch', '--depth=50', 'origin', REF)
     def anc(a, b):
         return subprocess.run(['git', 'merge-base', '--is-ancestor', a, b], cwd=REPO).returncode == 0
-    if anc('origin/dev', 'HEAD'):
+    if anc('origin/main', 'HEAD'):
         return 'à jour'
-    if anc('HEAD', 'origin/dev'):
-        r = subprocess.run(['git', 'rebase', '--autostash', 'origin/dev'], cwd=REPO, text=True, capture_output=True)
-        if r.returncode:
-            sys.exit('ÉCHEC : conflit avec une autre conversation.\n' + r.stdout + r.stderr)
-        return 'rattrapé (' + git('log', '-1', '--format=%s', 'origin/dev') + ')'
-    sys.exit('ÉCHEC : la branche locale et dev ont divergé. Faire « git rebase origin/dev » puis relancer.')
+    r = subprocess.run(['git', 'rebase', '--autostash', 'origin/main'], cwd=REPO, text=True, capture_output=True)
+    if r.returncode:
+        sys.exit('ÉCHEC : conflit avec une autre conversation.\n' + r.stdout + r.stderr)
+    return 'rattrapé (' + git('log', '-1', '--format=%s', 'origin/main') + ')'
 
 
 def entree_changelog(version, notes, rubrique):
@@ -115,36 +111,12 @@ def trailers(args):
 
 
 def etat():
-    git('fetch', '--depth=50', 'origin', REFS['dev'], REFS['main'])
-    for b in ('dev', 'main'):
-        try:
-            v = vstr(version_manifeste(git('show', f'origin/{b}:manifest.webmanifest')))
-        except SystemExit:
-            v = '?'
-        print(f'{b:5} {v:8} {git("log", "-1", "--format=%cd  %s", "--date=format:%d/%m %H:%M", f"origin/{b}")}')
-
-
-def production(args):
-    if not args.confirme:
-        sys.exit("La production demande l'accord explicite de l'usager : relancer avec --confirme une fois qu'il a dit oui.")
-    if git('status', '--porcelain'):
-        sys.exit('ÉCHEC : modifications non enregistrées ; publier d\'abord sur dev.')
-    git('fetch', '--depth=200', 'origin', REFS['dev'], REFS['main'])
-    v = vstr(version_manifeste(git('show', 'origin/dev:manifest.webmanifest')))
-    vm = vstr(version_manifeste(git('show', 'origin/main:manifest.webmanifest')))
-    print(f'production : {vm} -> {v}')
-    if args.essai:
-        return
-    avant = git('rev-parse', '--abbrev-ref', 'HEAD')
-    git('checkout', '-B', 'main', 'origin/main')
-    r = subprocess.run(['git', 'merge', '--no-ff', 'origin/dev', '-m', f'Production {v}\n\n' + trailers(args)],
-                       cwd=REPO, text=True, capture_output=True)
-    if r.returncode:
-        git('merge', '--abort', check=False); git('checkout', avant, check=False)
-        sys.exit('ÉCHEC de la fusion dev -> main :\n' + r.stdout + r.stderr)
-    git('push', 'origin', 'main')
-    git('checkout', avant)
-    print(f'main est en {v} : GitHub Pages republie le site (1 à 2 minutes).')
+    git('fetch', '--depth=50', 'origin', REF)
+    try:
+        v = vstr(version_manifeste(git('show', 'origin/main:manifest.webmanifest')))
+    except SystemExit:
+        v = '?'
+    print(f'main {v:8} {git("log", "-1", "--format=%cd  %s", "--date=format:%d/%m %H:%M", "origin/main")}')
 
 
 def main():
@@ -153,14 +125,11 @@ def main():
     ap.add_argument('--version'); ap.add_argument('--session')
     ap.add_argument('--coauteur', default='Claude Sonnet 5.5 <noreply@anthropic.com>')
     ap.add_argument('--essai', action='store_true'); ap.add_argument('--sans-envoi', action='store_true')
-    ap.add_argument('--etat', action='store_true'); ap.add_argument('--sans-tests', action='store_true'); ap.add_argument('--dev-seulement', action='store_true')
-    ap.add_argument('--production', action='store_true'); ap.add_argument('--confirme', action='store_true')
+    ap.add_argument('--etat', action='store_true'); ap.add_argument('--sans-tests', action='store_true')
     ap.add_argument('--nouveautes'); ap.add_argument('--sans-nouveautes', action='store_true')
     args = ap.parse_args()
     if args.etat:
         return etat()
-    if args.production:
-        return production(args)
     if not args.titre or not args.notes:
         ap.error('--titre et --notes sont nécessaires (voir --help)')
     if not args.nouveautes and not args.sans_nouveautes:
@@ -169,10 +138,10 @@ def main():
     phrases = [l.strip().lstrip('-• ').strip() for l in Path(args.nouveautes).read_text(encoding='utf-8').splitlines()
                if l.strip()] if args.nouveautes else []
 
-    etape('Récupération de dev sur GitHub')
-    if git('rev-parse', '--abbrev-ref', 'HEAD') != 'dev':
-        sys.exit('ÉCHEC : se placer sur la branche dev (git checkout dev).')
-    print('  ' + recuperer_dev())
+    etape('Récupération de main sur GitHub')
+    if git('rev-parse', '--abbrev-ref', 'HEAD') != 'main':
+        sys.exit('ÉCHEC : se placer sur la branche main (git checkout main).')
+    print('  ' + recuperer_main())
     ancienne = version_manifeste((REPO / 'manifest.webmanifest').read_text(encoding='utf-8'))
     nouvelle = vtuple(args.version) if args.version else ancienne[:2] + (ancienne[2] + 1,)
     if nouvelle <= ancienne:
@@ -205,15 +174,9 @@ def main():
     if args.sans_envoi:
         print('Commit local seulement (--sans-envoi).'); return 0
 
-    etape('Envoi sur dev')
-    git('push', 'origin', 'HEAD:dev')
-    print(f'  {vstr(nouvelle)} envoyée sur dev.')
-    if args.dev_seulement:
-        print('  production (main) non touchée (--dev-seulement).')
-        return 0
-    etape('Production (règle actuelle : dev et main systématiquement)')
-    args.confirme = True
-    production(args)
+    etape('Envoi sur main (production)')
+    git('push', 'origin', 'HEAD:main')
+    print(f'  {vstr(nouvelle)} envoyée sur main : GitHub Pages republie le site (1 à 2 minutes).')
     return 0
 
 
