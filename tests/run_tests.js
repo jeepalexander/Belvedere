@@ -150,10 +150,20 @@ const srv = http.createServer((q, r) => {
     await p.evaluate(() => { __bv.demoHeading = (__bv.demoHeading + 270) % 360; }); await p.waitForTimeout(300);
     // téléphone tenu à plat, haut vers l'est : le plan prend le haut du téléphone comme direction
     ok(await p.evaluate(() => { const sv = __bv.basis; __bv.basis = { r: [0, -1, 0], u: [1, 0, 0], f: [0, 0, -1] }; const m = __bv.manYaw + __bv.autoYaw + __bv.iosYaw; const h = __bvx.planHeading(); __bv.basis = sv; return Math.abs(((h - 90 - m) % 360 + 540) % 360 - 180) < 1; }), 'téléphone à plat : la boussole suit le haut du téléphone');
+    const numsOf = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#guideList li')].map(li => [li.children[1].firstChild.textContent, li.children[0].textContent])));
+    const nums0 = await numsOf();
     await p.click('#gSortA'); await p.waitForTimeout(200);
-    ok(await p.evaluate(() => { const a = __bvx.guideItems(); return a.every((x, i) => i === 0 || a[i - 1].ele >= x.ele); }), 'tri par altitude');
+    ok(await p.evaluate(() => { const a = __bvx.guideItems(); return a.every((x, i) => i === 0 || a[i - 1].ele >= x.ele); }) && /↓/.test(await p.textContent('#gSortA')), 'tri par altitude, du plus grand au plus petit (flèche ↓)');
+    await p.click('#gSortA'); await p.waitForTimeout(200);
+    ok(await p.evaluate(() => { const a = __bvx.guideItems(); return a.every((x, i) => i === 0 || a[i - 1].ele <= x.ele); }) && /↑/.test(await p.textContent('#gSortA')), 'retoucher le tri inverse le sens (flèche ↑)');
+    await p.click('#gSortZ'); await p.waitForTimeout(200);
+    const nums1 = await numsOf();
+    ok(JSON.stringify(Object.keys(nums0).sort().map(k => nums0[k])) === JSON.stringify(Object.keys(nums0).sort().map(k => nums1[k])) && Object.keys(nums0).length > 4, 'les numéros des sommets ne changent pas avec le tri');
+    const before = await planSig();
     await p.click('#guideList li >> nth=0'); await p.waitForTimeout(200);
-    ok(await p.evaluate(() => !document.querySelector('#peakSheet').hidden), 'toucher une ligne du guide ouvre la fiche');
+    ok(await p.evaluate(() => document.querySelector('#peakSheet').hidden && document.querySelectorAll('#guideList li.sel').length === 1) && await planSig() !== before, 'toucher une ligne met le point en évidence sur la boussole');
+    await p.click('#guideList li >> nth=0'); await p.waitForTimeout(200);
+    ok(await p.evaluate(() => !document.querySelector('#peakSheet').hidden), 'retoucher la ligne ouvre la fiche');
     await p.click('#pkClose'); await p.click('#closeGuide');
 
     // ---------- fiabilité, options, mode sobre

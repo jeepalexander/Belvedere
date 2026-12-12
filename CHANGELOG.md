@@ -4,6 +4,15 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.6.9] - 2026-12-12
+### Mode guide (co-auteur : Claude)
+- Vue boussole : numéros fixes (ordre des distances), quel que soit le tri ; seul l'ordre de la liste change.
+- Boutons de tri avec flèche (↑ du plus petit au plus grand, ↓ l'inverse) ; retoucher le bouton choisi inverse le sens.
+- Toucher une ligne met le sommet en évidence sur la boussole (point jaune agrandi) ; retoucher la ligne ouvre la fiche.
+- Tests Chromium : numéros fixes, sens du tri, mise en évidence.
+
+---
+
 ## [0.6.8] - 2026-12-12
 ### Sécurité (co-auteur : Claude)
 - CSP stricte sur les quatre pages : plus aucun script écrit dans la page ('unsafe-inline' retiré), seuls Overpass et le relief (Amazon S3) restent joignables. Le code de l'app est sorti de index.html dans app.js.

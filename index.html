@@ -91,6 +91,8 @@ progress{width:100%;max-width:420px}
 #guidePlan{width:100%;max-width:420px;aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.04)}
 #guideList{width:100%;max-width:420px;text-align:left;padding:0;margin:8px 0;list-style:none;font-size:14px}
 #guideList li{display:flex;gap:10px;align-items:baseline;padding:9px 4px;border-bottom:1px solid rgba(255,255,255,.12);cursor:pointer}
+#guideList li.sel{background:rgba(255,200,87,.14);border-radius:10px}
+#guideList li.sel .n{background:#ffc857;border-color:#ffc857;color:#0c1624;font-weight:600}
 #guideList .n{flex:none;width:26px;height:26px;border-radius:50%;border:1px solid rgba(255,255,255,.6);display:flex;align-items:center;justify-content:center;font-size:12px}
 #guideList .m{margin-left:auto;opacity:.75;font-size:13px;white-space:nowrap}
 #guideList .h{opacity:.6;font-style:italic}
@@ -214,7 +216,7 @@ progress{width:100%;max-width:420px}
 <div id="guidePanel" class="sheet" hidden>
   <h2>Mode guide</h2>
   <canvas id="guidePlan" width="720" height="720"></canvas>
-  <div class="row"><button class="btn sel" id="gSortD">Distance</button><button class="btn" id="gSortA">Altitude</button><button class="btn" id="gSortZ">Direction</button></div>
+  <div class="row"><button class="btn sel" id="gSortD">Distance ↑</button><button class="btn" id="gSortA">Altitude ↓</button><button class="btn" id="gSortZ">Direction ↑</button></div>
   <ul id="guideList"></ul>
   <div class="row"><button class="btn" id="closeGuide">Fermer</button></div>
 </div>
@@ -273,6 +275,6 @@ progress{width:100%;max-width:420px}
   <div id="ver"></div>
 </div>
 
-<script src="app.js?v=0.6.8"></script>
+<script src="app.js?v=0.6.9"></script>
 </body>
 </html>

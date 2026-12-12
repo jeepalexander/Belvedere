@@ -1322,11 +1322,14 @@ $('#sunReset').onclick = setSunNow;
 $('#sunShow').onclick = () => { S.showSun = !S.showSun; $('#sunShow').classList.toggle('sel', S.showSun); $('#sunShow').setAttribute('aria-pressed', String(S.showSun)); S.sunAt = S.showSun ? sunDateTime() : null; if (S.showSun) $('#sunPanel').hidden = true; };
 
 /* ---------- mode guide ---------- */
-let guideSort = 'd';
+let guideSort = 'd', guideSel = null;
+const BV_GUIDE_ASC = { d: true, a: false, z: true }; // sens de chaque tri : true = du plus petit au plus grand
+// numéros fixes (ordre des distances) : changer de tri ne fait que réordonner la liste
 function guideItems() {
-  const base = S.vis.slice(0, 40).concat(S.hid);
-  const key = { d: (a, b) => a.d - b.d, a: (a, b) => b.ele - a.ele, z: (a, b) => a.az - b.az }[guideSort];
-  return base.slice().sort(key);
+  const base = S.vis.slice(0, 40).concat(S.hid).sort((a, b) => a.d - b.d);
+  base.forEach((p, i) => { p.gn = i + 1; });
+  const k = { d: p => p.d, a: p => p.ele, z: p => p.az }[guideSort], sg = BV_GUIDE_ASC[guideSort] ? 1 : -1;
+  return base.slice().sort((a, b) => sg * (k(a) - k(b)) || a.gn - b.gn);
 }
 function heading() { return ((Math.atan2(S.basis.f[0], S.basis.f[1]) / D2R + S.manYaw + S.autoYaw + S.iosYaw + (S.front ? 180 : 0)) % 360 + 360) % 360; }
 // Cap pour le plan : téléphone tenu à plat (dos vers le sol), l'axe de la caméra devient vertical et ne donne plus de direction ;
@@ -1351,30 +1354,40 @@ function drawGuidePlan(items) {
   c.textAlign = 'center'; c.font = '600 24px system-ui,sans-serif'; c.fillStyle = '#fff';
   for (const [t, a] of [['N', 0], ['E', 90], ['S', 180], ['O', 270]]) { const [x, y] = at(a, C - 18); c.fillText(t, x, y + 8); }
   c.fillStyle = '#fff'; c.beginPath(); c.arc(C, C, 6, 0, 7); c.fill();
-  items.forEach((p, i) => {
-    const [x, y] = at(p.az, p.d * sc);
-    c.fillStyle = p.hidden ? 'rgba(255,255,255,.45)' : '#7ec8ff'; c.beginPath(); c.arc(x, y, 14, 0, 7); c.fill();
-    c.fillStyle = '#0c1624'; c.font = '600 16px system-ui,sans-serif'; c.fillText(String(i + 1), x, y + 6);
-  });
+  const sel = items.find(p => p.key === guideSel);
+  for (const p of items.filter(p => p !== sel).concat(sel ? [sel] : [])) { // le point choisi est dessiné en dernier, par-dessus
+    const [x, y] = at(p.az, p.d * sc), on = p === sel;
+    if (on) { c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, 22, 0, 7); c.fill(); }
+    c.fillStyle = on ? '#ffc857' : p.hidden ? 'rgba(255,255,255,.45)' : '#7ec8ff'; c.beginPath(); c.arc(x, y, on ? 19 : 14, 0, 7); c.fill();
+    c.fillStyle = '#0c1624'; c.font = `600 ${on ? 20 : 16}px system-ui,sans-serif`; c.fillText(String(p.gn), x, y + (on ? 7 : 6));
+  }
 }
 let guideShown = [], guideDrawAt = 0;
 function openGuide() {
   const items = guideItems(); guideShown = items;
   drawGuidePlan(items);
   const ul = $('#guideList'); ul.textContent = '';
-  items.forEach((p, i) => {
-    const li = document.createElement('li');
-    const n = document.createElement('span'); n.className = 'n'; n.textContent = i + 1;
+  items.forEach(p => {
+    const li = document.createElement('li'); if (p.key === guideSel) li.className = 'sel';
+    const n = document.createElement('span'); n.className = 'n'; n.textContent = p.gn;
     const nm = document.createElement('span'); nm.textContent = p.name;
     if (p.hidden) { const hs = document.createElement('span'); hs.className = 'h'; hs.textContent = ' (caché)'; nm.append(hs); }
     const m = document.createElement('span'); m.className = 'm'; m.textContent = `${Math.round(p.ele).toLocaleString('fr-FR')} m · ${km(p.d)} · ${Math.round(p.az)}°`;
-    li.append(n, nm, m); li.onclick = () => openPeak(p); ul.append(li);
+    li.append(n, nm, m);
+    // premier toucher : le point est mis en évidence sur la boussole ; second toucher : la fiche
+    li.onclick = () => { if (guideSel === p.key) openPeak(p); else { guideSel = p.key; for (const o of ul.children) o.classList.toggle('sel', o === li); drawGuidePlan(guideShown); } };
+    ul.append(li);
   });
   $('#guidePanel').hidden = false;
-  for (const [id, k] of [['#gSortD', 'd'], ['#gSortA', 'a'], ['#gSortZ', 'z']]) $(id).classList.toggle('sel', guideSort === k);
+  for (const [id, k, t] of BV_GUIDE_BTNS) {
+    const on = guideSort === k; $(id).classList.toggle('sel', on);
+    $(id).textContent = t + ' ' + (BV_GUIDE_ASC[k] ? '↑' : '↓');
+    $(id).setAttribute('aria-label', `Trier par ${t.toLowerCase()}, ${BV_GUIDE_ASC[k] ? 'du plus petit au plus grand' : 'du plus grand au plus petit'}`);
+  }
 }
-$('#guideBtn').onclick = openGuide; $('#closeGuide').onclick = () => { $('#guidePanel').hidden = true; };
-for (const [id, k] of [['#gSortD', 'd'], ['#gSortA', 'a'], ['#gSortZ', 'z']]) $(id).onclick = () => { guideSort = k; openGuide(); };
+const BV_GUIDE_BTNS = [['#gSortD', 'd', 'Distance'], ['#gSortA', 'a', 'Altitude'], ['#gSortZ', 'z', 'Direction']];
+$('#guideBtn').onclick = () => { guideSel = null; openGuide(); }; $('#closeGuide').onclick = () => { $('#guidePanel').hidden = true; };
+for (const [id, k] of BV_GUIDE_BTNS) $(id).onclick = () => { if (guideSort === k) BV_GUIDE_ASC[k] = !BV_GUIDE_ASC[k]; else guideSort = k; openGuide(); }; // retoucher le tri choisi inverse le sens
 
 /* ---------- options d'affichage et mode sobre ---------- */
 function syncOpts() {
@@ -1422,7 +1435,7 @@ $('#fovVal').textContent = S.fov + '°';
 /* ---------- version et mises à jour (même principe que Mon Carnet de Salle) ---------- */
 // sw.js installe et télécharge tout seul la nouvelle version, mais continue de servir l'ancienne
 // tant que tu n'as pas touché « Installer » : aucune mise à jour ne s'installe d'elle-même.
-const APP_VERSION='0.6.8';
+const APP_VERSION='0.6.9';
 const runningVersion = APP_VERSION;
 const UPDATE_SEEN_KEY = 'bv.maj_vue', UPDATE_CHECK_MIN_MS = 30 * 60 * 1000;
 let activeVersion = null, updateState = null, lastUpdateCheck = 0, newsOpen = false, newsTimer = null;
