@@ -2,7 +2,7 @@
 // Service worker de Belvédère.
 // APP_VERSION doit changer à chaque version (tools/release.py le fait) : le navigateur ne réinstalle
 // le service worker que si le contenu de ce fichier change.
-const APP_VERSION = '0.6.2';
+const APP_VERSION = '0.6.3';
 const PREFIX = 'belvedere-shell-';
 const CACHE_NAME = PREFIX + APP_VERSION;
 const ETAT_CACHE = 'belvedere-etat';

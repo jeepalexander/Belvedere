@@ -4,6 +4,18 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.6.3] - 2026-12-12
+### Tracé GPX et boutons (co-auteur : Claude)
+- Tracé GPX posé sur le même relief que celui qui donne l'altitude des yeux : un tracé parti de ta position commence à tes pieds, sous l'horizon, au lieu de flotter à hauteur des yeux.
+- Suppression du décalage de +2 m et de la distance minimale de 30 m qui plaçaient le début du tracé à hauteur des yeux.
+- Altitudes du fichier GPX utilisées seulement à défaut de relief téléchargé, recalées sur ta position.
+- Pointillés : le tracé n'est en pointillés que si un relief s'interpose vraiment (ligne de vue), et non dès qu'il passe sous la ligne de crête.
+- Test Chromium : tracé parti de la position avec altitudes décalées de 40 m.
+- Nouvelle disposition des boutons : lumière et boussole à gauche du bouton photo, changement de caméra à sa droite, cadenas de recalage en bas à droite ; en haut à droite : album, tracé GPX, données (flèche verte).
+- Réouverture : le relief et le tracé s'affichent dès que le relief en cache est chargé, sans attendre les sommets ni les villes du réseau ; la dernière position (moins de 30 min) sert en attendant le premier point GPS ; le tracé revient affiché ou masqué comme tu l'avais laissé.
+
+---
+
 ## [0.6.2] - 2026-12-11
 ### Divers (co-auteur : Claude)
 - Plus aucune mention du dépôt privé de documentation dans le dépôt public
