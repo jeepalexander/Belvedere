@@ -4,6 +4,14 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.0] - 2026-12-12
+### Accueil (co-auteur : Claude)
+- L'écran d'accueil a pour fond une photo de l'autrice, prise depuis le Refuge de la Valette (Pralognan-la-Vanoise).
+- La ligne de crête, l'Aiguille du Fruit et Le Grand Coin (caché derrière) y sont tracés par le moteur de Belvédère, recalé sur la photo.
+- Image allégée pour la PWA (WebP 900 × 1200, environ 65 Ko, sans métadonnées), gardée pour le hors ligne.
+
+---
+
 ## [0.6.9] - 2026-12-12
 ### Mode guide (co-auteur : Claude)
 - Vue boussole : numéros fixes (ordre des distances), quel que soit le tri ; seul l'ordre de la liste change.
