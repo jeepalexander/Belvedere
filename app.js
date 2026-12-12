@@ -1435,7 +1435,7 @@ $('#fovVal').textContent = S.fov + '°';
 /* ---------- version et mises à jour (même principe que Mon Carnet de Salle) ---------- */
 // sw.js installe et télécharge tout seul la nouvelle version, mais continue de servir l'ancienne
 // tant que tu n'as pas touché « Installer » : aucune mise à jour ne s'installe d'elle-même.
-const APP_VERSION='0.7.0';
+const APP_VERSION='0.7.1';
 const runningVersion = APP_VERSION;
 const UPDATE_SEEN_KEY = 'bv.maj_vue', UPDATE_CHECK_MIN_MS = 30 * 60 * 1000;
 let activeVersion = null, updateState = null, lastUpdateCheck = 0, newsOpen = false, newsTimer = null;
@@ -1474,6 +1474,8 @@ function renderUpdateStatus() {
   $('#dataBtn').classList.toggle('has-update', ready);
   $('#dataBtn').setAttribute('aria-label', ready ? 'Données et version, mise à jour disponible' : 'Données hors ligne');
   if (ready) $('#updStatus').textContent = 'Mise à jour téléchargée : version ' + activeVersion;
+  // Sur l'accueil, la mise à jour prête reste annoncée (même après « Plus tard ») : un toucher rouvre « Nouvelle version ».
+  const su = $('#startUpd'); su.hidden = !ready; su.textContent = ready ? `Nouvelle version ${activeVersion} disponible` : ''; su.onclick = openUpdateNews;
   clearTimeout(newsTimer); newsTimer = setTimeout(maybeShowUpdateNews, 1200);
 }
 // La fenêtre s'ouvre d'elle-même une seule fois par version, et seulement sur l'écran d'accueil :

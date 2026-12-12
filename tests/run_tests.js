@@ -224,6 +224,10 @@ const srv = http.createServer((q, r) => {
     await q.reload(); await q.waitForTimeout(2500);
     if ((await st()).news) await q.click('#newsLater');
     ok((await st()).ver.includes(version) && !(await st()).ver.includes(next), 'après rechargement sans accord : ancienne version toujours servie');
+    ok(await q.evaluate(n => { const e = document.querySelector('#startUpd'); return !e.hidden && e.offsetHeight > 0 && e.textContent.includes(n); }, next), 'accueil : nouvelle version annoncée après « Plus tard »');
+    await q.click('#startUpd'); await q.waitForTimeout(600);
+    ok((await st()).news, 'accueil : toucher l\'annonce rouvre « Nouvelle version »');
+    await q.click('#newsLater');
     await q.click('#demoBtn'); await q.click('#dataBtn'); await q.click('#updBtn'); await q.waitForTimeout(400);
     await q.click('#newsOk'); await q.waitForTimeout(2500);
     ok((await st()).ver.includes(next), 'après « Installer maintenant » : ' + next);

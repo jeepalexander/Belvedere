@@ -77,6 +77,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 #dataPanel p,#gpxPanel p{max-width:420px;font-size:14px;line-height:1.45}
 progress{width:100%;max-width:420px}
 #ver{font-size:12px;opacity:.8}
+#startUpd{border-color:var(--warn);color:var(--warn);background:rgba(12,22,36,.55);font-weight:600}
+#startUpd::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--warn);margin-right:8px;vertical-align:1px}
 #bar .bl{display:flex;gap:10px;justify-content:center}
 #bar .br{display:flex;align-items:center;justify-content:space-between;padding-left:14px}
 #bar .lockSpot{width:64px;height:64px;flex:none}
@@ -263,7 +265,7 @@ progress{width:100%;max-width:420px}
   <p id="newsText"></p>
   <ul id="newsList"></ul>
   <div class="row"><button class="btn pri" id="newsOk">Installer maintenant</button><button class="btn" id="newsLater">Plus tard</button></div>
-  <p style="font-size:13px;opacity:.8">Plus tard, tu la trouveras dans « Données ».</p>
+  <p style="font-size:13px;opacity:.8">Plus tard, tu la trouveras sur l'accueil et dans « Données ».</p>
 </div>
 
 <div id="start">
@@ -271,10 +273,11 @@ progress{width:100%;max-width:420px}
   <p>Lève ton téléphone vers les montagnes : la ligne de crête et le nom des sommets s'affichent sur l'image de la caméra.</p>
   <button class="btn pri" id="goBtn">Commencer</button>
   <button class="btn" id="demoBtn">Voir la démo (sans caméra)</button>
+  <button class="btn" id="startUpd" hidden></button>
   <div id="msg" role="status"></div>
   <div id="ver"></div>
 </div>
 
-<script src="app.js?v=0.7.0"></script>
+<script src="app.js?v=0.7.1"></script>
 </body>
 </html>

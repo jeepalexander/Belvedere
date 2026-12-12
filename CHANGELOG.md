@@ -4,6 +4,13 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.1] - 2026-12-12
+### Accueil (co-auteur : Claude)
+- Quand une mise à jour est disponible, l'accueil l'annonce par un bouton jaune « Nouvelle version x.y.z disponible », même après « Plus tard » ; le toucher rouvre la fenêtre « Nouvelle version ».
+- Deux tests Chromium ajoutés.
+
+---
+
 ## [0.7.0] - 2026-12-12
 ### Accueil (co-auteur : Claude)
 - L'écran d'accueil a pour fond une photo de l'autrice, prise depuis le Refuge de la Valette (Pralognan-la-Vanoise).
