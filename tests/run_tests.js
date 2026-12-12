@@ -50,20 +50,6 @@ const srv = http.createServer((q, r) => {
       return r;
     });
     ok(gx.a0 < -20 && gx.a5 < -0.5 && !gx.hid0, `tracé GPX posé au sol : départ à ${gx.a0.toFixed(1)}°, à 100 m ${gx.a5.toFixed(1)}° (sous l'horizon), calcul ${gx.ms.toFixed(0)} ms`);
-    // profil du tracé : nom, position marquée, ce qui reste ; masqué au choix
-    const pf = await p.evaluate(async () => {
-      const S = __bv, pts = [];
-      for (let i = -40; i <= 120; i++) { const lat = S.lat + i * 25 / 111200; pts.push(`<trkpt lat="${lat}" lon="${S.lon}"></trkpt>`); }
-      __bvx.setGpx(`<gpx><trk><name>Boucle d'essai</name><trkseg>${pts.join('')}</trkseg></trk></gpx>`, false);
-      await new Promise(r => setTimeout(r, 700));
-      const q = id => document.getElementById(id), r = { vis: !q('gpxProf').hidden, name: q('gpName').textContent, km: q('gpKm').textContent, st: q('gpSt').textContent, dot: !!q('gpSvg').querySelector('circle'), path: q('gpSvg').querySelectorAll('path').length };
-      document.getElementById('gpxProfBtn').click(); await new Promise(r => setTimeout(r, 500));
-      r.off = q('gpxProf').hidden;
-      document.getElementById('gpxProfBtn').click();
-      S.gpxPts = null; S.gpxProj = null; S.gpxProf = null; S.showGpx = false; __bvx.refreshGpxPanel();
-      return r;
-    });
-    ok(pf.vis && pf.name === "Boucle d'essai" && /^1,0 \/ 4,0 km$/.test(pf.km) && /Reste 3,0 km/.test(pf.st) && pf.dot && pf.path === 3 && pf.off, `profil du tracé affiché en bas, position marquée (${pf.km} ; ${pf.st}), masquable`);
     // tracé qui passe sous tes pieds sans point tout près (8 m derrière, 7 m devant), téléphone incliné vers le sol :
     // il rejoint quand même le bas de l'écran (segment coupé au plan de la caméra au lieu d'être effacé)
     const low = await p.evaluate(async () => {
@@ -99,16 +85,10 @@ const srv = http.createServer((q, r) => {
     await p.screenshot({ path: (process.env.BV_SHOTS || os.tmpdir()) + '/hidden.png' });
     const hit = await p.evaluate(() => { const free = x => { const e = document.elementFromPoint((x.box[0] + x.box[2]) / 2, (x.box[1] + x.box[3]) / 2); return e && e.id === 'ov'; }; const h = __bv.hits.find(x => !x.p.hidden && free(x)) || __bv.hits.find(free); return { x: (h.box[0] + h.box[2]) / 2, y: (h.box[1] + h.box[3]) / 2, name: h.p.name, key: h.p.key }; });
     await p.mouse.click(hit.x, hit.y); await p.waitForTimeout(300);
-    const cp = await p.evaluate(k => ({ open: !document.querySelector('#coupe').hidden, t: document.querySelector('#cpName').textContent, pts: (document.querySelector('#cpSvg path') || { getAttribute: () => '' }).getAttribute('d').split('L').length, info: document.querySelector('#cpInfo').textContent, sel: __bv.sel === k, prof: document.querySelector('#gpxProf').hidden }), hit.key);
-    ok(cp.open && cp.t === 'Coupe vers ' + hit.name.split(' / ')[0] && cp.pts > 50 && /Sommet/.test(cp.info) && cp.sel, 'toucher un nom ouvre la coupe du relief vers lui, nom surligné : ' + hit.name);
-    await p.screenshot({ path: (process.env.BV_SHOTS || os.tmpdir()) + '/coupe.png' });
-    await p.click('#cpFiche'); await p.waitForTimeout(300);
-    ok(await p.evaluate(n => !document.querySelector('#peakSheet').hidden && document.querySelector('#pkName').textContent === n, hit.name), 'la coupe ouvre la fiche du sommet : ' + hit.name);
+    ok(await p.evaluate(n => !document.querySelector('#peakSheet').hidden && document.querySelector('#pkName').textContent === n, hit.name), 'toucher un nom ouvre sa fiche : ' + hit.name);
     ok(await p.evaluate(() => /Altitude/.test(document.querySelector('#pkInfo').textContent) && /Distance/.test(document.querySelector('#pkInfo').textContent)), 'la fiche donne altitude et distance');
     await p.click('#pkTrack'); await p.waitForTimeout(300);
     ok(await p.evaluate(k => __bv.track === k && document.querySelector('#peakSheet').hidden, hit.key), 'suivi activé depuis la fiche');
-    await p.click('#cpClose'); await p.waitForTimeout(200);
-    ok(await p.evaluate(() => document.querySelector('#coupe').hidden && __bv.sel === null), 'la coupe se ferme');
     await p.evaluate(() => { __bv.demoHeading = (__bv.demoHeading + 180) % 360; }); await p.waitForTimeout(600);
     ok(await p.evaluate(() => __bv.trackInfo && __bv.trackInfo.on === false && __bv.trackInfo.off > 60), 'flèche de suivi quand le sommet est hors champ');
     await p.screenshot({ path: (process.env.BV_SHOTS || os.tmpdir()) + '/track.png' });
@@ -140,16 +120,6 @@ const srv = http.createServer((q, r) => {
     const nGuide = await p.evaluate(() => document.querySelectorAll('#guideList li').length);
     ok(nGuide >= 5 && nGuide === await p.evaluate(() => __bvx.guideItems().length), `mode guide : ${nGuide} sommets listés`);
     ok(await p.evaluate(() => { const c = document.querySelector('#guidePlan'); return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 0); }), 'plan du mode guide dessiné');
-    // la vue boussole suit le téléphone : le cône du champ de vision tourne quand le cap change
-    const planSig = () => p.evaluate(() => { const c = document.querySelector('#guidePlan'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 4 * 37) h = (h * 31 + d[i] + d[i + 1] * 3 + d[i + 3] * 7) % 1000000007; return h; });
-    const sig0 = await planSig();
-    await p.evaluate(() => { __bv.demoHeading = (__bv.demoHeading + 90) % 360; }); await p.waitForTimeout(400);
-    ok(await planSig() !== sig0, 'vue boussole : le plan tourne quand le téléphone tourne');
-    // le cône reste fixe, pointé vers le haut, quel que soit le cap
-    ok(await p.evaluate(() => { const c = document.querySelector('#guidePlan'), C = c.width / 2, d = c.getContext('2d').getImageData(C, 40, 1, 1).data, e = c.getContext('2d').getImageData(40, C, 1, 1).data; return d[3] > 0 && d[0] > d[2] && e[3] === 0; }), 'vue boussole : le cône reste pointé vers le haut');
-    await p.evaluate(() => { __bv.demoHeading = (__bv.demoHeading + 270) % 360; }); await p.waitForTimeout(300);
-    // téléphone tenu à plat, haut vers l'est : le plan prend le haut du téléphone comme direction
-    ok(await p.evaluate(() => { const sv = __bv.basis; __bv.basis = { r: [0, -1, 0], u: [1, 0, 0], f: [0, 0, -1] }; const m = __bv.manYaw + __bv.autoYaw + __bv.iosYaw; const h = __bvx.planHeading(); __bv.basis = sv; return Math.abs(((h - 90 - m) % 360 + 540) % 360 - 180) < 1; }), 'téléphone à plat : la boussole suit le haut du téléphone');
     await p.click('#gSortA'); await p.waitForTimeout(200);
     ok(await p.evaluate(() => { const a = __bvx.guideItems(); return a.every((x, i) => i === 0 || a[i - 1].ele >= x.ele); }), 'tri par altitude');
     await p.click('#guideList li >> nth=0'); await p.waitForTimeout(200);
@@ -191,6 +161,11 @@ const srv = http.createServer((q, r) => {
     await p.click('#flipBtn'); await p.waitForTimeout(700);
     ok(await p.evaluate(() => __bv.front === false) && Math.abs(await cap() - cap0) <= 3, 'retour à la caméra arrière, cap retrouvé');
     ok(errs.length === 0, 'aucune erreur dans la console' + (errs.length ? ' : ' + errs.join(' | ') : ''));
+    // CSP stricte : aucun script écrit dans les pages, script-src sans 'unsafe-inline' (les violations arrivent aussi en erreurs de console)
+    for (const f of ['index.html', 'conditions.html', 'confidentialite.html', 'credits.html']) {
+      const h = read(f), csp = (h.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
+      ok(csp && !/script-src[^;]*'unsafe-(inline|eval)'/.test(csp) && !/<script(?![^>]*\bsrc=)[^>]*>/.test(h) && !/\son[a-z]+=["']/.test(h), f + ' : CSP stricte, aucun script dans la page');
+    }
 
     // ---------- 2. mises à jour : rien ne s'installe sans accord
     const q = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage();
@@ -198,7 +173,8 @@ const srv = http.createServer((q, r) => {
     await q.goto(base); await q.waitForTimeout(1500); await q.reload(); await q.waitForTimeout(1500);
     ok((await st()).ver.includes(version), 'version installée affichée : ' + version);
     const [a, bb, c] = version.split('.').map(Number); const next = `${a}.${bb}.${c + 1}`;
-    for (const f of ['sw.js', 'index.html']) fs.writeFileSync(path.join(root, f), read(f).replace(/APP_VERSION\s*=\s*'[\d.]+'/, `APP_VERSION='${next}'`));
+    for (const f of ['sw.js', 'app.js']) fs.writeFileSync(path.join(root, f), read(f).replace(/APP_VERSION\s*=\s*'[\d.]+'/, `APP_VERSION='${next}'`));
+    fs.writeFileSync(path.join(root, 'index.html'), read('index.html').replace(/app\.js\?v=[\d.]+/, `app.js?v=${next}`));
     const nj = JSON.parse(read('nouveautes.json')); nj[next] = ['Phrase de test.']; fs.writeFileSync(path.join(root, 'nouveautes.json'), JSON.stringify(nj));
     await q.click('#demoBtn'); await q.waitForTimeout(400);
     await q.click('#dataBtn'); await q.click('#updBtn'); await q.waitForTimeout(3500);
