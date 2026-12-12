@@ -4,11 +4,25 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.6.7] - 2026-12-12
+### Mode guide (co-auteur : Claude)
+- Mode guide (vue boussole) : ta direction toujours en haut. Le cône du champ de vision reste fixe vers le haut ; le plan (N, E, S, O et sommets) tourne en dessous selon le cap du téléphone.
+- Test Chromium : le cône reste pointé vers le haut, le plan tourne quand le cap change.
+
+---
+
+## [0.6.6] - 2026-12-12
+### Mode guide (co-auteur : Claude)
+- Mode guide (vue boussole) : le plan est redessiné en continu tant qu'il est ouvert ; le cône du champ de vision suit le cap du téléphone au lieu de rester figé sur le cap du moment de l'ouverture.
+- Téléphone tenu à plat : le cap du plan vient du haut du téléphone (l'axe de la caméra, vertical, ne donne plus de direction).
+- Deux tests Chromium ajoutés (cône qui tourne, téléphone à plat).
+
+---
+
 ## [0.6.5] - 2026-12-12
-### Sécurité (co-auteur : Claude)
-- CSP stricte sur les quatre pages : plus aucun script écrit dans la page ('unsafe-inline' retiré), seuls Overpass et le relief (Amazon S3) restent joignables. Le code de l'app est sorti de index.html dans app.js.
-### Mises à jour (co-auteur : Claude)
-- Adresse du script versionnée (app.js?v=…) : après « Installer », le rechargement prend bien le nouveau code.
+### Ajouté (co-auteur : Claude)
+- Profil du tracé GPX en bas de l'écran : altitude le long du tracé, position marquée, distance restante, montée et descente restantes, altitude d'arrivée. Masquable depuis le panneau GPX (choix mémorisé). Caché quand le cadenas est ouvert.
+- Coupe du relief vers un sommet : toucher un nom ouvre un volet avec le relief entre toi et lui, le point bas, la ligne de visée (dégagée ou coupée) et les dénivelés ; le nom choisi est surligné. Le bouton « Fiche du sommet » ouvre la fiche habituelle.
 
 ---
 
