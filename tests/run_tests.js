@@ -140,6 +140,14 @@ const srv = http.createServer((q, r) => {
     const nGuide = await p.evaluate(() => document.querySelectorAll('#guideList li').length);
     ok(nGuide >= 5 && nGuide === await p.evaluate(() => __bvx.guideItems().length), `mode guide : ${nGuide} sommets listés`);
     ok(await p.evaluate(() => { const c = document.querySelector('#guidePlan'); return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 0); }), 'plan du mode guide dessiné');
+    // la vue boussole suit le téléphone : le cône du champ de vision tourne quand le cap change
+    const planSig = () => p.evaluate(() => { const c = document.querySelector('#guidePlan'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 4 * 37) h = (h * 31 + d[i] + d[i + 1] * 3 + d[i + 3] * 7) % 1000000007; return h; });
+    const sig0 = await planSig();
+    await p.evaluate(() => { __bv.demoHeading = (__bv.demoHeading + 90) % 360; }); await p.waitForTimeout(400);
+    ok(await planSig() !== sig0, 'vue boussole : le cône suit la direction du téléphone');
+    await p.evaluate(() => { __bv.demoHeading = (__bv.demoHeading + 270) % 360; }); await p.waitForTimeout(300);
+    // téléphone tenu à plat, haut vers l'est : le plan prend le haut du téléphone comme direction
+    ok(await p.evaluate(() => { const sv = __bv.basis; __bv.basis = { r: [0, -1, 0], u: [1, 0, 0], f: [0, 0, -1] }; const m = __bv.manYaw + __bv.autoYaw + __bv.iosYaw; const h = __bvx.planHeading(); __bv.basis = sv; return Math.abs(((h - 90 - m) % 360 + 540) % 360 - 180) < 1; }), 'téléphone à plat : la boussole suit le haut du téléphone');
     await p.click('#gSortA'); await p.waitForTimeout(200);
     ok(await p.evaluate(() => { const a = __bvx.guideItems(); return a.every((x, i) => i === 0 || a[i - 1].ele >= x.ele); }), 'tri par altitude');
     await p.click('#guideList li >> nth=0'); await p.waitForTimeout(200);

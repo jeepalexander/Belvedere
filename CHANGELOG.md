@@ -4,6 +4,14 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.6.6] - 2026-12-12
+### Mode guide (co-auteur : Claude)
+- Mode guide (vue boussole) : le plan est redessiné en continu tant qu'il est ouvert ; le cône du champ de vision suit le cap du téléphone au lieu de rester figé sur le cap du moment de l'ouverture.
+- Téléphone tenu à plat : le cap du plan vient du haut du téléphone (l'axe de la caméra, vertical, ne donne plus de direction).
+- Deux tests Chromium ajoutés (cône qui tourne, téléphone à plat).
+
+---
+
 ## [0.6.5] - 2026-12-12
 ### Ajouté (co-auteur : Claude)
 - Profil du tracé GPX en bas de l'écran : altitude le long du tracé, position marquée, distance restante, montée et descente restantes, altitude d'arrivée. Masquable depuis le panneau GPX (choix mémorisé). Caché quand le cadenas est ouvert.

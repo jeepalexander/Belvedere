@@ -857,6 +857,8 @@ function frame() {
   octx.clearRect(0, 0, innerWidth, innerHeight);
   S.hits = [];
   drawOverlay(octx, innerWidth, innerHeight, { gpx: S.showGpx, hits: S.hits });
+  // vue boussole ouverte : le cône suit la direction du téléphone (environ 15 images par seconde)
+  if (!$('#guidePanel').hidden && nowT - guideDrawAt > 66) { guideDrawAt = nowT; drawGuidePlan(guideShown); }
 }
 setInterval(() => {
   if (!S.started) return;
@@ -1599,6 +1601,15 @@ function guideItems() {
   return base.slice().sort(key);
 }
 function heading() { return ((Math.atan2(S.basis.f[0], S.basis.f[1]) / D2R + S.manYaw + S.autoYaw + S.iosYaw + (S.front ? 180 : 0)) % 360 + 360) % 360; }
+// Cap pour le plan : téléphone tenu à plat (dos vers le sol), l'axe de la caméra devient vertical et ne donne plus de direction ;
+// on prend alors le haut du téléphone (vertical × droite), comme une boussole posée à plat.
+function planHeading() {
+  const b = S.basis;
+  if (Math.abs(b.f[2]) < 0.8) return heading();
+  const fx = -b.r[1], fy = b.r[0];
+  if (Math.hypot(fx, fy) < 0.3) return heading();
+  return ((Math.atan2(fx, fy) / D2R + S.manYaw + S.autoYaw + S.iosYaw + (S.front ? 180 : 0)) % 360 + 360) % 360;
+}
 function drawGuidePlan(items) {
   const cv = $('#guidePlan'), c = cv.getContext('2d'), W = cv.width, C = W / 2;
   c.clearRect(0, 0, W, W);
@@ -1607,7 +1618,7 @@ function drawGuidePlan(items) {
   for (let k = 1; k <= 4; k++) { c.beginPath(); c.arc(C, C, R * k / 4 * sc, 0, 7); c.stroke(); c.fillText(Math.round(R * k / 4000) + ' km', C + 6, C - R * k / 4 * sc + 20); }
   c.textAlign = 'center'; c.font = '600 24px system-ui,sans-serif'; c.fillStyle = '#fff';
   for (const [t, a] of [['N', 0], ['E', 90], ['S', 180], ['O', 270]]) c.fillText(t, C + Math.sin(a * D2R) * (C - 18), C - Math.cos(a * D2R) * (C - 18) + 8);
-  const h = heading() * D2R, half = Math.atan(Math.tan(S.fov * D2R / 2) * Math.min(innerWidth, innerHeight) / Math.max(innerWidth, innerHeight));
+  const h = planHeading() * D2R, half = Math.atan(Math.tan(S.fov * D2R / 2) * Math.min(innerWidth, innerHeight) / Math.max(innerWidth, innerHeight));
   c.fillStyle = 'rgba(255,200,87,.16)'; c.beginPath(); c.moveTo(C, C); c.arc(C, C, C - 36, h - Math.PI / 2 - half, h - Math.PI / 2 + half); c.closePath(); c.fill();
   c.fillStyle = '#fff'; c.beginPath(); c.arc(C, C, 6, 0, 7); c.fill();
   items.forEach((p, i) => {
@@ -1616,8 +1627,9 @@ function drawGuidePlan(items) {
     c.fillStyle = '#0c1624'; c.font = '600 16px system-ui,sans-serif'; c.fillText(String(i + 1), x, y + 6);
   });
 }
+let guideShown = [], guideDrawAt = 0;
 function openGuide() {
-  const items = guideItems();
+  const items = guideItems(); guideShown = items;
   drawGuidePlan(items);
   const ul = $('#guideList'); ul.textContent = '';
   items.forEach((p, i) => {
@@ -1680,7 +1692,7 @@ $('#fovVal').textContent = S.fov + '°';
 /* ---------- version et mises à jour (même principe que Mon Carnet de Salle) ---------- */
 // sw.js installe et télécharge tout seul la nouvelle version, mais continue de servir l'ancienne
 // tant que tu n'as pas touché « Installer » : aucune mise à jour ne s'installe d'elle-même.
-const APP_VERSION='0.6.5';
+const APP_VERSION='0.6.6';
 const runningVersion = APP_VERSION;
 const UPDATE_SEEN_KEY = 'bv.maj_vue', UPDATE_CHECK_MIN_MS = 30 * 60 * 1000;
 let activeVersion = null, updateState = null, lastUpdateCheck = 0, newsOpen = false, newsTimer = null;
@@ -1778,7 +1790,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   });
 }
 if (qs.get('demo') === '1') begin(true);
-window.__bv = S; window.__bvx = { AS, bodyAt, dayEvents, reliability, guideItems, openPeak, trackTarget, setGpx, refreshGpxPanel, elev: (a, b) => DEM.get(a, b) }; window.__bvCompute = computeSkyline;
+window.__bv = S; window.__bvx = { AS, bodyAt, dayEvents, reliability, guideItems, planHeading, openPeak, trackTarget, setGpx, refreshGpxPanel, elev: (a, b) => DEM.get(a, b) }; window.__bvCompute = computeSkyline;
 requestAnimationFrame(frame);
 })();
 </script>
