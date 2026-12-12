@@ -857,7 +857,7 @@ function frame() {
   octx.clearRect(0, 0, innerWidth, innerHeight);
   S.hits = [];
   drawOverlay(octx, innerWidth, innerHeight, { gpx: S.showGpx, hits: S.hits });
-  // vue boussole ouverte : le cône suit la direction du téléphone (environ 15 images par seconde)
+  // vue boussole ouverte : le plan tourne sous le cône quand le téléphone tourne (environ 15 images par seconde)
   if (!$('#guidePanel').hidden && nowT - guideDrawAt > 66) { guideDrawAt = nowT; drawGuidePlan(guideShown); }
 }
 setInterval(() => {
@@ -1616,13 +1616,15 @@ function drawGuidePlan(items) {
   const maxd = Math.max(10000, ...items.map(i => i.d)), R = Math.ceil(maxd / 10000) * 10000, sc = (C - 46) / R;
   c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 1.5; c.fillStyle = 'rgba(255,255,255,.55)'; c.font = '20px system-ui,sans-serif'; c.textAlign = 'left';
   for (let k = 1; k <= 4; k++) { c.beginPath(); c.arc(C, C, R * k / 4 * sc, 0, 7); c.stroke(); c.fillText(Math.round(R * k / 4000) + ' km', C + 6, C - R * k / 4 * sc + 20); }
+  // ta direction toujours en haut : le cône reste fixe et le plan (N, E, S, O et sommets) tourne en dessous
+  const h = planHeading(), half = Math.atan(Math.tan(S.fov * D2R / 2) * Math.min(innerWidth, innerHeight) / Math.max(innerWidth, innerHeight));
+  const at = (az, r) => { const t = (az - h) * D2R; return [C + Math.sin(t) * r, C - Math.cos(t) * r]; };
+  c.fillStyle = 'rgba(255,200,87,.16)'; c.beginPath(); c.moveTo(C, C); c.arc(C, C, C - 36, -Math.PI / 2 - half, -Math.PI / 2 + half); c.closePath(); c.fill();
   c.textAlign = 'center'; c.font = '600 24px system-ui,sans-serif'; c.fillStyle = '#fff';
-  for (const [t, a] of [['N', 0], ['E', 90], ['S', 180], ['O', 270]]) c.fillText(t, C + Math.sin(a * D2R) * (C - 18), C - Math.cos(a * D2R) * (C - 18) + 8);
-  const h = planHeading() * D2R, half = Math.atan(Math.tan(S.fov * D2R / 2) * Math.min(innerWidth, innerHeight) / Math.max(innerWidth, innerHeight));
-  c.fillStyle = 'rgba(255,200,87,.16)'; c.beginPath(); c.moveTo(C, C); c.arc(C, C, C - 36, h - Math.PI / 2 - half, h - Math.PI / 2 + half); c.closePath(); c.fill();
+  for (const [t, a] of [['N', 0], ['E', 90], ['S', 180], ['O', 270]]) { const [x, y] = at(a, C - 18); c.fillText(t, x, y + 8); }
   c.fillStyle = '#fff'; c.beginPath(); c.arc(C, C, 6, 0, 7); c.fill();
   items.forEach((p, i) => {
-    const x = C + Math.sin(p.az * D2R) * p.d * sc, y = C - Math.cos(p.az * D2R) * p.d * sc;
+    const [x, y] = at(p.az, p.d * sc);
     c.fillStyle = p.hidden ? 'rgba(255,255,255,.45)' : '#7ec8ff'; c.beginPath(); c.arc(x, y, 14, 0, 7); c.fill();
     c.fillStyle = '#0c1624'; c.font = '600 16px system-ui,sans-serif'; c.fillText(String(i + 1), x, y + 6);
   });
@@ -1692,7 +1694,7 @@ $('#fovVal').textContent = S.fov + '°';
 /* ---------- version et mises à jour (même principe que Mon Carnet de Salle) ---------- */
 // sw.js installe et télécharge tout seul la nouvelle version, mais continue de servir l'ancienne
 // tant que tu n'as pas touché « Installer » : aucune mise à jour ne s'installe d'elle-même.
-const APP_VERSION='0.6.6';
+const APP_VERSION='0.6.7';
 const runningVersion = APP_VERSION;
 const UPDATE_SEEN_KEY = 'bv.maj_vue', UPDATE_CHECK_MIN_MS = 30 * 60 * 1000;
 let activeVersion = null, updateState = null, lastUpdateCheck = 0, newsOpen = false, newsTimer = null;

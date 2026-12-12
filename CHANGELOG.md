@@ -4,6 +4,13 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.6.7] - 2026-12-12
+### Mode guide (co-auteur : Claude)
+- Mode guide (vue boussole) : ta direction toujours en haut. Le cône du champ de vision reste fixe vers le haut ; le plan (N, E, S, O et sommets) tourne en dessous selon le cap du téléphone.
+- Test Chromium : le cône reste pointé vers le haut, le plan tourne quand le cap change.
+
+---
+
 ## [0.6.6] - 2026-12-12
 ### Mode guide (co-auteur : Claude)
 - Mode guide (vue boussole) : le plan est redessiné en continu tant qu'il est ouvert ; le cône du champ de vision suit le cap du téléphone au lieu de rester figé sur le cap du moment de l'ouverture.
