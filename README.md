@@ -1,7 +1,7 @@
 # Belvédère (prototype)
 
 [![Licence](https://img.shields.io/badge/licence-PolyForm%20Strict%201.0.0-lightgrey)](LICENSE)
-![version](https://img.shields.io/badge/version-0.6.3-blue)
+![version](https://img.shields.io/badge/version-0.6.4-blue)
 
 Application web (PWA) : la caméra du téléphone s'ouvre, la ligne de crête calculée à partir du relief est tracée par-dessus, et les sommets visibles sont nommés avec leur altitude et leur distance.
 

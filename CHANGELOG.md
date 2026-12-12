@@ -4,6 +4,13 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.6.4] - 2026-12-12
+### Tracé GPX (co-auteur : Claude)
+- Tracé GPX : chaque segment est coupé au bord de l'écran (plan de la caméra) au lieu d'être effacé quand un de ses points est à côté de toi ou derrière toi ; le tracé rejoint le bas de l'écran.
+- Test Chromium : tracé passant sous tes pieds sans point tout près.
+
+---
+
 ## [0.6.3] - 2026-12-12
 ### Tracé GPX et boutons (co-auteur : Claude)
 - Tracé GPX posé sur le même relief que celui qui donne l'altitude des yeux : un tracé parti de ta position commence à tes pieds, sous l'horizon, au lieu de flotter à hauteur des yeux.
