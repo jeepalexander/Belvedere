@@ -536,7 +536,7 @@ function computeGpx() {
     const ang = Math.atan2(e - S.h0 - d * d / (2 * RE) * 0.87, d) / D2R;
     // caché si un relief s'interpose entre toi et le point (et non s'il est sous la ligne de crête)
     const hid = b.d > 300 && b.d <= 25000 && !los(b.az, b.d, ang, 0.4);
-    return { az: b.az, d: b.d, ang, hid };
+    return { az: b.az, d: b.d, ang, hid, r: Math.hypot(d, e - S.h0) };
   });
 }
 
@@ -622,17 +622,24 @@ function drawOverlay(ctx, W, H, o) {
     ctx.strokeStyle = col; ctx.lineWidth = (o.lw || 1.6) * u; ctx.stroke(path);
   }
   if (o.gpx && S.gpxProj) {
+    // Chaque point est placé en 3D devant la caméra (direction × distance), puis chaque segment est coupé
+    // au plan de la caméra : un point à côté de toi ou derrière toi (le départ, à tes pieds) relie quand même
+    // le tracé au bord de l'écran, au lieu de faire disparaître le segment.
     ctx.lineWidth = 3 * u;
+    const NEAR = 1, cut = (a, b) => { const t = (NEAR - a[2]) / (b[2] - a[2]); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, NEAR]; };
+    const scr = v => [W / 2 + pr.f * v[0] / v[2], H / 2 - pr.f * v[1] / v[2]];
     let prev = null;
     for (const g of S.gpxProj) {
       if (g.d > 25000) { prev = null; continue; }
-      const pt = P(g.az, g.ang);
-      if (pt && prev && Math.abs(pt[0] - prev.pt[0]) < W) {
-        ctx.setLineDash(g.hid && prev.hid ? [5 * u, 5 * u] : []);
-        ctx.strokeStyle = o.mono ? '#fff' : '#ffc857'; ctx.globalAlpha = g.hid && prev.hid ? 0.55 : 1;
-        ctx.beginPath(); ctx.moveTo(prev.pt[0], prev.pt[1]); ctx.lineTo(pt[0], pt[1]); ctx.stroke();
+      const dv = pr.D(g.az, g.ang), v = [dv[0] * g.r, dv[1] * g.r, dv[2] * g.r];
+      if (prev && (prev.v[2] > NEAR || v[2] > NEAR)) {
+        const a = prev.v[2] > NEAR ? prev.v : cut(prev.v, v), b = v[2] > NEAR ? v : cut(v, prev.v);
+        const pa = scr(a), pb = scr(b), dash = g.hid && prev.hid;
+        ctx.setLineDash(dash ? [5 * u, 5 * u] : []);
+        ctx.strokeStyle = o.mono ? '#fff' : '#ffc857'; ctx.globalAlpha = dash ? 0.55 : 1;
+        ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]); ctx.stroke();
       }
-      prev = pt ? { pt, hid: g.hid } : null;
+      prev = { v, hid: g.hid };
     }
     ctx.setLineDash([]); ctx.globalAlpha = 1;
   }

@@ -50,6 +50,20 @@ const srv = http.createServer((q, r) => {
       return r;
     });
     ok(gx.a0 < -20 && gx.a5 < -0.5 && !gx.hid0, `tracé GPX posé au sol : départ à ${gx.a0.toFixed(1)}°, à 100 m ${gx.a5.toFixed(1)}° (sous l'horizon), calcul ${gx.ms.toFixed(0)} ms`);
+    // tracé qui passe sous tes pieds sans point tout près (8 m derrière, 7 m devant), téléphone incliné vers le sol :
+    // il rejoint quand même le bas de l'écran (segment coupé au plan de la caméra au lieu d'être effacé)
+    const low = await p.evaluate(async () => {
+      const S = __bv, pts = [], k = 0;
+      for (let i = -3; i <= 200; i++) pts.push(`<trkpt lat="${S.lat + (i * 15 + 7) / 111200}" lon="${S.lon}"></trkpt>`);
+      const h0 = S.demoHeading, p0 = S.demoPitch; S.demoHeading = 0; S.demoPitch = -30;
+      __bvx.setGpx(`<gpx><trk><trkseg>${pts.join('')}</trkseg></trk></gpx>`, false);
+      await new Promise(r => setTimeout(r, 400));
+      const cv = document.querySelector('#ov'), c = cv.getContext('2d'), y0 = Math.round(cv.height * 0.72), d = c.getImageData(0, y0, cv.width, Math.round(cv.height * 0.14)).data;
+      let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 150 && d[i + 2] < 140 && d[i + 3] > 200) n++;
+      S.gpxPts = null; S.gpxProj = null; S.showGpx = false; __bvx.refreshGpxPanel(); S.demoHeading = h0; S.demoPitch = p0;
+      return n;
+    });
+    ok(low > 30, `tracé passant sous tes pieds : il descend jusqu'en bas de l'écran (${low} pixels jaunes)`);
     await p.click('#dataBtn'); await p.waitForTimeout(200);
     ok(await p.evaluate(() => document.querySelector('#gpxPanel').hidden && !document.querySelector('#dataPanel').hidden), 'bouton données : seul le panneau données s\'ouvre');
     await p.click('#closeData');
