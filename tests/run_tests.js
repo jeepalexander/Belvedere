@@ -35,6 +35,21 @@ const srv = http.createServer((q, r) => {
     await p.click('#gpxBtn'); await p.waitForTimeout(200);
     ok(await p.evaluate(() => !document.querySelector('#gpxPanel').hidden && document.querySelector('#dataPanel').hidden), 'bouton GPX : seul le panneau GPX s\'ouvre');
     await p.click('#closeGpx');
+    // disposition des boutons : lumière et boussole à gauche de la photo, caméra à sa droite, cadenas en bas à droite, données et GPX en haut à droite
+    const lay = await p.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(); return { sh: r('shutter'), sun: r('sunBtn'), gd: r('guideBtn'), fl: r('flipBtn'), lk: r('lock'), da: r('dataBtn'), gp: r('gpxBtn'), W: innerWidth, H: innerHeight }; });
+    ok(lay.sun.right < lay.sh.left && lay.gd.right < lay.sh.left && lay.fl.left > lay.sh.right && lay.lk.left > lay.fl.right && lay.lk.bottom > lay.H - 120 && Math.abs((lay.lk.top + lay.lk.bottom) / 2 - (lay.sh.top + lay.sh.bottom) / 2) < 4, 'barre du bas : lumière, boussole, photo, caméra, cadenas');
+    ok(lay.da.right > lay.W - 20 && lay.da.top < 80 && lay.gp.right <= lay.da.left && lay.gp.top < 80, 'en haut à droite : tracé GPX puis données');
+    // tracé GPX parti de ta position : il commence à tes pieds (sous l'horizon), même si ses altitudes sont décalées
+    const gx = await p.evaluate(() => {
+      const S = __bv, pts = [];
+      for (let i = 0; i <= 150; i++) { const lat = S.lat + i * 20 / 111200; pts.push(`<trkpt lat="${lat}" lon="${S.lon}"><ele>${(__bvx.elev(lat, S.lon) + 40).toFixed(1)}</ele></trkpt>`); }
+      const t0 = performance.now();
+      __bvx.setGpx(`<gpx><trk><trkseg>${pts.join('')}</trkseg></trk></gpx>`, false);
+      const ms = performance.now() - t0, g = S.gpxProj, r = { a0: g[0].ang, a5: g[5].ang, hid0: g[0].hid, ms };
+      S.gpxPts = null; S.gpxProj = null; S.showGpx = false; __bvx.refreshGpxPanel();
+      return r;
+    });
+    ok(gx.a0 < -20 && gx.a5 < -0.5 && !gx.hid0, `tracé GPX posé au sol : départ à ${gx.a0.toFixed(1)}°, à 100 m ${gx.a5.toFixed(1)}° (sous l'horizon), calcul ${gx.ms.toFixed(0)} ms`);
     await p.click('#dataBtn'); await p.waitForTimeout(200);
     ok(await p.evaluate(() => document.querySelector('#gpxPanel').hidden && !document.querySelector('#dataPanel').hidden), 'bouton données : seul le panneau données s\'ouvre');
     await p.click('#closeData');

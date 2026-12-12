@@ -23,7 +23,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 #bg{display:none}
 #ov{touch-action:none}
 .glass{background:var(--glass);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-#top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 12px) 12px 0;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;pointer-events:none}
+#top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 12px) 12px 0;display:flex;gap:8px;align-items:flex-start;justify-content:space-between;pointer-events:none}
+#top .tcol{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+#top .tbtns{display:flex;gap:8px;align-items:center}
+#top .tcol,#top .tbtns{pointer-events:none}#top .tcol>*,#top .tbtns>*{pointer-events:auto}
 #top>*{pointer-events:auto}
 .chip{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;font-size:13px;line-height:1.2}
 .dot{width:8px;height:8px;border-radius:50%;background:#888;flex:none}
@@ -32,11 +35,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 .rb{width:44px;height:44px;border-radius:50%;border:1.5px solid rgba(255,255,255,.6);display:flex;align-items:center;justify-content:center;padding:0;background:var(--glass)}
 .rb svg{width:22px;height:22px}
 .rb.on{background:rgba(255,200,87,.25);border-color:var(--warn);color:var(--warn)}
-#bar{position:fixed;left:0;right:0;bottom:0;padding:24px 24px calc(env(safe-area-inset-bottom) + 22px);display:flex;align-items:center;justify-content:space-between;background:linear-gradient(to top,rgba(8,14,24,.85),rgba(8,14,24,0))}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:24px 16px calc(env(safe-area-inset-bottom) + 22px);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;background:linear-gradient(to top,rgba(8,14,24,.85),rgba(8,14,24,0))}
 #shutter{width:74px;height:74px;border-radius:50%;border:4px solid #fff;background:rgba(255,255,255,.15);padding:0;display:flex;align-items:center;justify-content:center}
 #shutter span{width:52px;height:52px;border-radius:50%;background:#fff;display:block}
 #dataBtn{color:var(--warn)}#dataBtn.ok{color:var(--ok)}
-#lockWrap{position:fixed;right:14px;bottom:calc(env(safe-area-inset-bottom) + 128px);width:132px;height:132px}
+#lockWrap{position:fixed;right:-18px;bottom:calc(env(safe-area-inset-bottom) - 7px);width:132px;height:132px;z-index:2;pointer-events:none}
+#lockWrap.open{right:14px;bottom:calc(env(safe-area-inset-bottom) + 128px)}
+#lockWrap button{pointer-events:auto}
 #lockWrap .arr{position:absolute;width:44px;height:44px;border-radius:50%;border:1.5px solid rgba(255,255,255,.75);background:var(--glass);display:none;align-items:center;justify-content:center;padding:0}
 #lockWrap.open .arr{display:flex}
 #lockWrap .arr svg{width:20px;height:20px}
@@ -48,7 +53,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #tune{position:fixed;left:14px;bottom:calc(env(safe-area-inset-bottom) + 138px);padding:8px 10px;border-radius:16px;display:flex;flex-direction:column;gap:8px;font-size:13px;max-width:200px}
 #tune .row{display:flex;align-items:center;gap:8px}
 #tune button{min-width:40px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.08);padding:0 10px}
-#hint{position:fixed;left:14px;right:160px;top:calc(env(safe-area-inset-top) + 66px);font-size:13px;padding:8px 12px;border-radius:14px}
+#hint{position:fixed;left:14px;right:160px;top:calc(env(safe-area-inset-top) + 108px);font-size:13px;padding:8px 12px;border-radius:14px}
 .sheet{position:fixed;inset:0;background:rgba(6,10,18,.94);display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 14px);overflow:auto;touch-action:pan-y;z-index:5}
 .sheet[hidden],#start[hidden],#tune[hidden],#hint[hidden]{display:none}
 .sheet h2{margin:4px 0 10px;font-size:18px}
@@ -71,7 +76,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 #dataPanel p,#gpxPanel p{max-width:420px;font-size:14px;line-height:1.45}
 progress{width:100%;max-width:420px}
 #ver{font-size:12px;opacity:.8}
-#side{position:fixed;left:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:10px}
+#bar .bl{display:flex;gap:10px;justify-content:center}
+#bar .br{display:flex;align-items:center;justify-content:space-between;padding-left:14px}
+#bar .lockSpot{width:64px;height:64px;flex:none}
 .info{width:100%;max-width:420px;text-align:left;margin:4px 0 8px;padding:0;list-style:none;font-size:14px;line-height:1.5}
 .info li{padding:6px 0;border-bottom:1px solid rgba(255,255,255,.12)}
 .info li b{font-weight:600}
@@ -102,16 +109,15 @@ progress{width:100%;max-width:420px}
 </div>
 
 <div id="top">
-  <div class="chip glass" id="chipAuto"><span class="dot" id="dotAuto"></span><span id="txtAuto">Recalage auto</span></div>
-  <div style="display:flex;gap:8px;align-items:center">
+  <div class="tcol">
+    <div class="chip glass" id="chipAuto"><span class="dot" id="dotAuto"></span><span id="txtAuto">Recalage auto</span></div>
     <div class="chip glass" id="chipPos">—</div>
-    <button class="rb" id="flipBtn" aria-label="Basculer entre la caméra arrière et la caméra avant" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M20 8V6a2 2 0 0 0-2-2h-2"/><path d="M4 16v2a2 2 0 0 0 2 2h2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><circle cx="12" cy="10" r="2.2"/><path d="M8 17c.7-2 2.2-3 4-3s3.3 1 4 3"/></svg></button>
-    <button class="rb" id="albumBtn" aria-label="Ouvrir l'album de cartes postales"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></button>
   </div>
-</div>
-<div id="side">
-  <button class="rb" id="sunBtn" aria-label="Soleil et lune derrière la crête"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
-  <button class="rb" id="guideBtn" aria-label="Mode guide : liste et plan des sommets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></button>
+  <div class="tbtns">
+    <button class="rb" id="albumBtn" aria-label="Ouvrir l'album de cartes postales"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></button>
+    <button class="rb" id="gpxBtn" aria-label="Afficher ou masquer le tracé GPX"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6"/></svg></button>
+    <button class="rb" id="dataBtn" aria-label="Données hors ligne"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v10"/><path d="M8 11l4 4 4-4"/><path d="M5 19h14"/></svg></button>
+  </div>
 </div>
 <div id="hint" class="glass" hidden>Cadenas ouvert : fais glisser le profil sur le paysage (ou utilise les flèches), puis referme le cadenas.</div>
 
@@ -131,9 +137,15 @@ progress{width:100%;max-width:420px}
 </div>
 
 <div id="bar">
-  <button class="rb" id="gpxBtn" aria-label="Afficher ou masquer le tracé GPX"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6"/></svg></button>
+  <div class="bl">
+    <button class="rb" id="sunBtn" aria-label="Soleil et lune derrière la crête"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+    <button class="rb" id="guideBtn" aria-label="Mode guide : liste et plan des sommets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></button>
+  </div>
   <button id="shutter" aria-label="Créer une carte postale"><span></span></button>
-  <button class="rb" id="dataBtn" aria-label="Données hors ligne"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v10"/><path d="M8 11l4 4 4-4"/><path d="M5 19h14"/></svg></button>
+  <div class="br">
+    <button class="rb" id="flipBtn" aria-label="Basculer entre la caméra arrière et la caméra avant" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M20 8V6a2 2 0 0 0-2-2h-2"/><path d="M4 16v2a2 2 0 0 0 2 2h2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><circle cx="12" cy="10" r="2.2"/><path d="M8 17c.7-2 2.2-3 4-3s3.3 1 4 3"/></svg></button>
+    <span class="lockSpot" aria-hidden="true"></span>
+  </div>
 </div>
 
 <div id="sheet" class="sheet" hidden>
@@ -508,12 +520,23 @@ function computePlaces() {
   S.nearPlace = near;
 }
 function computeGpx() {
-  S.gpxProj = S.gpxPts.map(p => {
+  // Le tracé est posé sur le même relief que celui qui donne l'altitude des yeux (S.h0 = sol + 1,7 m) :
+  // un point du tracé à tes pieds se retrouve donc 1,7 m sous tes yeux, et non à leur hauteur.
+  // Les altitudes du fichier (GPS, autre relief) ne servent qu'à défaut de relief, recalées sur ta position.
+  let bias = 0, nd = 300;
+  for (const p of S.gpxPts) {
+    if (!isFinite(p.ele)) continue;
     const b = bearing(p.lat, p.lon);
-    let e = p.ele;
-    if (!isFinite(e)) { const g = DEM.get(p.lat, p.lon); e = isFinite(g) ? g : S.h0; }
-    const ang = Math.atan2(e + 2 - S.h0 - b.d * b.d / (2 * RE) * 0.87, Math.max(b.d, 30)) / D2R;
-    return { az: b.az, d: b.d, ang, hid: ang < horizonAt(b.az) - 0.4 };
+    if (b.d < nd) { nd = b.d; bias = S.h0 - 1.7 - p.ele; }
+  }
+  S.gpxProj = S.gpxPts.map(p => {
+    const b = bearing(p.lat, p.lon), g = DEM.get(p.lat, p.lon);
+    const e = isFinite(g) ? g : isFinite(p.ele) ? p.ele + bias : S.h0 - 1.7;
+    const d = Math.max(b.d, 3);
+    const ang = Math.atan2(e - S.h0 - d * d / (2 * RE) * 0.87, d) / D2R;
+    // caché si un relief s'interpose entre toi et le point (et non s'il est sous la ligne de crête)
+    const hid = b.d > 300 && b.d <= 25000 && !los(b.az, b.d, ang, 0.4);
+    return { az: b.az, d: b.d, ang, hid };
   });
 }
 
@@ -830,9 +853,9 @@ function startGps() {
   navigator.geolocation.watchPosition(pos => {
     const { latitude, longitude, altitude, accuracy } = pos.coords;
     S.gpsAlt = altitude; S.gpsAcc = accuracy;
-    const first = S.lat == null;
-    S.lat = latitude; S.lon = longitude;
-    if (first || (S.moved && approxDist(S.moved, S) > 150)) onPosition(first);
+    const first = S.lat == null, prov = S.provisional;
+    S.lat = latitude; S.lon = longitude; S.provisional = false;
+    if (first || prov || (S.moved && approxDist(S.moved, S) > 150)) onPosition(first);
   }, err => { $('#msg').textContent = 'GPS : ' + err.message; }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
 }
 function approxDist(a, b) { return Math.hypot((a.lat - b.lat) * 111200, (a.lon - b.lon) * 111200 * Math.cos(b.lat * D2R)); }
@@ -841,9 +864,12 @@ async function onPosition(first) {
   const r = tileRange(S.lat, S.lon, 60);
   const online = navigator.onLine;
   await ensureTiles(r, online, (d, t) => setChip(`Relief ${d}/${t}`));
-  if (online && first && !hasNearbyPeaks()) { try { await fetchPeaks(S.lat, S.lon, 60); } catch (e) { $('#chipPos').textContent = 'Sommets : réseau indisponible'; } }
-  else if (online && first && !S.nearPlace && ![...S.places.values()].some(p => approxDist(p, S) < 30000)) { try { await fetchPlaces(S.lat, S.lon, 45); } catch (e) {} }
-  setTimeout(computeSkyline, 20);
+  computeSkyline(); // relief, tracé et sommets déjà en cache s'affichent tout de suite, sans attendre le réseau
+  if (!S.provisional) lsSet('bv.lastPos', JSON.stringify({ lat: S.lat, lon: S.lon, t: Date.now() }));
+  let more = false;
+  if (online && first && !hasNearbyPeaks()) { try { await fetchPeaks(S.lat, S.lon, 60); more = true; } catch (e) { $('#chipPos').textContent = 'Sommets : réseau indisponible'; } }
+  else if (online && first && !S.nearPlace && ![...S.places.values()].some(p => approxDist(p, S) < 30000)) { try { await fetchPlaces(S.lat, S.lon, 45); more = true; } catch (e) {} }
+  if (more) computePeaks();
 }
 function hasNearbyPeaks() { for (const p of S.peaks.values()) if (approxDist(p, S) < 30000) return true; return false; }
 function setChip(t) { $('#chipPos').textContent = t; }
@@ -908,7 +934,7 @@ function setGpx(txt, save) {
   const pts = parseGpx(txt);
   if (pts.length < 2) throw new Error('Aucun point de tracé trouvé dans ce fichier');
   S.gpxPts = pts; S.showGpx = true; $('#gpxBtn').classList.add('on');
-  if (save) lsSet('bv.gpx', txt);
+  if (save) { lsSet('bv.gpx', txt); lsSet('bv.gpxOn', '1'); }
   if (S.prof) computeGpx();
   refreshGpxPanel();
 }
@@ -922,7 +948,7 @@ function refreshGpxPanel() {
 }
 $('#gpxBtn').onclick = openGpx;
 $('#closeGpx').onclick = () => { $('#gpxPanel').hidden = true; };
-$('#gpxToggle').onclick = () => { S.showGpx = !S.showGpx; refreshGpxPanel(); $('#gpxPanel').hidden = true; };
+$('#gpxToggle').onclick = () => { S.showGpx = !S.showGpx; lsSet('bv.gpxOn', S.showGpx ? '1' : '0'); refreshGpxPanel(); $('#gpxPanel').hidden = true; };
 $('#impGpx').onclick = () => $('#gpxIn').click();
 $('#gpxIn').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
@@ -1435,7 +1461,11 @@ async function begin(demo) {
     await startSensors();
     await startCamera();
     await loadPeaksCache();
-    const saved = lsGet('bv.gpx'); if (saved) { try { setGpx(saved, false); S.showGpx = false; $('#gpxBtn').classList.remove('on'); } catch (e) {} }
+    const saved = lsGet('bv.gpx'); if (saved) { try { setGpx(saved, false); S.showGpx = lsGet('bv.gpxOn') === '1'; refreshGpxPanel(); } catch (e) {} }
+    try { // en attendant le premier point GPS : la dernière position (moins de 30 min) affiche déjà relief et tracé
+      const lp = JSON.parse(lsGet('bv.lastPos') || 'null');
+      if (lp && Date.now() - lp.t < 30 * 60000 && S.lat == null) { S.lat = lp.lat; S.lon = lp.lon; S.provisional = true; onPosition(true); }
+    } catch (e) {}
     startGps();
     S.started = true; $('#start').hidden = true;
     try { if (navigator.wakeLock) navigator.wakeLock.request('screen'); } catch (e) {}
@@ -1547,7 +1577,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   });
 }
 if (qs.get('demo') === '1') begin(true);
-window.__bv = S; window.__bvx = { AS, bodyAt, dayEvents, reliability, guideItems, openPeak, trackTarget }; window.__bvCompute = computeSkyline;
+window.__bv = S; window.__bvx = { AS, bodyAt, dayEvents, reliability, guideItems, openPeak, trackTarget, setGpx, refreshGpxPanel, elev: (a, b) => DEM.get(a, b) }; window.__bvCompute = computeSkyline;
 requestAnimationFrame(frame);
 })();
 </script>
