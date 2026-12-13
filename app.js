@@ -1184,8 +1184,11 @@ const AS = {
     let alt = Math.asin(Math.sin(phi) * Math.sin(c.dec) + Math.cos(phi) * Math.cos(c.dec) * Math.cos(H));
     alt -= 6371 / c.dist * Math.cos(alt); // parallaxe (utile pour la lune)
     let a = alt / D2R;
-    if (a > -1) a += 0.0167 / Math.tan(D2R * (a + 7.31 / (a + 4.4))); // réfraction
-    return { az: ((az / D2R + 180) % 360 + 360) % 360, alt: a };
+    // réfraction (formule valable au-dessus de 0°) ; sous l'horizon, prolongée sans saut ni coude
+    const rf = x => 0.0167 / Math.tan(D2R * (x + 7.31 / (x + 4.4))), r0 = rf(0), s0 = (rf(0.01) - r0) / 0.01;
+    const geo = a;
+    a += a >= 0 ? rf(a) : r0 + s0 * a * Math.exp(a / 2);
+    return { az: ((az / D2R + 180) % 360 + 360) % 360, alt: a, geo };
   },
   sunPos(date, lat, lon) { const d = AS.days(date); return AS.pos(AS.sun(d), d, lat, lon); },
   moonPos(date, lat, lon) { const d = AS.days(date); return AS.pos(AS.moon(d), d, lat, lon); },
@@ -1205,7 +1208,7 @@ function dayEvents(kind, day) { // day : Date à minuit local
   const out = []; let prevUp = null, prevVis = null;
   for (let i = 0; i <= 720; i++) {
     const t = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, i * 2), p = bodyAt(kind, t);
-    const up = p.alt > (kind === 'sun' ? -0.83 : 0) + 0.0, vis = up && !behindRidge(p);
+    const up = p.alt > (kind === 'sun' ? -0.27 : 0) + 0.0, vis = up && !behindRidge(p);
     if (prevUp !== null && up !== prevUp) out.push({ t: hhmm(t), at: t, cls: 'nfo', text: (kind === 'sun' ? (up ? 'Lever théorique (horizon plat)' : 'Coucher théorique (horizon plat)') : (up ? 'Se lève (horizon plat)' : 'Se couche (horizon plat)')) });
     if (prevVis !== null && vis !== prevVis) out.push({ t: hhmm(t), at: t, cls: vis ? 'ok' : 'warn', text: vis ? 'Apparaît au-dessus de ta crête' : (up ? 'Disparaît derrière ta crête' : 'Disparaît') });
     prevUp = up; prevVis = vis;
@@ -1213,8 +1216,72 @@ function dayEvents(kind, day) { // day : Date à minuit local
   out.sort((a, b) => a.at - b.at);
   return out;
 }
+// course du soleil sur la journée : points toutes les 4 min, lever et coucher réels (au-dessus de ta crête)
+let sunPathCache = null;
+function sunPath(date) {
+  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const key = day.valueOf() + '|' + S.lat.toFixed(3) + '|' + S.lon.toFixed(3);
+  if (sunPathCache && sunPathCache.key === key && sunPathCache.prof === S.prof) return sunPathCache;
+  const pts = [];
+  for (let i = 0; i <= 360; i++) {
+    const t = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, i * 4), p = AS.sunPos(t, S.lat, S.lon);
+    pts.push({ t, az: p.az, alt: p.alt, vis: p.alt > -0.27 && !behindRidge(p) });
+  }
+  // recherche fine (à la minute) du passage entre deux points
+  const fine = (a, b) => { for (let m = 1; m < 4; m++) { const t = new Date(a.t.valueOf() + m * 60000), p = AS.sunPos(t, S.lat, S.lon); if ((p.alt > -0.27 && !behindRidge(p)) === b.vis) return { t, az: p.az, alt: p.alt }; } return { t: b.t, az: b.az, alt: b.alt }; };
+  let rise = null, set = null;
+  for (let i = 1; i < pts.length; i++) {
+    if (!pts[i - 1].vis && pts[i].vis && !rise) rise = fine(pts[i - 1], pts[i]);
+    if (pts[i - 1].vis && !pts[i].vis) set = fine(pts[i - 1], pts[i]);
+  }
+  sunPathCache = { key, prof: S.prof, pts, rise, set };
+  return sunPathCache;
+}
+function drawSunPath(ctx, W, H, u, pr, date) {
+  const sp = sunPath(date), out = W * 3, now = AS.sunPos(date, S.lat, S.lon), nowPt = now.alt > -3 ? pr.P(now.az, now.alt) : null;
+  const ok = pt => pt && Math.abs(pt[0]) < out && Math.abs(pt[1]) < out;
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // morceaux : trait plein quand le soleil est au-dessus de ta crête, pointillé quand il est caché
+  const paths = [new Path2D(), new Path2D()];
+  for (let i = 0; i + 1 < sp.pts.length; i++) {
+    const q = sp.pts[i], nx = sp.pts[i + 1];
+    if (q.alt < -4 && nx.alt < -4) continue;
+    const p1 = pr.P(q.az, q.alt), p2 = pr.P(nx.az, nx.alt);
+    if (!ok(p1) || !ok(p2)) continue;
+    const pa = paths[q.vis && nx.vis ? 1 : 0]; pa.moveTo(p1[0], p1[1]); pa.lineTo(p2[0], p2[1]);
+  }
+  ctx.setLineDash([2 * u, 5 * u]); ctx.strokeStyle = 'rgba(255,211,107,.7)'; ctx.lineWidth = 1.8 * u; ctx.stroke(paths[0]); ctx.setLineDash([]);
+  ctx.strokeStyle = 'rgba(8,20,36,.45)'; ctx.lineWidth = 4.5 * u; ctx.stroke(paths[1]); ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = 2.2 * u; ctx.stroke(paths[1]);
+  // heures pleines le long de la course
+  ctx.textAlign = 'center'; ctx.font = `600 ${10 * u}px system-ui,sans-serif`;
+  for (const q of sp.pts) {
+    if (q.t.getMinutes() || q.alt < -2) continue;
+    const pt = pr.P(q.az, q.alt); if (!pt || pt[0] < 0 || pt[0] > W || pt[1] < 40 * u || pt[1] > H) continue;
+    if (nowPt && Math.hypot(pt[0] - nowPt[0], pt[1] - nowPt[1]) < 30 * u) continue; // le soleil du moment est déjà là
+    ctx.fillStyle = q.vis ? '#ffd36b' : 'rgba(255,211,107,.6)'; ctx.strokeStyle = 'rgba(8,20,36,.7)'; ctx.lineWidth = 1.2 * u;
+    ctx.beginPath(); ctx.arc(pt[0], pt[1], 2.6 * u, 0, 7); ctx.fill(); ctx.stroke();
+    const txt = q.t.getHours() + ' h'; ctx.lineWidth = 3 * u;
+    ctx.strokeText(txt, pt[0], pt[1] - 7 * u); ctx.fillText(txt, pt[0], pt[1] - 7 * u);
+  }
+  // lever et coucher réels, posés sur la crête
+  for (const [e, name] of [[sp.rise, 'Lever'], [sp.set, 'Coucher']]) {
+    if (!e) continue;
+    const pt = pr.P(e.az, e.alt); if (!pt || pt[0] < -20 * u || pt[0] > W + 20 * u || pt[1] < 40 * u || pt[1] > H) continue;
+    const r = 7 * u;
+    ctx.fillStyle = '#ff9d42'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * u;
+    ctx.beginPath(); ctx.arc(pt[0], pt[1], r, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(pt[0] - r - 5 * u, pt[1]); ctx.lineTo(pt[0] + r + 5 * u, pt[1]); ctx.stroke();
+    const l1 = name + ' ' + hhmm(e.t), x = Math.min(Math.max(pt[0], 48 * u), W - 48 * u);
+    ctx.font = `700 ${12 * u}px system-ui,sans-serif`; ctx.lineWidth = 3.4 * u; ctx.strokeStyle = 'rgba(8,20,36,.8)';
+    ctx.strokeText(l1, x, pt[1] + 20 * u); ctx.fillStyle = '#ffb867'; ctx.fillText(l1, x, pt[1] + 20 * u);
+    ctx.font = `${10 * u}px system-ui,sans-serif`; const l2 = 'direction ' + Math.round(e.az) + '°';
+    ctx.strokeText(l2, x, pt[1] + 33 * u); ctx.fillStyle = '#ffe2b8'; ctx.fillText(l2, x, pt[1] + 33 * u);
+  }
+  ctx.restore();
+}
 function drawSunMoon(ctx, W, H, u, pr) {
   const date = S.sunAt || new Date();
+  drawSunPath(ctx, W, H, u, pr, date);
   for (const kind of ['sun', 'moon']) {
     const p = bodyAt(kind, date); if (p.alt < -3) continue;
     const pt = pr.P(p.az, p.alt); if (!pt || pt[0] < 0 || pt[0] > W || pt[1] < 40 * u || pt[1] > H) continue;
@@ -1325,7 +1392,7 @@ function refreshSun() {
   if (S.showSun) S.sunAt = dt;
   const sp = bodyAt('sun', dt), mp = bodyAt('moon', dt), mf = AS.moonFrac(dt);
   const f1 = n => n.toFixed(1).replace('.', ',');
-  const state = p => p.alt < -0.8 ? 'sous l\'horizon' : behindRidge(p) ? 'derrière ta crête' : 'visible au-dessus de ta crête';
+  const state = p => p.alt < -0.27 ? 'sous l\'horizon' : behindRidge(p) ? 'derrière ta crête' : 'visible au-dessus de ta crête';
   $('#sunNow').innerHTML = '';
   const l1 = document.createElement('div'), l2 = document.createElement('div');
   l1.textContent = `Soleil à ${hhmm(dt)} : direction ${Math.round(sp.az)}°, hauteur ${f1(sp.alt)}° (${state(sp)})`;
@@ -1381,6 +1448,28 @@ function drawGuidePlan(items) {
   c.fillStyle = 'rgba(255,200,87,.16)'; c.beginPath(); c.moveTo(C, C); c.arc(C, C, C - 36, -Math.PI / 2 - half, -Math.PI / 2 + half); c.closePath(); c.fill();
   c.textAlign = 'center'; c.font = '600 24px system-ui,sans-serif'; c.fillStyle = '#fff';
   for (const [t, a] of [['N', 0], ['E', 90], ['S', 180], ['O', 270]]) { const [x, y] = at(a, C - 18); c.fillText(t, x, y + 8); }
+  if (S.showSun && S.lat != null) { // lever et coucher réels du soleil, sur le bord de la boussole
+    const sp = sunPath(S.sunAt || new Date());
+    // course du jour entre le lever et le coucher : plus le soleil est haut, plus il se rapproche du centre
+    const ro = C - 60, sr = alt => ro * (1 - Math.max(0, alt) / 90);
+    if (sp.rise && sp.set) {
+      const arc = sp.pts.filter(q => q.t > sp.rise.t && q.t < sp.set.t), pts = [sp.rise, ...arc, sp.set];
+      c.beginPath(); pts.forEach((q, i) => { const [x, y] = at(q.az, sr(q.alt)); if (i) c.lineTo(x, y); else c.moveTo(x, y); });
+      c.lineJoin = 'round'; c.strokeStyle = 'rgba(8,20,36,.6)'; c.lineWidth = 9; c.stroke(); c.strokeStyle = '#ffd36b'; c.lineWidth = 4; c.stroke();
+      for (const q of arc) { // heures pleines
+        if (q.t.getMinutes()) continue;
+        const [x, y] = at(q.az, sr(q.alt)); c.fillStyle = q.vis ? '#ffd36b' : 'rgba(255,211,107,.5)'; c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill();
+      }
+    }
+    c.font = '600 18px system-ui,sans-serif';
+    for (const [e, nm] of [[sp.rise, 'Lever'], [sp.set, 'Coucher']]) {
+      if (!e) continue;
+      const [x0, y0] = at(e.az, 30), [x, y] = at(e.az, sr(e.alt)), [tx0, ty] = at(e.az, sr(e.alt) - 40);
+      c.strokeStyle = 'rgba(255,157,66,.6)'; c.lineWidth = 3; c.setLineDash([6, 8]); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x, y); c.stroke(); c.setLineDash([]);
+      c.fillStyle = '#ff9d42'; c.beginPath(); c.arc(x, y, 11, 0, 7); c.fill();
+      c.lineWidth = 5; c.strokeStyle = 'rgba(8,20,36,.8)'; const t = nm + ' ' + hhmm(e.t), tw = c.measureText(t).width; const tx = Math.min(Math.max(tx0, tw / 2 + 12), W - tw / 2 - 12); c.fillStyle = 'rgba(8,20,36,.75)'; c.beginPath(); c.roundRect(tx - tw / 2 - 8, ty - 14, tw + 16, 30, 15); c.fill(); c.strokeText(t, tx, ty + 7); c.fillStyle = '#ffb867'; c.fillText(t, tx, ty + 7);
+    }
+  }
   c.fillStyle = '#fff'; c.beginPath(); c.arc(C, C, 6, 0, 7); c.fill();
   const sel = items.find(p => p.key === guideSel);
   for (const p of items.filter(p => p !== sel).concat(sel ? [sel] : [])) { // le point choisi est dessiné en dernier, par-dessus
@@ -1469,7 +1558,7 @@ $('#fovVal').textContent = S.fov + '°';
 /* ---------- version et mises à jour (même principe que Mon Carnet de Salle) ---------- */
 // sw.js installe et télécharge tout seul la nouvelle version, mais continue de servir l'ancienne
 // tant que tu n'as pas touché « Installer » : aucune mise à jour ne s'installe d'elle-même.
-const APP_VERSION='0.7.7';
+const APP_VERSION='0.7.8';
 const runningVersion = APP_VERSION;
 const UPDATE_SEEN_KEY = 'bv.maj_vue', UPDATE_CHECK_MIN_MS = 30 * 60 * 1000;
 let activeVersion = null, updateState = null, lastUpdateCheck = 0, newsOpen = false, newsTimer = null;
@@ -1569,6 +1658,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   });
 }
 if (qs.get('demo') === '1') begin(true);
-window.__bv = S; window.__bvx = { AS, basisFromOri, screenBasis, projector, bodyAt, dayEvents, reliability, guideItems, planHeading, openPeak, trackTarget, setGpx, refreshGpxPanel, elev: (a, b) => DEM.get(a, b) }; window.__bvCompute = computeSkyline;
+window.__bv = S; window.__bvx = { AS, sunPath, basisFromOri, screenBasis, projector, bodyAt, dayEvents, reliability, guideItems, planHeading, openPeak, trackTarget, setGpx, refreshGpxPanel, elev: (a, b) => DEM.get(a, b) }; window.__bvCompute = computeSkyline;
 requestAnimationFrame(frame);
 })();

@@ -18,5 +18,6 @@
   "0.7.4": ["Les points ne glissent plus vers la gauche quand tu gardes le téléphone immobile."],
   "0.7.5": ["La direction n'est plus décalée : le décalage qui s'était accumulé dans ton téléphone avec les anciennes versions est effacé une fois.", "Cadenas ouvert, tu vois le décalage du cap en degrés ; « Remettre à zéro » l'efface aussi pour les prochaines fois.", "Dans la vue boussole, la boussole reste en haut : seule la liste des sommets défile en dessous, et le bouton Fermer reste toujours en bas de l'écran."],
   "0.7.6": ["Quand tu ouvres le cadenas, un trait pointillé coudé part du cadenas, puis les quatre flèches apparaissent autour de son extrémité, à la taille du cadenas.", "Le cadenas reste à sa place, et le réglage du champ se range à gauche, à la verticale."],
-  "0.7.7": ["Quand tu refermes le cadenas, les flèches disparaissent, puis le trait pointillé se replie jusqu'au cadenas."]
+  "0.7.7": ["Quand tu refermes le cadenas, les flèches disparaissent, puis le trait pointillé se replie jusqu'au cadenas."],
+  "0.7.8": ["Le bouton soleil (« Afficher dans la vue ») trace maintenant la course du soleil du jour, avec les heures.", "Le lever et le coucher réels sont posés sur ta crête, avec leur heure et leur direction.", "Dans la boussole, la course du soleil va du lever au coucher : plus il monte, plus il se rapproche du centre."]
 }

@@ -4,6 +4,15 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.8] - 2026-12-13
+### Soleil (co-auteur : Claude)
+- Course du soleil du jour tracée dans la vue (bouton soleil, « Afficher dans la vue ») : trait plein au-dessus de la crête, pointillé quand le soleil est caché, repère à chaque heure pleine.
+- Lever et coucher réels (au-dessus de la crête) posés sur la crête, avec l'heure et la direction.
+- Boussole : arc du soleil entre le lever et le coucher (plus le soleil est haut, plus il est proche du centre), heures du lever et du coucher sur le bord.
+- Réfraction prolongée sans saut sous l'horizon : la course ne fait plus de coude.
+
+---
+
 ## [0.7.7] - 2026-12-13
 ### Modifié (co-auteur : Claude)
 - Fermeture du cadenas animée à l'inverse de l'ouverture : les flèches et le point central disparaissent, puis le trait coudé se replie vers le cadenas (classe `closing`, 480 ms ; rien si le téléphone demande moins d'animations).
