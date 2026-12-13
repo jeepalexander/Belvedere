@@ -10,6 +10,9 @@ const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return 
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 
 /* ---------- état ---------- */
+// 0.7.5 : jusqu'à 0.7.3, le recalage auto était ajouté au réglage manuel enregistré à chaque ouverture du cadenas et à chaque mise à jour.
+// Le décalage gardé dans le téléphone pouvait donc atteindre des dizaines de degrés : on le remet à zéro une fois.
+if (lsGet('bv.offClean') !== '1') { lsSet('bv.manYaw', 0); lsSet('bv.manPitch', 0); lsSet('bv.offClean', '1'); }
 const S = {
   demo: false, started: false,
   lat: null, lon: null, gpsAlt: null, h0: null, moved: null,
@@ -617,6 +620,7 @@ setInterval(() => {
   $('#txtAuto').textContent = !S.locked ? 'Recalage manuel' : fresh ? 'Recalage auto actif' : (S.front ? 'Gyroscope seul (caméra avant)' : 'Gyroscope seul (ciel peu net)');
   $('#dataBtn').classList.toggle('ok', S.dataOk);
   drawGpxProf();
+  if (!S.locked) { const d = S.manYaw + S.autoYaw, f = x => (x >= 0 ? '+' : '−') + Math.abs(x).toLocaleString('fr-FR', { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + '°'; $('#offVal').textContent = `Décalage du cap ${f(d)}`; }
   const h = Math.round(((Math.atan2(S.basis.f[0], S.basis.f[1]) / D2R + (S.manYaw + S.autoYaw + S.iosYaw) + (S.front ? 180 : 0)) + 720) % 360);
   const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
   $('#chipPos').textContent = S.lat == null ? 'Recherche GPS…' : `Cap ${h}° ${dirs[Math.round(h / 45) % 8]} · ${Math.round(S.h0 || 0).toLocaleString('fr-FR')} m`;
@@ -689,7 +693,7 @@ $('#aLeft').onclick = () => step(0.2 * sg(), 0); $('#aRight').onclick = () => st
 $('#aUp').onclick = () => step(0, 0.2); $('#aDown').onclick = () => step(0, -0.2);
 $('#fovMinus').onclick = () => { S.fov = Math.max(40, S.fov - 1); $('#fovVal').textContent = S.fov + '°'; };
 $('#fovPlus').onclick = () => { S.fov = Math.min(95, S.fov + 1); $('#fovVal').textContent = S.fov + '°'; };
-$('#resetOff').onclick = () => { S.manYaw = S.manPitch = S.autoYaw = S.autoPitch = 0; };
+$('#resetOff').onclick = () => { S.manYaw = S.manPitch = S.autoYaw = S.autoPitch = 0; lsSet('bv.manYaw', 0); lsSet('bv.manPitch', 0); };
 async function setFront(on) {
   if (on === S.front) return;
   S.front = on;
@@ -1460,7 +1464,7 @@ $('#fovVal').textContent = S.fov + '°';
 /* ---------- version et mises à jour (même principe que Mon Carnet de Salle) ---------- */
 // sw.js installe et télécharge tout seul la nouvelle version, mais continue de servir l'ancienne
 // tant que tu n'as pas touché « Installer » : aucune mise à jour ne s'installe d'elle-même.
-const APP_VERSION='0.7.4';
+const APP_VERSION='0.7.5';
 const runningVersion = APP_VERSION;
 const UPDATE_SEEN_KEY = 'bv.maj_vue', UPDATE_CHECK_MIN_MS = 30 * 60 * 1000;
 let activeVersion = null, updateState = null, lastUpdateCheck = 0, newsOpen = false, newsTimer = null;

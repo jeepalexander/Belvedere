@@ -98,6 +98,15 @@ progress{width:100%;max-width:420px}
 #guideList .n{flex:none;width:26px;height:26px;border-radius:50%;border:1px solid rgba(255,255,255,.6);display:flex;align-items:center;justify-content:center;font-size:12px}
 #guideList .m{margin-left:auto;opacity:.75;font-size:13px;white-space:nowrap}
 #guideList .h{opacity:.6;font-style:italic}
+/* vue boussole : la boussole et les tris restent en haut, seule la liste défile, Fermer reste en bas comme un menu */
+#guidePanel{overflow:hidden}
+#guidePanel>*{flex:none}
+#guidePanel h2{margin:0 0 6px}
+#guidePlan{max-width:min(420px,44vh)}
+#guidePanel .row{margin:6px 0}
+#guideList{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0;border-top:1px solid rgba(255,255,255,.12)}
+#guideFoot{width:100%;max-width:420px;margin:0!important;padding-top:10px;border-top:1px solid rgba(255,255,255,.18)}
+#guideFoot .btn{flex:1}
 .legal{font-size:12px;opacity:.7;margin:6px 0}.legal a{color:inherit}
 .rb.has-update{position:relative}.rb.has-update::after{content:"";position:absolute;top:2px;right:2px;width:11px;height:11px;border-radius:50%;background:var(--warn);border:2px solid #0c1624}
 #news ul{text-align:left;max-width:420px;margin:0 0 8px;padding-left:22px;font-size:15px;line-height:1.5}
@@ -134,7 +143,12 @@ progress{width:100%;max-width:420px}
 #gpxProf{left:calc(env(safe-area-inset-left) + 12px);right:var(--side);bottom:calc(env(safe-area-inset-bottom) + 10px)}
 #coupe{max-height:calc(100% - 10px);overflow-y:auto}
 .sheet{padding-left:calc(env(safe-area-inset-left) + 16px);padding-right:calc(env(safe-area-inset-right) + 16px)}
-#guidePlan{max-width:min(420px,82vh)}
+#guidePanel:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;gap:0 18px;align-items:start;justify-items:center}
+#guidePanel h2{grid-column:2;grid-row:1}
+#guidePlan{grid-column:1;grid-row:1/-1;align-self:center;width:auto;height:min(420px,calc(100vh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));max-width:none}
+#guidePanel .row{grid-column:2}
+#guideList{grid-column:2;grid-row:3;align-self:stretch;max-width:none}
+#guideFoot{grid-column:2;grid-row:4;max-width:none}
 #start{display:grid;grid-template-columns:auto auto;justify-content:center;align-content:end;gap:10px 14px;padding-bottom:calc(env(safe-area-inset-bottom) + 14px);background:linear-gradient(to top,rgba(8,14,24,.8),rgba(8,14,24,0) 62%),url(accueil.webp) 75% 0/cover no-repeat,linear-gradient(#10233d,#2f5a88 55%,#d7a27c);background-color:#10233d}
 #start>*{grid-column:1/-1;justify-self:center}
 #start .btn{grid-column:auto;min-width:220px}#goBtn{justify-self:end!important}#demoBtn{justify-self:start!important}#start #msg:empty{display:none}#start #startUpd{grid-column:1/-1;justify-self:center!important}
@@ -172,6 +186,7 @@ progress{width:100%;max-width:420px}
 
 <div id="tune" class="glass" hidden>
   <div class="row"><span>Champ</span><button id="fovMinus" aria-label="Réduire le champ de vision">−</button><b id="fovVal">65°</b><button id="fovPlus" aria-label="Augmenter le champ de vision">+</button></div>
+  <div class="row"><span id="offVal"></span></div>
   <div class="row"><button id="resetOff">Remettre à zéro</button></div>
 </div>
 
@@ -241,7 +256,7 @@ progress{width:100%;max-width:420px}
   <canvas id="guidePlan" width="720" height="720"></canvas>
   <div class="row"><button class="btn sel" id="gSortD">Distance ↑</button><button class="btn" id="gSortA">Altitude ↓</button><button class="btn" id="gSortZ">Direction ↑</button></div>
   <ul id="guideList"></ul>
-  <div class="row"><button class="btn" id="closeGuide">Fermer</button></div>
+  <div class="row" id="guideFoot"><button class="btn" id="closeGuide">Fermer</button></div>
 </div>
 <div id="relPanel" class="sheet" hidden>
   <h2>Fiabilité de la crête</h2>
@@ -299,6 +314,6 @@ progress{width:100%;max-width:420px}
   <div id="ver"></div>
 </div>
 
-<script src="app.js?v=0.7.4"></script>
+<script src="app.js?v=0.7.5"></script>
 </body>
 </html>

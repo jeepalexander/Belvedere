@@ -4,6 +4,17 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.5] - 2026-12-13
+### Corrigé (co-auteur : Claude)
+- Décalage du cap enregistré (`bv.manYaw`, `bv.manPitch`) remis à zéro une seule fois (`bv.offClean`) : jusqu'à 0.7.3, le recalage auto y était ajouté à chaque ouverture du cadenas et à chaque mise à jour, et 0.7.4 arrêtait le cumul sans effacer ce qui était déjà gardé.
+- « Remettre à zéro » efface aussi le réglage enregistré, pas seulement celui de la séance.
+### Ajouté (co-auteur : Claude)
+- Cadenas ouvert : le décalage du cap est affiché en degrés.
+- Vue boussole : la boussole et les tris restent en haut, seule la liste défile, Fermer est fixé en bas comme un menu ; en paysage, boussole à gauche et liste à droite.
+- Tests : ancien décalage effacé une fois, réglage ensuite gardé, affichage et remise à zéro ; liste qui défile sous la boussole fixe.
+
+---
+
 ## [0.7.4] - 2026-12-13
 ### Corrigé (co-auteur : Claude)
 - Recalage auto par l'image : à coût égal (horizon plat ou flou), le plus petit décalage est gardé, et l'app ne tourne que si la crête colle nettement mieux. Avant, le décalage le plus à gauche était choisi et les points glissaient vers la gauche, téléphone immobile.

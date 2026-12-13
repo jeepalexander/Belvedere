@@ -146,6 +146,9 @@ const srv = http.createServer((q, r) => {
     await p.click('#guideBtn'); await p.waitForTimeout(300);
     const nGuide = await p.evaluate(() => document.querySelectorAll('#guideList li').length);
     ok(nGuide >= 5 && nGuide === await p.evaluate(() => __bvx.guideItems().length), `mode guide : ${nGuide} sommets listés`);
+    // la boussole reste en haut, seule la liste défile dessous, Fermer reste en bas de l'écran
+    const gs = await p.evaluate(() => { const l = document.querySelector('#guideList'), pn = document.querySelector('#guidePanel'), pl = document.querySelector('#guidePlan'); const t0 = pl.getBoundingClientRect().top; l.scrollTop = 9999; pn.scrollTop = 9999; const r = { lst: l.scrollTop, pst: pn.scrollTop, dt: pl.getBoundingClientRect().top - t0, cb: document.querySelector('#closeGuide').getBoundingClientRect().bottom, H: innerHeight }; l.scrollTop = 0; return r; });
+    ok(gs.lst > 0 && gs.pst === 0 && gs.dt === 0 && gs.cb <= gs.H && gs.cb > gs.H - 80, `vue boussole : la liste défile sous la boussole fixe, Fermer en bas (${JSON.stringify(gs)})`);
     ok(await p.evaluate(() => { const c = document.querySelector('#guidePlan'); return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 0); }), 'plan du mode guide dessiné');
     // la vue boussole suit le téléphone : le cône du champ de vision tourne quand le cap change
     const planSig = () => p.evaluate(() => { const c = document.querySelector('#guidePlan'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 4 * 37) h = (h * 31 + d[i] + d[i + 1] * 3 + d[i + 3] * 7) % 1000000007; return h; });
@@ -212,6 +215,24 @@ const srv = http.createServer((q, r) => {
     for (const f of ['index.html', 'conditions.html', 'confidentialite.html', 'credits.html']) {
       const h = read(f), csp = (h.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
       ok(csp && !/script-src[^;]*'unsafe-(inline|eval)'/.test(csp) && !/<script(?![^>]*\bsrc=)[^>]*>/.test(h) && !/\son[a-z]+=["']/.test(h), f + ' : CSP stricte, aucun script dans la page');
+    }
+
+    // ---------- 1 ter. ancien décalage enregistré (recalage auto cumulé jusqu'à 0.7.3) : remis à zéro une seule fois
+    {
+      const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, deviceScaleFactor: 1 });
+      await ctx.addInitScript(() => { if (!sessionStorage.getItem('t')) { sessionStorage.setItem('t', '1'); localStorage.setItem('bv.manYaw', '37.5'); localStorage.setItem('bv.manPitch', '-4'); } });
+      const P = await ctx.newPage();
+      await P.goto(base + '?demo=1'); await P.waitForFunction(() => window.__bv, null, { timeout: 20000 });
+      ok(await P.evaluate(() => __bv.manYaw === 0 && __bv.manPitch === 0 && localStorage.getItem('bv.manYaw') === '0'), 'ancien décalage de 37,5° remis à zéro au premier lancement');
+      await P.evaluate(() => localStorage.setItem('bv.manYaw', '2.5'));
+      await P.reload(); await P.waitForFunction(() => window.__bv, null, { timeout: 20000 });
+      ok(await P.evaluate(() => __bv.manYaw === 2.5), 'un réglage manuel fait ensuite est gardé');
+      await P.waitForFunction(() => window.__bv && __bv.prof, null, { timeout: 20000 });
+      await P.click('#lock'); await P.waitForTimeout(400);
+      ok(/Décalage du cap \+2,5°/.test(await P.textContent('#offVal')), 'cadenas ouvert : le décalage est affiché (' + await P.textContent('#offVal') + ')');
+      await P.click('#resetOff'); await P.waitForTimeout(400);
+      ok(await P.evaluate(() => __bv.manYaw === 0 && localStorage.getItem('bv.manYaw') === '0'), 'Remettre à zéro efface aussi le réglage enregistré');
+      await ctx.close();
     }
 
     // ---------- 1 bis. paysage : capteurs tournés avec l'écran, boutons sur le côté droit
