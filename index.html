@@ -41,18 +41,32 @@ button{font:inherit;color:inherit;cursor:pointer}
 #shutter span{width:52px;height:52px;border-radius:50%;background:#fff;display:block}
 #dataBtn{color:var(--warn)}#dataBtn.ok{color:var(--ok)}
 #lockWrap{position:fixed;right:-18px;bottom:calc(env(safe-area-inset-bottom) - 7px);width:132px;height:132px;z-index:2;pointer-events:none}
-#lockWrap.open{right:14px;bottom:calc(env(safe-area-inset-bottom) + 128px)}
 #lockWrap button{pointer-events:auto}
-#lockWrap .arr{position:absolute;width:44px;height:44px;border-radius:50%;border:1.5px solid rgba(255,255,255,.75);background:var(--glass);display:none;align-items:center;justify-content:center;padding:0}
-#lockWrap.open .arr{display:flex}
-#lockWrap .arr svg{width:20px;height:20px}
-#aUp{left:44px;top:0}#aDown{left:44px;bottom:0}#aLeft{left:0;top:44px}#aRight{right:0;top:44px}
+#lockWrap .arr{position:absolute;width:64px;height:64px;border-radius:50%;border:1.5px solid rgba(255,255,255,.75);background:var(--glass);display:none;align-items:center;justify-content:center;padding:0}
+#lockWrap .arr{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#lockWrap.open .arr{display:flex;animation:bvArrIn .22s .26s both}
+/* trait pointillé du cadenas vers le centre des flèches : il part du cadenas, puis les flèches apparaissent */
+#lockLine{position:absolute;left:0;top:0;width:132px;height:132px;overflow:visible;pointer-events:none;display:none}
+#lockWrap.open #lockLine{display:block}
+#lockLine .bvL{display:none}
+.bvDash{fill:none;stroke:var(--warn);stroke-width:2.5;stroke-dasharray:6 5;stroke-linecap:round}
+.bvDraw{fill:none;stroke:#fff;stroke-width:10;stroke-dasharray:1;stroke-dashoffset:1}
+#lockWrap.open .bvDraw{animation:bvDraw .3s ease-out forwards}
+@keyframes bvDraw{to{stroke-dashoffset:0}}
+.bvEnd{fill:var(--warn);transform-box:fill-box;transform-origin:center}
+#lockWrap.open .bvEnd{animation:bvArrIn .16s .26s both}
+@keyframes bvArrIn{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#lockWrap.open .arr,#lockWrap.open .bvEnd{animation:none}#lockWrap.open .bvDraw{animation:none;stroke-dashoffset:0}}
+#lockWrap .arr svg{width:30px;height:30px}
+/* cadenas ouvert : le cadenas ne bouge pas, les 4 flèches, de la taille du cadenas, forment une croix juste au-dessus de lui */
+#aUp{left:-28px;top:-166px}#aLeft{left:-92px;top:-102px}#aRight{left:36px;top:-102px}#aDown{left:-28px;top:-38px}
 #lock{position:absolute;left:34px;top:34px;width:64px;height:64px;border-radius:50%;border:2px solid #fff;background:var(--glass);padding:0;display:flex;align-items:center;justify-content:center}
-#lockWrap.open #lock{left:44px;top:44px;width:44px;height:44px;border-color:var(--warn);color:var(--warn)}
+#lockWrap.open #lock{border-color:var(--warn);color:var(--warn)}
 #lock svg{width:26px;height:26px}
-#lockWrap.open #lock svg{width:20px;height:20px}
-#tune{position:fixed;left:14px;bottom:calc(env(safe-area-inset-bottom) + 138px);padding:8px 10px;border-radius:16px;display:flex;flex-direction:column;gap:8px;font-size:13px;max-width:200px}
-#tune .row{display:flex;align-items:center;gap:8px}
+#tune{position:fixed;left:14px;bottom:calc(env(safe-area-inset-bottom) + 99px);padding:8px 10px;border-radius:16px;display:flex;flex-direction:column;gap:8px;font-size:13px;width:154px;box-sizing:border-box}
+#tune .row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#tune .row:first-child>span{flex-basis:100%}
+#tune #resetOff{flex:1}
 #tune button{min-width:40px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.08);padding:0 10px}
 #hint{position:fixed;left:14px;right:160px;top:calc(env(safe-area-inset-top) + 108px);font-size:13px;padding:8px 12px;border-radius:14px}
 .sheet{position:fixed;inset:0;background:rgba(6,10,18,.94);display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 14px);overflow:auto;touch-action:pan-y;z-index:5}
@@ -137,9 +151,10 @@ progress{width:100%;max-width:420px}
 #bar .br{flex-direction:column;align-self:stretch;justify-content:flex-end;gap:12px;padding-left:0}
 #shutter{width:64px;height:64px}#shutter span{width:44px;height:44px}
 #lockWrap{right:calc(env(safe-area-inset-right) - 16px);bottom:calc(env(safe-area-inset-bottom) - 22px)}
-#lockWrap.open{right:calc(var(--side) + 6px);bottom:calc(env(safe-area-inset-bottom) + 8px)}
+#aUp{left:-118px;top:-90px}#aLeft{left:-182px;top:-26px}#aRight{left:-54px;top:-26px}#aDown{left:-118px;top:38px}
 #tune{left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 12px)}
-#hint{left:calc(env(safe-area-inset-left) + 14px);right:calc(var(--side) + 150px);top:auto;bottom:calc(env(safe-area-inset-bottom) + 146px)}
+#hint{left:calc(env(safe-area-inset-left) + 180px);right:calc(var(--side) + 210px);top:auto;bottom:calc(env(safe-area-inset-bottom) + 12px)}
+#lockLine .bvP{display:none}#lockLine .bvL{display:inline}
 #gpxProf{left:calc(env(safe-area-inset-left) + 12px);right:var(--side);bottom:calc(env(safe-area-inset-bottom) + 10px)}
 #coupe{max-height:calc(100% - 10px);overflow-y:auto}
 .sheet{padding-left:calc(env(safe-area-inset-left) + 16px);padding-right:calc(env(safe-area-inset-right) + 16px)}
@@ -191,6 +206,15 @@ progress{width:100%;max-width:420px}
 </div>
 
 <div id="lockWrap">
+  <!-- trait coudé du cadenas au centre des flèches : monte, puis passe en biais entre les flèches du bas et de droite (à gauche puis en biais en paysage) -->
+  <svg id="lockLine" viewBox="0 0 132 132" aria-hidden="true">
+    <defs>
+      <mask id="bvMaskP" maskUnits="userSpaceOnUse" x="-300" y="-300" width="600" height="600"><path class="bvDraw" pathLength="1" d="M66 30V4Q66 -8 57.5 -16.5L4 -70"/></mask>
+      <mask id="bvMaskL" maskUnits="userSpaceOnUse" x="-300" y="-300" width="600" height="600"><path class="bvDraw" pathLength="1" d="M30 66H-14Q-26 66 -34.5 57.5L-86 6"/></mask>
+    </defs>
+    <g class="bvP"><path class="bvDash" mask="url(#bvMaskP)" d="M66 30V4Q66 -8 57.5 -16.5L4 -70"/><circle class="bvEnd" cx="4" cy="-70" r="4.5"/></g>
+    <g class="bvL"><path class="bvDash" mask="url(#bvMaskL)" d="M30 66H-14Q-26 66 -34.5 57.5L-86 6"/><circle class="bvEnd" cx="-86" cy="6" r="4.5"/></g>
+  </svg>
   <button class="arr" id="aUp" aria-label="Monter le profil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>
   <button class="arr" id="aDown" aria-label="Descendre le profil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <button class="arr" id="aLeft" aria-label="Décaler le profil vers la gauche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
@@ -314,6 +338,6 @@ progress{width:100%;max-width:420px}
   <div id="ver"></div>
 </div>
 
-<script src="app.js?v=0.7.5"></script>
+<script src="app.js?v=0.7.6"></script>
 </body>
 </html>

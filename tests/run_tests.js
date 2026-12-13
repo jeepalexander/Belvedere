@@ -217,6 +217,28 @@ const srv = http.createServer((q, r) => {
       ok(csp && !/script-src[^;]*'unsafe-(inline|eval)'/.test(csp) && !/<script(?![^>]*\bsrc=)[^>]*>/.test(h) && !/\son[a-z]+=["']/.test(h), f + ' : CSP stricte, aucun script dans la page');
     }
 
+    // cadenas ouvert : le cadenas garde sa place et sa taille, les 4 flèches (taille du cadenas) sont au-dessus de lui
+    {
+      const rr = id => p.evaluate(i => { const r = document.getElementById(i).getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width }; }, id);
+      const c0 = await rr('lock'); await p.click('#lock'); await p.waitForTimeout(800);
+      const c1 = await rr('lock'), ar = await Promise.all(['aUp', 'aDown', 'aLeft', 'aRight'].map(rr)), tu = await rr('tune');
+      ok(JSON.stringify(c0) === JSON.stringify(c1), 'cadenas ouvert : le cadenas ne bouge pas et garde sa taille');
+      ok(ar.every(a => a.w === 64 && a.b <= c1.t && a.l >= 0 && a.r <= 390 && a.t >= 0) && ar.every(a => a.t >= tu.b || a.r <= tu.l || a.l >= tu.r), 'cadenas ouvert : 4 flèches de 64 px au-dessus du cadenas, sans toucher le réglage du champ');
+      // trait pointillé du cadenas jusqu'au centre de la croix des flèches
+      const ln = await p.evaluate(() => {
+        const g = [...document.querySelectorAll('#lockLine .bvDash')].find(e => e.getBoundingClientRect().width > 0), M = g.getScreenCTM(), L = g.getTotalLength();
+        const pt = d => { const q = g.getPointAtLength(d); return { x: M.a * q.x + M.c * q.y + M.e, y: M.b * q.x + M.d * q.y + M.f }; };
+        const c = id => { const r = document.getElementById(id).getBoundingClientRect(); return { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }; };
+        const k = c('lock'), ar = ['aUp', 'aDown', 'aLeft', 'aRight'].map(c), cx = (ar[2].x + ar[3].x) / 2, cy = (ar[0].y + ar[1].y) / 2;
+        let clear = Infinity; for (let d = 0; d <= L; d += 2) { const q = pt(d); for (const a of ar) clear = Math.min(clear, Math.hypot(q.x - a.x, q.y - a.y)); }
+        const s = pt(0), e = pt(L);
+        return { end: Math.hypot(e.x - cx, e.y - cy), start: Math.hypot(s.x - k.x, s.y - k.y), clear };
+      });
+      ok(ln.end < 3 && ln.start > 33 && ln.start < 40 && ln.clear > 34, `cadenas ouvert : trait coudé du bord du cadenas au centre des flèches, sans passer sous une flèche (${JSON.stringify(ln)})`);
+      ok(tu.l < 20 && tu.r <= Math.min(...ar.map(a => a.l)) && tu.b > 600, 'cadenas ouvert : réglage du champ à la verticale, à gauche des flèches');
+      await p.click('#lock'); await p.waitForTimeout(200);
+    }
+
     // ---------- 1 ter. ancien décalage enregistré (recalage auto cumulé jusqu'à 0.7.3) : remis à zéro une seule fois
     {
       const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, deviceScaleFactor: 1 });

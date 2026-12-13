@@ -4,6 +4,15 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.6] - 2026-12-13
+### Modifié (co-auteur : Claude)
+- Cadenas ouvert : le cadenas garde sa place et sa taille ; les 4 flèches de recalage passent à 64 px (la taille du cadenas) et forment une croix au-dessus de lui (à sa gauche en paysage, la barre occupant le côté droit).
+- Animation d'ouverture : un trait pointillé jaune coudé (SVG, coin arrondi) part du bord du cadenas, se glisse entre les flèches du bas et de droite et finit par un point au centre de la croix, puis les flèches apparaissent (désactivée si le téléphone demande moins d'animations).
+- Réglage du champ organisé à la verticale, en bas à gauche, à côté des flèches ; en paysage, la consigne du cadenas passe à sa droite.
+- Tests : cadenas immobile à l'ouverture, flèches au-dessus, trait coudé du cadenas au centre de la croix sans passer sous une flèche, réglage du champ à gauche des flèches.
+
+---
+
 ## [0.7.5] - 2026-12-13
 ### Corrigé (co-auteur : Claude)
 - Décalage du cap enregistré (`bv.manYaw`, `bv.manPitch`) remis à zéro une seule fois (`bv.offClean`) : jusqu'à 0.7.3, le recalage auto y était ajouté à chaque ouverture du cadenas et à chaque mise à jour, et 0.7.4 arrêtait le cumul sans effacer ce qui était déjà gardé.
