@@ -56,6 +56,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 .bvEnd{fill:var(--warn);transform-box:fill-box;transform-origin:center}
 #lockWrap.open .bvEnd{animation:bvArrIn .16s .26s both}
 @keyframes bvArrIn{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
+/* fermeture : l'inverse de l'ouverture */
+#lockWrap.closing .arr{display:flex;pointer-events:none;animation:bvArrOut .16s both}
+#lockWrap.closing #lockLine{display:block}
+#lockWrap.closing .bvEnd{animation:bvArrOut .12s .1s both}
+#lockWrap.closing .bvDraw{stroke-dashoffset:0;animation:bvUndraw .28s .16s ease-in forwards}
+@keyframes bvArrOut{from{opacity:1;transform:none}to{opacity:0;transform:scale(.4)}}
+@keyframes bvUndraw{from{stroke-dashoffset:0}to{stroke-dashoffset:1}}
+@media (prefers-reduced-motion:reduce){#lockWrap.closing .arr,#lockWrap.closing #lockLine{display:none}}
 @media (prefers-reduced-motion:reduce){#lockWrap.open .arr,#lockWrap.open .bvEnd{animation:none}#lockWrap.open .bvDraw{animation:none;stroke-dashoffset:0}}
 #lockWrap .arr svg{width:30px;height:30px}
 /* cadenas ouvert : le cadenas ne bouge pas, les 4 flèches, de la taille du cadenas, forment une croix juste au-dessus de lui */
@@ -338,6 +346,6 @@ progress{width:100%;max-width:420px}
   <div id="ver"></div>
 </div>
 
-<script src="app.js?v=0.7.6"></script>
+<script src="app.js?v=0.7.7"></script>
 </body>
 </html>

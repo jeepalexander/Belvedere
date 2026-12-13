@@ -4,6 +4,13 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.7] - 2026-12-13
+### Modifié (co-auteur : Claude)
+- Fermeture du cadenas animée à l'inverse de l'ouverture : les flèches et le point central disparaissent, puis le trait coudé se replie vers le cadenas (classe `closing`, 480 ms ; rien si le téléphone demande moins d'animations).
+- Test : animation inverse à la fermeture, puis flèches et trait cachés.
+
+---
+
 ## [0.7.6] - 2026-12-13
 ### Modifié (co-auteur : Claude)
 - Cadenas ouvert : le cadenas garde sa place et sa taille ; les 4 flèches de recalage passent à 64 px (la taille du cadenas) et forment une croix au-dessus de lui (à sa gauche en paysage, la barre occupant le côté droit).

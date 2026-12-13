@@ -236,7 +236,12 @@ const srv = http.createServer((q, r) => {
       });
       ok(ln.end < 3 && ln.start > 33 && ln.start < 40 && ln.clear > 34, `cadenas ouvert : trait coudé du bord du cadenas au centre des flèches, sans passer sous une flèche (${JSON.stringify(ln)})`);
       ok(tu.l < 20 && tu.r <= Math.min(...ar.map(a => a.l)) && tu.b > 600, 'cadenas ouvert : réglage du champ à la verticale, à gauche des flèches');
-      await p.click('#lock'); await p.waitForTimeout(200);
+      // fermeture : animation inverse, puis flèches et trait cachés
+      await p.click('#lock');
+      const mid = await p.evaluate(() => document.getElementById('lockWrap').classList.contains('closing') && getComputedStyle(document.getElementById('lockLine')).display !== 'none');
+      await p.waitForTimeout(700);
+      const fin = await p.evaluate(() => !document.getElementById('lockWrap').classList.contains('closing') && ['lockLine', 'aUp', 'aDown', 'aLeft', 'aRight'].every(id => getComputedStyle(document.getElementById(id)).display === 'none'));
+      ok(mid && fin, 'cadenas refermé : animation inverse, puis flèches et trait cachés');
     }
 
     // ---------- 1 ter. ancien décalage enregistré (recalage auto cumulé jusqu'à 0.7.3) : remis à zéro une seule fois

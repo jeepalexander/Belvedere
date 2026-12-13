@@ -675,8 +675,13 @@ function hasNearbyPeaks() { for (const p of S.peaks.values()) if (approxDist(p, 
 function setChip(t) { $('#chipPos').textContent = t; }
 
 /* ---------- cadenas, recalage manuel ---------- */
+let bvLockCloseT = 0;
 function setLocked(l) {
+  const wasOpen = !S.locked;
   S.locked = l;
+  // fermeture : animation inverse (les flèches disparaissent, puis le trait se replie vers le cadenas)
+  clearTimeout(bvLockCloseT); $('#lockWrap').classList.remove('closing');
+  if (l && wasOpen) { $('#lockWrap').classList.add('closing'); bvLockCloseT = setTimeout(() => $('#lockWrap').classList.remove('closing'), 480); }
   $('#lockWrap').classList.toggle('open', !l);
   $('#lock').setAttribute('aria-pressed', String(!l));
   $('#lock').setAttribute('aria-label', l ? 'Déverrouiller le recalage manuel' : 'Verrouiller le recalage');
@@ -1464,7 +1469,7 @@ $('#fovVal').textContent = S.fov + '°';
 /* ---------- version et mises à jour (même principe que Mon Carnet de Salle) ---------- */
 // sw.js installe et télécharge tout seul la nouvelle version, mais continue de servir l'ancienne
 // tant que tu n'as pas touché « Installer » : aucune mise à jour ne s'installe d'elle-même.
-const APP_VERSION='0.7.6';
+const APP_VERSION='0.7.7';
 const runningVersion = APP_VERSION;
 const UPDATE_SEEN_KEY = 'bv.maj_vue', UPDATE_CHECK_MIN_MS = 30 * 60 * 1000;
 let activeVersion = null, updateState = null, lastUpdateCheck = 0, newsOpen = false, newsTimer = null;
