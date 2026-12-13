@@ -207,6 +207,38 @@ const srv = http.createServer((q, r) => {
       ok(csp && !/script-src[^;]*'unsafe-(inline|eval)'/.test(csp) && !/<script(?![^>]*\bsrc=)[^>]*>/.test(h) && !/\son[a-z]+=["']/.test(h), f + ' : CSP stricte, aucun script dans la page');
     }
 
+    // ---------- 1 bis. paysage : capteurs tournés avec l'écran, boutons sur le côté droit
+    const L = await (await b.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 })).newPage();
+    const errsL = []; L.on('pageerror', e => errsL.push(e.message));
+    await L.goto(base + '?demo=1');
+    await L.waitForFunction(() => window.__bv && window.__bv.prof, null, { timeout: 20000 });
+    await L.waitForTimeout(1500);
+    const ori = await L.evaluate(() => {
+      // téléphone debout, tourné d'un quart de tour vers la gauche (haut du téléphone vers l'ouest), caméra vers le nord
+      const near = (v, w) => Math.hypot(v[0] - w[0], v[1] - w[1], v[2] - w[2]) < 0.05;
+      let found = null;
+      for (let a = 0; a < 360 && !found; a += 5) for (let be = -180; be < 180 && !found; be += 5) for (let g = -90; g <= 90 && !found; g += 5) {
+        const raw = __bvx.basisFromOri({ a, b: be, g });
+        if (near(raw.r, [0, 0, 1]) && near(raw.u, [-1, 0, 0])) found = raw;
+      }
+      if (!found) return null;
+      const s = __bvx.screenBasis(found, 90);
+      return { r: s.r.map(Math.round), u: s.u.map(Math.round), f: s.f.map(Math.round) };
+    });
+    ok(ori && ori.r.join() === '1,0,0' && ori.u.join() === '0,0,1' && ori.f.join() === '0,1,0', 'paysage : droite de l\'écran à l\'est, haut vers le ciel, caméra au nord ' + JSON.stringify(ori));
+    const fl = await L.evaluate(() => { const pr = __bvx.projector(844, 390, { dims: { w: 1920, h: 1080 }, basis: { r: [1, 0, 0], u: [0, 0, 1], f: [0, 1, 0] }, c: 0, p: 0, fov: 65 }), q = pr.P(32.5, 0); return q && q[0]; });
+    ok(Math.abs(fl - 844) < 3, `paysage : le champ de vision couvre la largeur de l'écran (bord à ${Math.round(fl)} px)`);
+    const lyL = await L.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(); return { sh: r('shutter'), sun: r('sunBtn'), fl: r('flipBtn'), lk: r('lock'), da: r('dataBtn'), W: innerWidth, H: innerHeight }; });
+    ok(lyL.sh.left > lyL.W - 100 && lyL.sun.bottom < lyL.sh.top && lyL.fl.top > lyL.sh.bottom && lyL.lk.top > lyL.fl.bottom && lyL.lk.bottom <= lyL.H && lyL.da.right < lyL.sh.left, 'paysage : barre sur le côté droit (lumière, photo, caméra, cadenas), données à sa gauche');
+    await L.click('#lock'); await L.waitForTimeout(300);
+    const arrL = await L.evaluate(() => ['aUp', 'aDown', 'aLeft', 'aRight', 'tune'].every(id => { const r = document.getElementById(id).getBoundingClientRect(); return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; }));
+    ok(arrL, 'paysage : flèches de recalage et champ de vision entièrement à l\'écran');
+    await L.click('#lock');
+    await L.click('#shutter'); await L.waitForTimeout(600);
+    ok(await L.evaluate(() => { const c = document.querySelector('#cardPrev'); return !document.querySelector('#sheet').hidden && c.width > c.height; }), 'paysage : carte postale en largeur');
+    await L.click('#closeSheet');
+    ok(errsL.length === 0, 'paysage : aucune erreur' + (errsL.length ? ' : ' + errsL.join(' | ') : ''));
+
     // ---------- 2. mises à jour : rien ne s'installe sans accord
     const q = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage();
     const st = () => q.evaluate(() => ({ ver: document.querySelector('#ver').textContent, btn: document.querySelector('#updBtn').textContent, dot: document.querySelector('#dataBtn').classList.contains('has-update'), news: !document.querySelector('#news').hidden }));

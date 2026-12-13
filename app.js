@@ -311,7 +311,7 @@ function basisFromOri(o) {
   };
 }
 function basisDemo() {
-  const h = S.demoHeading * D2R, p = S.demoPitch * D2R;
+  const h = S.demoHeading * D2R, p = (S.demoPitch + (innerWidth > innerHeight ? 5 : 0)) * D2R; // en paysage, la démo lève un peu le téléphone pour garder les noms
   return {
     r: [Math.cos(h), -Math.sin(h), 0],
     u: [-Math.sin(h) * Math.sin(p), -Math.cos(h) * Math.sin(p), Math.cos(p)],
@@ -319,15 +319,25 @@ function basisDemo() {
   };
 }
 function norm(v) { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }
+// rotation de l'écran (0 en portrait, 90 ou 270 en paysage) : les capteurs restent liés au téléphone, l'image tourne avec l'écran
+function screenAngle() {
+  const a = screen.orientation && typeof screen.orientation.angle === 'number' ? screen.orientation.angle : typeof window.orientation === 'number' ? window.orientation : 0;
+  return ((a % 360) + 360) % 360;
+}
+function screenBasis(raw, ang) { // droite et haut de l'écran à partir des axes du téléphone ; « devant » (la caméra) ne change pas
+  if (!ang) return raw;
+  const t = ang * D2R, c = Math.cos(t), s = Math.sin(t);
+  return { r: raw.r.map((v, i) => v * c - raw.u[i] * s), u: raw.r.map((v, i) => v * s + raw.u[i] * c), f: raw.f };
+}
 function updateBasis() {
   let raw = null;
   if (S.demo) raw = basisDemo();
-  else if (S.ori) raw = basisFromOri(S.ori);
+  else if (S.ori) raw = screenBasis(basisFromOri(S.ori), screenAngle());
   if (!raw) return;
   if (!S.demo && S.compass != null) {
     const hRel = Math.atan2(raw.f[0], raw.f[1]) / D2R;
     if (Math.abs(raw.f[2]) < 0.85) {
-      const diff = ((S.compass - hRel) % 360 + 540) % 360 - 180;
+      const diff = ((S.compass + screenAngle() - hRel) % 360 + 540) % 360 - 180; // boussole iPhone : cap du haut du téléphone, sans tenir compte de la rotation de l'écran
       if (!S.iosYawInit) { S.iosYaw = diff; S.iosYawInit = true; }
       else S.iosYaw += (((diff - S.iosYaw) + 540) % 360 - 180) * 0.08;
     }
@@ -342,8 +352,8 @@ function frameSrc() {
 }
 function projector(W, H, over) {
   const src = (over && over.dims) || frameSrc() || { w: W, h: H };
-  const sw = Math.min(src.w, src.h), sh = Math.max(src.w, src.h);
-  const scale = Math.max(W / sw, H / sh), f = (sh * scale / 2) / Math.tan(((over && over.fov) || S.fov) * D2R / 2);
+  const sw = Math.min(src.w, src.h), sh = Math.max(src.w, src.h); // le champ de vision est compté sur le grand côté de l'image
+  const scale = W > H ? Math.max(W / sh, H / sw) : Math.max(W / sw, H / sh), f = (sh * scale / 2) / Math.tan(((over && over.fov) || S.fov) * D2R / 2);
   const B0 = (over && over.basis) || S.basis, fr = over ? !!over.front : S.front;
   const B = fr ? { r: B0.r, u: B0.u, f: B0.f.map(v => -v) } : B0; // caméra avant : elle regarde à l'opposé de l'arrière, image en miroir
   const c = over ? over.c : S.manYaw + S.autoYaw + S.iosYaw, p = over ? over.p : S.manPitch + S.autoPitch;
@@ -368,7 +378,7 @@ function drawCover(ctx, el, sw, sh, W, H) {
   ctx.drawImage(el, (W - w) / 2, (H - h) / 2, w, h);
 }
 function drawOverlay(ctx, W, H, o) {
-  const u = W / 390, pr = projector(W, H, o.over), P = (a, e) => pr.P(a, e);
+  const u = Math.min(W, H) / 390, pr = projector(W, H, o.over), P = (a, e) => pr.P(a, e);
   const col = o.mono ? '#ffffff' : '#ffffff', sub = o.mono ? '#e6e6e6' : '#dbe6f2';
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   if (S.prof) {
@@ -1018,7 +1028,7 @@ function composePano(cv, sn) {
 function composeCard(cv) {
   const sn = card.snap; if (!sn) return false;
   if (card.pano) return composePano(cv, sn);
-  const Wi = 1080, Hi = Math.round(Wi * sn.aspect), pad = 54, foot = 190;
+  const Wi = sn.aspect < 1 ? 1620 : 1080, Hi = Math.round(Wi * sn.aspect), pad = 54, foot = 190;
   const img = document.createElement('canvas'); img.width = Wi; img.height = Hi;
   const ic = img.getContext('2d', { willReadFrequently: true });
   drawCover(ic, sn.cv, sn.w, sn.h, Wi, Hi);
@@ -1348,7 +1358,7 @@ function drawGuidePlan(items) {
   c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 1.5; c.fillStyle = 'rgba(255,255,255,.55)'; c.font = '20px system-ui,sans-serif'; c.textAlign = 'left';
   for (let k = 1; k <= 4; k++) { c.beginPath(); c.arc(C, C, R * k / 4 * sc, 0, 7); c.stroke(); c.fillText(Math.round(R * k / 4000) + ' km', C + 6, C - R * k / 4 * sc + 20); }
   // ta direction toujours en haut : le cône reste fixe et le plan (N, E, S, O et sommets) tourne en dessous
-  const h = planHeading(), half = Math.atan(Math.tan(S.fov * D2R / 2) * Math.min(innerWidth, innerHeight) / Math.max(innerWidth, innerHeight));
+  const h = planHeading(), half = innerWidth > innerHeight ? S.fov * D2R / 2 : Math.atan(Math.tan(S.fov * D2R / 2) * innerWidth / innerHeight); // cône : champ horizontal (grand côté en paysage)
   const at = (az, r) => { const t = (az - h) * D2R; return [C + Math.sin(t) * r, C - Math.cos(t) * r]; };
   c.fillStyle = 'rgba(255,200,87,.16)'; c.beginPath(); c.moveTo(C, C); c.arc(C, C, C - 36, -Math.PI / 2 - half, -Math.PI / 2 + half); c.closePath(); c.fill();
   c.textAlign = 'center'; c.font = '600 24px system-ui,sans-serif'; c.fillStyle = '#fff';
@@ -1435,7 +1445,7 @@ $('#fovVal').textContent = S.fov + '°';
 /* ---------- version et mises à jour (même principe que Mon Carnet de Salle) ---------- */
 // sw.js installe et télécharge tout seul la nouvelle version, mais continue de servir l'ancienne
 // tant que tu n'as pas touché « Installer » : aucune mise à jour ne s'installe d'elle-même.
-const APP_VERSION='0.7.1';
+const APP_VERSION='0.7.2';
 const runningVersion = APP_VERSION;
 const UPDATE_SEEN_KEY = 'bv.maj_vue', UPDATE_CHECK_MIN_MS = 30 * 60 * 1000;
 let activeVersion = null, updateState = null, lastUpdateCheck = 0, newsOpen = false, newsTimer = null;
@@ -1535,6 +1545,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   });
 }
 if (qs.get('demo') === '1') begin(true);
-window.__bv = S; window.__bvx = { AS, bodyAt, dayEvents, reliability, guideItems, planHeading, openPeak, trackTarget, setGpx, refreshGpxPanel, elev: (a, b) => DEM.get(a, b) }; window.__bvCompute = computeSkyline;
+window.__bv = S; window.__bvx = { AS, basisFromOri, screenBasis, projector, bodyAt, dayEvents, reliability, guideItems, planHeading, openPeak, trackTarget, setGpx, refreshGpxPanel, elev: (a, b) => DEM.get(a, b) }; window.__bvCompute = computeSkyline;
 requestAnimationFrame(frame);
 })();

@@ -4,6 +4,16 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.2] - 2026-12-13
+### Ajouté (co-auteur : Claude)
+- Mode paysage : la projection suit la rotation de l'écran (axes du téléphone tournés selon `screen.orientation.angle`), le champ de vision est compté sur le grand côté de l'image, la boussole de l'iPhone est corrigée de la rotation.
+- Disposition en paysage (téléphone couché) : barre des boutons sur le côté droit, flèches de recalage à sa gauche, profil GPX en bas, accueil en deux colonnes de boutons sous la crête.
+- Carte postale en largeur quand elle est prise en paysage ; cône de la vue boussole à la bonne largeur.
+- Manifeste : orientation libre (`any`).
+- Tests Chromium en paysage.
+
+---
+
 ## [0.7.1] - 2026-12-12
 ### Accueil (co-auteur : Claude)
 - Quand une mise à jour est disponible, l'accueil l'annonce par un bouton jaune « Nouvelle version x.y.z disponible », même après « Plus tard » ; le toucher rouvre la fenêtre « Nouvelle version ».

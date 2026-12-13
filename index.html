@@ -119,6 +119,27 @@ progress{width:100%;max-width:420px}
 #coupe .x{width:36px;height:36px;flex:none;border-radius:50%;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.08);font-size:18px;padding:0}
 #coupe .info{max-width:none;margin:4px 0 2px}
 #coupe .row{display:flex;justify-content:center;margin:8px 0 0}
+/* paysage (téléphone couché) : la barre du bas passe sur le côté droit, comme un appareil photo, pour garder toute la hauteur au paysage */
+@media (orientation:landscape) and (max-height:540px){
+:root{--side:calc(env(safe-area-inset-right) + 100px)}
+#top{right:var(--side);padding-left:calc(env(safe-area-inset-left) + 12px)}
+#bar{left:auto;top:0;width:var(--side);padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 18px) calc(env(safe-area-inset-bottom) + 12px) 18px;grid-template-columns:none;grid-template-rows:1fr auto 1fr;justify-items:center;background:linear-gradient(to left,rgba(8,14,24,.85),rgba(8,14,24,0))}
+#bar .bl{flex-direction:column;align-self:start}
+#bar .br{flex-direction:column;align-self:stretch;justify-content:flex-end;gap:12px;padding-left:0}
+#shutter{width:64px;height:64px}#shutter span{width:44px;height:44px}
+#lockWrap{right:calc(env(safe-area-inset-right) - 16px);bottom:calc(env(safe-area-inset-bottom) - 22px)}
+#lockWrap.open{right:calc(var(--side) + 6px);bottom:calc(env(safe-area-inset-bottom) + 8px)}
+#tune{left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 12px)}
+#hint{left:calc(env(safe-area-inset-left) + 14px);right:calc(var(--side) + 150px);top:auto;bottom:calc(env(safe-area-inset-bottom) + 146px)}
+#gpxProf{left:calc(env(safe-area-inset-left) + 12px);right:var(--side);bottom:calc(env(safe-area-inset-bottom) + 10px)}
+#coupe{max-height:calc(100% - 10px);overflow-y:auto}
+.sheet{padding-left:calc(env(safe-area-inset-left) + 16px);padding-right:calc(env(safe-area-inset-right) + 16px)}
+#guidePlan{max-width:min(420px,82vh)}
+#start{display:grid;grid-template-columns:auto auto;justify-content:center;align-content:end;gap:10px 14px;padding-bottom:calc(env(safe-area-inset-bottom) + 14px);background:linear-gradient(to top,rgba(8,14,24,.8),rgba(8,14,24,0) 62%),url(accueil.webp) 75% 0/cover no-repeat,linear-gradient(#10233d,#2f5a88 55%,#d7a27c);background-color:#10233d}
+#start>*{grid-column:1/-1;justify-self:center}
+#start .btn{grid-column:auto;min-width:220px}#goBtn{justify-self:end!important}#demoBtn{justify-self:start!important}#start #msg:empty{display:none}#start #startUpd{grid-column:1/-1;justify-self:center!important}
+#start p{max-width:560px}
+}
 </style>
 </head>
 <body>
@@ -278,6 +299,6 @@ progress{width:100%;max-width:420px}
   <div id="ver"></div>
 </div>
 
-<script src="app.js?v=0.7.1"></script>
+<script src="app.js?v=0.7.2"></script>
 </body>
 </html>
