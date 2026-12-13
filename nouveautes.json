@@ -13,5 +13,6 @@
   "0.6.9": ["Dans la vue boussole, chaque sommet garde son numéro, quel que soit le tri : seul l'ordre de la liste change.", "Les flèches des boutons de tri montrent le sens ; touche à nouveau le même bouton pour l'inverser.", "Touche un sommet dans la liste pour le voir en jaune sur la boussole ; touche-le encore pour ouvrir sa fiche."],
   "0.7.0": ["L'écran d'accueil montre une photo prise depuis le Refuge de la Valette, avec la ligne de crête calculée par Belvédère, l'Aiguille du Fruit et Le Grand Coin caché derrière."],
   "0.7.1": ["Quand une mise à jour est prête, l'accueil l'annonce avec un bouton jaune : touche-le pour voir les nouveautés."],
-  "0.7.2": ["L'app fonctionne maintenant aussi en paysage : tourne ton téléphone, la crête et les noms restent à leur place.", "En paysage, les boutons passent sur le côté droit, comme sur un appareil photo, pour laisser toute la hauteur au paysage.", "Les cartes postales prises en paysage sont en largeur."]
+  "0.7.2": ["L'app fonctionne maintenant aussi en paysage : tourne ton téléphone, la crête et les noms restent à leur place.", "En paysage, les boutons passent sur le côté droit, comme sur un appareil photo, pour laisser toute la hauteur au paysage.", "Les cartes postales prises en paysage sont en largeur."],
+  "0.7.3": ["L'écran tourne maintenant aussi dans l'app installée sur ton écran d'accueil."]
 }

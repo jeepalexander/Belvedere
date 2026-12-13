@@ -1411,7 +1411,13 @@ $('#optEco').onclick = async () => {
 syncOpts();
 
 /* ---------- démarrage ---------- */
+// rotation libre : une app installée en 0.7.1 ou avant garde le portrait imposé par l'ancien manifeste jusqu'à ce qu'Android le relise
+function bvFreeRotation() {
+  try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('any').catch(() => {}); } catch (e) {}
+}
+bvFreeRotation();
 async function begin(demo) {
+  bvFreeRotation();
   S.demo = demo; DEM.demo = demo;
   try {
     if (demo) {
@@ -1445,7 +1451,7 @@ $('#fovVal').textContent = S.fov + '°';
 /* ---------- version et mises à jour (même principe que Mon Carnet de Salle) ---------- */
 // sw.js installe et télécharge tout seul la nouvelle version, mais continue de servir l'ancienne
 // tant que tu n'as pas touché « Installer » : aucune mise à jour ne s'installe d'elle-même.
-const APP_VERSION='0.7.2';
+const APP_VERSION='0.7.3';
 const runningVersion = APP_VERSION;
 const UPDATE_SEEN_KEY = 'bv.maj_vue', UPDATE_CHECK_MIN_MS = 30 * 60 * 1000;
 let activeVersion = null, updateState = null, lastUpdateCheck = 0, newsOpen = false, newsTimer = null;

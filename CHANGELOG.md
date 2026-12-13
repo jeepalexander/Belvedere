@@ -4,6 +4,12 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.3] - 2026-12-13
+### Corrigé (co-auteur : Claude)
+- Rotation libre demandée au démarrage (`screen.orientation.lock('any')`) : une app installée avant 0.7.2 gardait le portrait imposé par l'ancien manifeste.
+
+---
+
 ## [0.7.2] - 2026-12-13
 ### Ajouté (co-auteur : Claude)
 - Mode paysage : la projection suit la rotation de l'écran (axes du téléphone tournés selon `screen.orientation.angle`), le champ de vision est compté sur le grand côté de l'image, la boussole de l'iPhone est corrigée de la rotation.
