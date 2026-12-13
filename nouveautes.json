@@ -14,5 +14,6 @@
   "0.7.0": ["L'écran d'accueil montre une photo prise depuis le Refuge de la Valette, avec la ligne de crête calculée par Belvédère, l'Aiguille du Fruit et Le Grand Coin caché derrière."],
   "0.7.1": ["Quand une mise à jour est prête, l'accueil l'annonce avec un bouton jaune : touche-le pour voir les nouveautés."],
   "0.7.2": ["L'app fonctionne maintenant aussi en paysage : tourne ton téléphone, la crête et les noms restent à leur place.", "En paysage, les boutons passent sur le côté droit, comme sur un appareil photo, pour laisser toute la hauteur au paysage.", "Les cartes postales prises en paysage sont en largeur."],
-  "0.7.3": ["L'écran tourne maintenant aussi dans l'app installée sur ton écran d'accueil."]
+  "0.7.3": ["L'écran tourne maintenant aussi dans l'app installée sur ton écran d'accueil."],
+  "0.7.4": ["Les points ne glissent plus vers la gauche quand tu gardes le téléphone immobile."]
 }

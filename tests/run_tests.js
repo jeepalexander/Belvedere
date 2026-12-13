@@ -30,6 +30,13 @@ const srv = http.createServer((q, r) => {
     await p.waitForTimeout(2500);
     ok(await p.evaluate(() => __bv.vis.length) >= 3, 'sommets visibles en démo (≥ 3)');
     ok(await p.evaluate(() => !!__bv.nearPlace), 'ville la plus proche trouvée');
+    // horizon plat (rien pour se repérer de gauche à droite) : le recalage auto ne doit pas faire glisser les points
+    const flat = await p.evaluate(async () => {
+      const S = __bv, sv = S.prof, svY = S.autoYaw; S.prof = sv.map(() => 1.5); S.autoYaw = 0;
+      await new Promise(r => setTimeout(r, 6000));
+      const y = S.autoYaw; S.prof = sv; S.autoYaw = svY; return y;
+    });
+    ok(Math.abs(flat) < 0.5, `horizon plat : pas de dérive du recalage auto (${flat.toFixed(2)}° en 6 s)`);
     await p.evaluate(() => { __bv.manYaw = 2.5; });
     await p.waitForTimeout(500);
     await p.click('#gpxBtn'); await p.waitForTimeout(200);

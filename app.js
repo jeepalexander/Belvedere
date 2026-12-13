@@ -563,8 +563,17 @@ function autoAlign() {
     }
     return n >= w * 0.3 ? s / n : Infinity;
   };
-  let best = Infinity, bx = 0, by = 0;
-  for (let dx = -R; dx <= R; dx++) for (let dy = -Ry; dy <= Ry; dy++) { const c = cost(dx, dy); if (c < best) { best = c; bx = dx; by = dy; } }
+  // Décalages essayés du plus petit au plus grand : à coût égal (ligne d'horizon plate ou floue), on garde le plus petit.
+  // Avant, l'égalité choisissait toujours le décalage le plus à gauche et les points glissaient vers la gauche sans fin.
+  const order = r => { const o = [0]; for (let k = 1; k <= r; k++) o.push(-k, k); return o; };
+  const OX = order(R), OY = order(Ry);
+  let best = Infinity, bx = 0, by = 0, best0 = Infinity, by0 = 0;
+  for (const dx of OX) for (const dy of OY) {
+    const c = cost(dx, dy);
+    if (c < best - 1e-6) { best = c; bx = dx; by = dy; }
+    if (dx === 0 && c < best0 - 1e-6) { best0 = c; by0 = dy; }
+  }
+  if (bx !== 0 && !(best < best0 - 0.25)) { bx = 0; by = by0; best = best0; } // pas de gain net à tourner : on ne tourne pas
   S.autoOk = best < 4.5; S.autoAt = performance.now();
   if (S.autoOk) {
     const ppd = pr.f * D2R;
@@ -670,7 +679,7 @@ function setLocked(l) {
   $('#lockIcon').innerHTML = l ? '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>' : '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>';
   $('#hint').hidden = l; $('#tune').hidden = l;
   if (l) { lsSet('bv.manYaw', S.manYaw); lsSet('bv.manPitch', S.manPitch); saveFov(); }
-  else { S.manYaw += S.autoYaw; S.manPitch += S.autoPitch; S.autoYaw = 0; S.autoPitch = 0; }
+  // cadenas ouvert : le recalage auto reste tel quel (il n'est plus mis à jour) et n'est jamais ajouté au réglage manuel enregistré, sinon le décalage grandirait à chaque ouverture
 }
 $('#lock').onclick = () => setLocked(!S.locked);
 const step = (dy, dp) => { S.manYaw += dy; S.manPitch += dp; };
@@ -1451,7 +1460,7 @@ $('#fovVal').textContent = S.fov + '°';
 /* ---------- version et mises à jour (même principe que Mon Carnet de Salle) ---------- */
 // sw.js installe et télécharge tout seul la nouvelle version, mais continue de servir l'ancienne
 // tant que tu n'as pas touché « Installer » : aucune mise à jour ne s'installe d'elle-même.
-const APP_VERSION='0.7.3';
+const APP_VERSION='0.7.4';
 const runningVersion = APP_VERSION;
 const UPDATE_SEEN_KEY = 'bv.maj_vue', UPDATE_CHECK_MIN_MS = 30 * 60 * 1000;
 let activeVersion = null, updateState = null, lastUpdateCheck = 0, newsOpen = false, newsTimer = null;
@@ -1531,7 +1540,7 @@ async function checkForUpdate() {
   } catch (e) { setUpdateStatusText('Vérification impossible : ' + (e.message || e.name || 'erreur inconnue')); }
 }
 async function applyUpdate() {
-  try { lsSet('bv.manYaw', S.manYaw + S.autoYaw); lsSet('bv.manPitch', S.manPitch + S.autoPitch); saveFov(); } catch (e) {}
+  try { lsSet('bv.manYaw', S.manYaw); lsSet('bv.manPitch', S.manPitch); saveFov(); } catch (e) {}
   if (updateState) await swAsk('ACCEPTER', 4000);
   location.reload();
 }

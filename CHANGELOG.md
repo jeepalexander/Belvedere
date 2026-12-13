@@ -4,6 +4,14 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.4] - 2026-12-13
+### Corrigé (co-auteur : Claude)
+- Recalage auto par l'image : à coût égal (horizon plat ou flou), le plus petit décalage est gardé, et l'app ne tourne que si la crête colle nettement mieux. Avant, le décalage le plus à gauche était choisi et les points glissaient vers la gauche, téléphone immobile.
+- Le recalage auto n'est plus ajouté au réglage manuel enregistré (ouverture du cadenas, installation d'une mise à jour) : le décalage ne grandit plus d'une séance à l'autre.
+- Test : horizon plat, pas de dérive du recalage auto.
+
+---
+
 ## [0.7.3] - 2026-12-13
 ### Corrigé (co-auteur : Claude)
 - Rotation libre demandée au démarrage (`screen.orientation.lock('any')`) : une app installée avant 0.7.2 gardait le portrait imposé par l'ancien manifeste.
