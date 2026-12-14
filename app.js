@@ -1512,6 +1512,24 @@ function drawGuidePlan(items) {
       c.fillStyle = '#ff9d42'; c.beginPath(); c.arc(x, y, 11, 0, 7); c.fill();
       c.lineWidth = 5; c.strokeStyle = 'rgba(8,20,36,.8)'; const t = nm + ' ' + hhmm(e.t), tw = c.measureText(t).width; const tx = Math.min(Math.max(tx0, tw / 2 + 12), W - tw / 2 - 12); c.fillStyle = 'rgba(8,20,36,.75)'; c.beginPath(); c.roundRect(tx - tw / 2 - 8, ty - 14, tw + 16, 30, 15); c.fill(); c.strokeText(t, tx, ty + 7); c.fillStyle = '#ffb867'; c.fillText(t, tx, ty + 7);
     }
+    // position du moment : le soleil le jour, la lune la nuit (même échelle : plus il est haut, plus il est près du centre)
+    const now = S.sunAt || new Date(), sun = AS.sunPos(now, S.lat, S.lon), day = sun.alt > -0.27, b = day ? sun : AS.moonPos(now, S.lat, S.lon);
+    if (b.alt > -0.27) {
+      const [x, y] = at(b.az, sr(b.alt)), hid = behindRidge(b);
+      c.save(); c.globalAlpha = hid ? 0.6 : 1;
+      let g = c.createRadialGradient(x, y, 8, x, y, 46);
+      g.addColorStop(0, day ? 'rgba(255,225,150,.6)' : 'rgba(220,230,255,.45)'); g.addColorStop(1, 'rgba(255,225,150,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(x, y, 46, 0, 7); c.fill();
+      g = c.createRadialGradient(x - 4, y - 4, 0, x, y, 16);
+      g.addColorStop(0, day ? '#fffef6' : '#fbfaf2'); g.addColorStop(1, day ? '#ffc85a' : '#cfcbbd');
+      c.fillStyle = g; c.beginPath(); c.arc(x, y, 16, 0, 7); c.fill();
+      if (hid) { c.setLineDash([5, 5]); c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 24, 0, 7); c.stroke(); c.setLineDash([]); }
+      c.globalAlpha = 1; c.font = '600 18px system-ui,sans-serif';
+      const t = (day ? 'Soleil ' : 'Lune ') + hhmm(now), tw = c.measureText(t).width, tx = Math.min(Math.max(x, tw / 2 + 12), W - tw / 2 - 12), ty = y + 44;
+      c.fillStyle = 'rgba(8,20,36,.75)'; c.beginPath(); c.roundRect(tx - tw / 2 - 8, ty - 14, tw + 16, 30, 15); c.fill();
+      c.fillStyle = day ? '#ffd36b' : '#eef2ff'; c.fillText(t, tx, ty + 7);
+      c.restore();
+    }
   }
   c.fillStyle = '#fff'; c.beginPath(); c.arc(C, C, 6, 0, 7); c.fill();
   const sel = items.find(p => p.key === guideSel);
@@ -1653,7 +1671,7 @@ $('#fovVal').textContent = S.fov + '°';
 /* ---------- version et mises à jour (même principe que Mon Carnet de Salle) ---------- */
 // sw.js installe et télécharge tout seul la nouvelle version, mais continue de servir l'ancienne
 // tant que tu n'as pas touché « Installer » : aucune mise à jour ne s'installe d'elle-même.
-const APP_VERSION='0.7.11';
+const APP_VERSION='0.7.12';
 const runningVersion = APP_VERSION;
 const UPDATE_SEEN_KEY = 'bv.maj_vue', UPDATE_CHECK_MIN_MS = 30 * 60 * 1000;
 let activeVersion = null, updateState = null, lastUpdateCheck = 0, newsOpen = false, newsTimer = null;

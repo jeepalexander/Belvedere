@@ -4,6 +4,12 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.12] - 2026-12-14
+### Soleil (co-auteur : Claude)
+- Boussole : soleil du moment sur sa course (halo, heure), lune la nuit.
+
+---
+
 ## [0.7.11] - 2026-12-14
 ### Ajouté (co-auteur : Claude)
 - Bouton retour (flèche en haut à gauche) dans la vue caméra : revient à l'accueil et arrête caméra, GPS et boussole ; la touche retour d'Android fait de même (elle ferme d'abord un panneau ouvert).
