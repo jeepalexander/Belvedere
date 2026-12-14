@@ -25,5 +25,6 @@
   "0.7.11": ["Une flèche en haut à gauche te ramène à l’accueil ; la touche retour du téléphone aussi (elle ferme d’abord le panneau ouvert).", "Sur l’accueil, un bouton « Quitter » arrête caméra, GPS et boussole et ferme l’app quand le téléphone le permet."],
   "0.7.12": ["Dans la boussole, le soleil du moment est affiché sur sa course (la lune la nuit)."],
   "0.7.13": ["Nouveau : vue de haut du tracé GPX. Touche « Vue de haut » sur le profil du tracé (ou dans le panneau Tracé GPX) pour voir ta randonnée sur une carte du relief, nord en haut.", "Ta position et ta direction s'affichent sur la carte ; le bouton viseur te suit pendant que tu marches, « Vue caméra » te ramène au paysage.", "Zoome avec deux doigts ou les boutons + et −, fais glisser la carte d'un doigt."],
-  "0.7.14": ["Le bouton « Quitter » ferme maintenant l’app même après un passage par la vue caméra."]
+  "0.7.14": ["Le bouton « Quitter » ferme maintenant l’app même après un passage par la vue caméra."],
+  "0.7.15": ["Vue de haut : touche la boussole en haut à gauche pour faire tourner la carte avec ta direction (ce qui est devant toi en haut) ; retouche-la pour remettre le nord en haut.", "Les refuges apparaissent maintenant sur la vue de haut, avec leur nom et leur altitude."]
 }

@@ -991,7 +991,8 @@ $('#dataBtn').onclick = openData; $('#closeData').onclick = () => { $('#dataPane
 
 /* ---------- tracé vu de haut (carte nord en haut, relief ombré calculé depuis le MNT) ---------- */
 // Repère local en mètres autour d'un point fixe : x vers l'est, y vers le nord. La vue garde son centre (cx, cy) et son échelle (mètres par pixel).
-const TV = { ref: null, cx: 0, cy: 0, mpp: 20, follow: false, img: null, imgAt: null, imgTiles: -1, shadeT: 0, drawAt: 0, ptr: new Map(), pinch: null };
+const TV = { ref: null, cx: 0, cy: 0, mpp: 20, follow: false, rot: lsGet('bv.tvRot') === '1', th: 0, img: null, imgAt: null, imgTiles: -1, shadeT: 0, drawAt: 0, ptr: new Map(), pinch: null };
+const BV_TV_PAD = 70; // marge calculée autour de l'écran : un petit déplacement (ou ta marche) ne refait pas le relief
 const BV_TV_TINT = [[0, [86, 116, 82]], [900, [104, 126, 86]], [1500, [134, 136, 96]], [2100, [150, 136, 112]], [2700, [166, 156, 146]], [3200, [206, 206, 210]], [4000, [240, 243, 247]]];
 function tvTint(e) {
   const T = BV_TV_TINT;
@@ -1002,15 +1003,22 @@ function tvTint(e) {
 function tvXY(lat, lon) { return [(lon - TV.ref.lon) * D2R * RE * Math.cos(TV.ref.lat * D2R), (lat - TV.ref.lat) * D2R * RE]; }
 function tvLL(x, y) { return [TV.ref.lat + y / RE / D2R, TV.ref.lon + x / (RE * Math.cos(TV.ref.lat * D2R)) / D2R]; }
 function tvSize() { const cv = $('#tvMap'); return [cv.clientWidth || innerWidth, cv.clientHeight || innerHeight]; }
-function tvScr(x, y) { const [W, H] = tvSize(); return [W / 2 + (x - TV.cx) / TV.mpp, H / 2 - (y - TV.cy) / TV.mpp]; }
+// Direction en haut : la carte tourne de ton cap (TV.th, en degrés) autour du centre de l'écran ; nord en haut : TV.th = 0.
+function tvScr(x, y) {
+  const [W, H] = tvSize(), dx = (x - TV.cx) / TV.mpp, dy = (y - TV.cy) / TV.mpp, c = Math.cos(TV.th * D2R), s = Math.sin(TV.th * D2R);
+  return [W / 2 + dx * c - dy * s, H / 2 - (dx * s + dy * c)];
+}
+// déplacement à l'écran (en pixels) → déplacement sur la carte (en mètres)
+function tvVec(sx, sy) { const c = Math.cos(TV.th * D2R), s = Math.sin(TV.th * D2R); return [(sx * c - sy * s) * TV.mpp, -(sx * s + sy * c) * TV.mpp]; }
 function tvClamp() { TV.mpp = Math.min(400, Math.max(2, TV.mpp)); }
 // cadrer tout le tracé (et ta position si tu es à moins de 10 km de lui)
 function tvFit() {
   const [W, H] = tvSize(), pts = S.gpxPts.map(p => tvXY(p.lat, p.lon));
   const here = gpxHere(); if (here && here.d < 10000) pts.push(tvXY(S.lat, S.lon));
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-  for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  TV.cx = (x0 + x1) / 2; TV.cy = (y0 + y1) / 2;
+  const c = Math.cos(TV.th * D2R), s = Math.sin(TV.th * D2R); // cadrage dans le sens de la carte affichée
+  for (const [x, y] of pts) { const u = x * c - y * s, v = x * s + y * c; x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); }
+  const mu = (x0 + x1) / 2, mv = (y0 + y1) / 2; TV.cx = mu * c + mv * s; TV.cy = -mu * s + mv * c;
   TV.mpp = Math.max((x1 - x0) / Math.max(80, W - 110), (y1 - y0) / Math.max(80, H - 230), 4) * 1.06; tvClamp();
   TV.follow = false;
 }
@@ -1022,7 +1030,7 @@ function tvCenterMe() {
 // relief ombré, éclairé du nord-ouest et teinté selon l'altitude, refait quand la vue a bougé. Une case de calcul fait 2 pixels
 // (3 en mode sobre), mais jamais moins de 90 m : le relief n'est pas plus fin, et l'image agrandie reste lisse au lieu de pixelisée.
 function tvShade() {
-  const [W, H] = tvSize(), g = Math.max((S.eco ? 3 : 2) * TV.mpp, 90), gw = Math.ceil(W * TV.mpp / g) + 2, gh = Math.ceil(H * TV.mpp / g) + 2;
+  const [W0, H0] = tvSize(), dg = Math.hypot(W0, H0), W = (TV.rot ? dg : W0) + 2 * BV_TV_PAD, H = (TV.rot ? dg : H0) + 2 * BV_TV_PAD, g = Math.max((S.eco ? 3 : 2) * TV.mpp, 90), gw = Math.ceil(W * TV.mpp / g) + 2, gh = Math.ceil(H * TV.mpp / g) + 2;
   const ox = TV.cx - W / 2 * TV.mpp, oy = TV.cy + H / 2 * TV.mpp, E = new Float32Array(gw * gh);
   for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) E[j * gw + i] = DEM.get(...tvLL(ox + (i - 0.5) * g, oy - (j - 0.5) * g));
   const c = TV.img || (TV.img = document.createElement('canvas')); c.width = gw - 2; c.height = gh - 2;
@@ -1051,19 +1059,24 @@ function tvShade() {
     cp[o] = 40; cp[o + 1] = 30; cp[o + 2] = 18; cp[o + 3] = top % 5 ? 70 : 150;
   }
   ctx.putImageData(ci, 0, 0);
-  TV.noDem = miss > (gw - 2) * (gh - 2) / 2; TV.imgAt = { cx: TV.cx, cy: TV.cy, mpp: TV.mpp, ox, oy, g, fg }; TV.imgTiles = DEM.tiles.size;
+  TV.noDem = miss > (gw - 2) * (gh - 2) / 2; TV.imgAt = { cx: TV.cx, cy: TV.cy, mpp: TV.mpp, ox, oy, g, fg, rot: TV.rot, W0, H0 }; TV.imgTiles = DEM.tiles.size;
 }
 function drawTop() {
   const cv = $('#tvMap'), [W, H] = tvSize(), r = devicePixelRatio || 1;
   if (cv.width !== Math.round(W * r) || cv.height !== Math.round(H * r)) { cv.width = Math.round(W * r); cv.height = Math.round(H * r); TV.imgAt = null; }
   if (TV.follow && S.lat != null) [TV.cx, TV.cy] = tvXY(S.lat, S.lon);
-  const a = TV.imgAt, now = performance.now();
-  const moved = !a || a.cx !== TV.cx || a.cy !== TV.cy || a.mpp !== TV.mpp || TV.imgTiles !== DEM.tiles.size;
+  if (TV.rot && S.started) { const d = ((planHeading() - TV.th) % 360 + 540) % 360 - 180; TV.th = (TV.th + d * 0.35 + 360) % 360; } else TV.th = 0; // cap lissé
+  const a = TV.imgAt, now = performance.now(), lim = BV_TV_PAD * 0.9 * TV.mpp;
+  const moved = !a || Math.abs(a.cx - TV.cx) > lim || Math.abs(a.cy - TV.cy) > lim || a.mpp !== TV.mpp || a.rot !== TV.rot || a.W0 !== W || a.H0 !== H || TV.imgTiles !== DEM.tiles.size;
   if (moved && (!a || now - TV.shadeT > 160)) { tvShade(); TV.shadeT = performance.now(); }
   const c = cv.getContext('2d'); c.setTransform(r, 0, 0, r, 0, 0);
   c.fillStyle = '#182230'; c.fillRect(0, 0, W, H);
   const b = TV.imgAt; // relief déjà calculé, déplacé et mis à l'échelle de la vue en cours en attendant le prochain calcul
-  if (b) { const k = b.g / TV.mpp, [sx, sy] = tvScr(b.ox, b.oy); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(TV.img, sx, sy, TV.img.width * k, TV.img.height * k); const kf = b.fg / TV.mpp; c.drawImage(TV.ctr, sx, sy, TV.ctr.width * kf, TV.ctr.height * kf); }
+  if (b) {
+    const k = b.g / TV.mpp, kf = b.fg / TV.mpp, sx = (b.ox - TV.cx) / TV.mpp, sy = (TV.cy - b.oy) / TV.mpp;
+    c.save(); c.translate(W / 2, H / 2); c.rotate(-TV.th * D2R); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+    c.drawImage(TV.img, sx, sy, TV.img.width * k, TV.img.height * k); c.drawImage(TV.ctr, sx, sy, TV.ctr.width * kf, TV.ctr.height * kf); c.restore();
+  }
   // sommets : les plus hauts d'abord, sans chevauchement des noms
   const boxes = [], free = (x, y, w, h) => { if (boxes.some(q => x < q[0] + q[2] && q[0] < x + w && y < q[1] + q[3] && q[1] < y + h)) return false; boxes.push([x, y, w, h]); return true; };
   c.font = '600 11.5px system-ui,sans-serif'; c.textAlign = 'left'; c.lineJoin = 'round';
@@ -1075,6 +1088,19 @@ function drawTop() {
     c.fillStyle = '#0c1624'; c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, y - 6); c.lineTo(x + 5.5, y + 4); c.lineTo(x - 5.5, y + 4); c.closePath(); c.fill(); c.stroke();
     c.lineWidth = 3.5; c.strokeStyle = 'rgba(12,22,36,.8)'; c.strokeText(t, x + 9, y + 4); c.fillStyle = '#fff'; c.fillText(t, x + 9, y + 4);
     if (++nPk >= 25) break;
+  }
+  // refuges : petite maison brune et nom en italique, entre les sommets
+  c.font = 'italic 600 11px system-ui,sans-serif';
+  const hu = [...S.huts.values()].filter(h => h.lat != null).map(h => ({ h, s: tvScr(...tvXY(h.lat, h.lon)) })).filter(q => q.s[0] > -20 && q.s[0] < W + 20 && q.s[1] > -20 && q.s[1] < H + 20).slice(0, 80);
+  let nHu = 0;
+  for (const { h, s: [x, y] } of hu) {
+    const t = (h.name || 'Refuge') + (isFinite(h.ele) && h.ele > 0 ? ' ' + fmtM(h.ele) + ' m' : ''), w = c.measureText(t).width;
+    const lab = free(x - 7, y - 8, w + 20, 16); // sans place pour le nom (sommet tout proche) : la maison seule
+    if (!lab && !free(x - 7, y - 8, 14, 15)) continue;
+    c.fillStyle = '#a0522d'; c.strokeStyle = '#fff'; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(x - 6, y - 1); c.lineTo(x, y - 7); c.lineTo(x + 6, y - 1); c.lineTo(x + 5, y - 1); c.lineTo(x + 5, y + 5); c.lineTo(x - 5, y + 5); c.lineTo(x - 5, y - 1); c.closePath(); c.fill(); c.stroke();
+    if (lab) { c.lineWidth = 3.5; c.strokeStyle = 'rgba(12,22,36,.8)'; c.strokeText(t, x + 10, y + 4); c.fillStyle = '#ffe0c2'; c.fillText(t, x + 10, y + 4); }
+    if (++nHu >= 20) break;
   }
   // tracé : partie déjà parcourue en blanc, le reste en jaune, flèches de sens
   const P = S.gpxPts.map(p => tvScr(...tvXY(p.lat, p.lon))), here = gpxHere(), on = here && here.d <= 250, i0 = on ? here.i : 0;
@@ -1102,7 +1128,7 @@ function drawTop() {
   if (S.lat != null) {
     const [x, y] = tvScr(...tvXY(S.lat, S.lon));
     if (S.gpsAcc && S.gpsAcc / TV.mpp > 10) { c.fillStyle = 'rgba(90,170,255,.16)'; c.beginPath(); c.arc(x, y, S.gpsAcc / TV.mpp, 0, 7); c.fill(); }
-    const h = (planHeading() - 90) * D2R;
+    const h = (planHeading() - TV.th - 90) * D2R; // cône : vers le haut quand la carte suit ta direction
     const gr = c.createRadialGradient(x, y, 4, x, y, 58); gr.addColorStop(0, 'rgba(90,170,255,.75)'); gr.addColorStop(1, 'rgba(90,170,255,0)');
     c.fillStyle = gr; c.beginPath(); c.moveTo(x, y); c.arc(x, y, 58, h - 0.45, h + 0.45); c.closePath(); c.fill();
     c.fillStyle = '#2f8cff'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 8, 0, 7); c.fill(); c.stroke();
@@ -1119,33 +1145,38 @@ function drawTop() {
   const D = S.gpxProf ? S.gpxProf.d[S.gpxProf.d.length - 1] : 0;
   $('#tvName').textContent = S.gpxName || 'Tracé GPX';
   $('#tvInfo').textContent = on && S.gpxProf ? `${fmtKm(S.gpxProf.d[i0])} / ${fmtKm(D)} km` : here ? `à ${km(here.d)} du tracé` : D ? `${fmtKm(D)} km` : '';
+  $('#tvNArr').style.transform = `rotate(${-TV.th}deg)`; $('#tvN').classList.toggle('sel', TV.rot); $('#tvN').setAttribute('aria-pressed', String(TV.rot));
+  $('#tvN').setAttribute('aria-label', TV.rot ? 'Carte tournée selon ta direction : toucher pour remettre le nord en haut' : 'Nord en haut : toucher pour tourner la carte selon ta direction');
+  $('#tvMap').setAttribute('aria-label', TV.rot ? 'Carte du tracé vue de haut, ta direction en haut' : 'Carte du tracé vue de haut, nord en haut');
   $('#tvMe').classList.toggle('sel', TV.follow); $('#tvMe').setAttribute('aria-pressed', String(TV.follow)); $('#tvMe').disabled = S.lat == null;
 }
 function openTop() {
   if (!S.gpxPts) return;
   $('#gpxPanel').hidden = true; $('#topView').hidden = false;
-  const p = S.gpxPts[0]; TV.ref = { lat: p.lat, lon: p.lon }; TV.imgAt = null;
+  const p = S.gpxPts[0]; TV.ref = { lat: p.lat, lon: p.lon }; TV.imgAt = null; TV.th = TV.rot && S.started ? planHeading() : 0;
   tvFit(); drawTop();
 }
 function closeTop() { $('#topView').hidden = true; }
 $('#gpTop').onclick = openTop; $('#gpxTopBtn').onclick = openTop; $('#tvBack').onclick = closeTop;
 const tvZoom = (f, sx, sy) => { // zoom autour d'un point de l'écran (le centre par défaut)
   const [W, H] = tvSize(); if (sx == null) { sx = W / 2; sy = H / 2; }
-  const x = TV.cx + (sx - W / 2) * TV.mpp, y = TV.cy - (sy - H / 2) * TV.mpp;
+  const [vx, vy] = tvVec(sx - W / 2, sy - H / 2), x = TV.cx + vx, y = TV.cy + vy;
   TV.mpp /= f; tvClamp(); if (TV.follow) return drawTop();
-  TV.cx = x - (sx - W / 2) * TV.mpp; TV.cy = y + (sy - H / 2) * TV.mpp; drawTop();
+  const [ux, uy] = tvVec(sx - W / 2, sy - H / 2); TV.cx = x - ux; TV.cy = y - uy; drawTop();
 };
 $('#tvPlus').onclick = () => tvZoom(1.6); $('#tvMinus').onclick = () => tvZoom(1 / 1.6);
-$('#tvMe').onclick = () => { tvCenterMe(); drawTop(); }; $('#tvAll').onclick = () => { tvFit(); drawTop(); };
+$('#tvMe').onclick = () => { tvCenterMe(); drawTop(); };
+// boussole de la carte : nord en haut ↔ ta direction en haut (choix gardé) ; en tournant, la carte se centre sur toi et te suit
+$('#tvN').onclick = () => { TV.rot = !TV.rot; lsSet('bv.tvRot', TV.rot ? '1' : '0'); if (TV.rot && S.lat != null) tvCenterMe(); drawTop(); }; $('#tvAll').onclick = () => { tvFit(); drawTop(); };
 // un doigt : déplacer la carte (et ne plus te suivre) ; deux doigts : zoomer
 const tvMap = $('#tvMap');
 tvMap.addEventListener('pointerdown', e => { tvMap.setPointerCapture(e.pointerId); TV.ptr.set(e.pointerId, [e.clientX, e.clientY]); TV.pinch = null; });
 tvMap.addEventListener('pointermove', e => {
   const o = TV.ptr.get(e.pointerId); if (!o) return;
-  if (TV.ptr.size === 1) { TV.follow = false; TV.cx -= (e.clientX - o[0]) * TV.mpp; TV.cy += (e.clientY - o[1]) * TV.mpp; TV.ptr.set(e.pointerId, [e.clientX, e.clientY]); drawTop(); return; }
+  if (TV.ptr.size === 1) { TV.follow = false; const [vx, vy] = tvVec(e.clientX - o[0], e.clientY - o[1]); TV.cx -= vx; TV.cy -= vy; TV.ptr.set(e.pointerId, [e.clientX, e.clientY]); drawTop(); return; }
   TV.ptr.set(e.pointerId, [e.clientX, e.clientY]);
   const [a, b] = [...TV.ptr.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
-  if (TV.pinch && dd > 10) { TV.follow = false; TV.cx -= (mx - TV.pinch.mx) * TV.mpp; TV.cy += (my - TV.pinch.my) * TV.mpp; tvZoom(dd / TV.pinch.d, mx, my); }
+  if (TV.pinch && dd > 10) { TV.follow = false; const [vx, vy] = tvVec(mx - TV.pinch.mx, my - TV.pinch.my); TV.cx -= vx; TV.cy -= vy; tvZoom(dd / TV.pinch.d, mx, my); }
   TV.pinch = { d: dd, mx, my };
 });
 const tvUp = e => { TV.ptr.delete(e.pointerId); TV.pinch = null; };
@@ -1847,7 +1878,7 @@ $('#fovVal').textContent = S.fov + '°';
 /* ---------- version et mises à jour (même principe que Mon Carnet de Salle) ---------- */
 // sw.js installe et télécharge tout seul la nouvelle version, mais continue de servir l'ancienne
 // tant que tu n'as pas touché « Installer » : aucune mise à jour ne s'installe d'elle-même.
-const APP_VERSION='0.7.14';
+const APP_VERSION='0.7.15';
 const runningVersion = APP_VERSION;
 const UPDATE_SEEN_KEY = 'bv.maj_vue', UPDATE_CHECK_MIN_MS = 30 * 60 * 1000;
 let activeVersion = null, updateState = null, lastUpdateCheck = 0, newsOpen = false, newsTimer = null;

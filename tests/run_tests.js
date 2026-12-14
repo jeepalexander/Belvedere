@@ -116,6 +116,23 @@ const srv = http.createServer((q, r) => {
       ok(me, 'vue de haut : « me centrer » suit ta position');
       await p.mouse.move(200, 500); await p.mouse.down(); await p.mouse.move(260, 560, { steps: 4 }); await p.mouse.up();
       ok(await p.evaluate(() => !__bvx.TV.follow), 'vue de haut : déplacer la carte du doigt arrête le suivi');
+      // refuges sur la carte (maisons brunes)
+      const hut = await p.evaluate(async () => {
+        const T = __bvx.TV, h = [...__bv.huts.values()][0]; T.follow = false; T.cx = 0; T.cy = 0; T.mpp = 15; T.ref = { lat: h.lat, lon: h.lon };
+        await new Promise(r => setTimeout(r, 500));
+        const cv = document.getElementById('tvMap'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i] === 160 && d[i + 1] === 82 && d[i + 2] === 45) n++;
+        return n;
+      });
+      ok(hut > 20, `vue de haut : refuges dessinés (${hut} px)`);
+      // boussole de la carte : ta direction en haut, choix gardé
+      await p.evaluate(() => { __bv.demoHeading = 90; });
+      await p.click('#tvN'); await p.waitForTimeout(1500);
+      const rot = await p.evaluate(() => ({ on: __bvx.TV.rot, th: __bvx.TV.th, ls: localStorage.getItem('bv.tvRot'), pr: document.getElementById('tvN').getAttribute('aria-pressed'), f: __bvx.TV.follow }));
+      ok(rot.on && Math.abs(rot.th - 90) < 6 && rot.ls === '1' && rot.pr === 'true' && rot.f, `vue de haut : carte tournée selon ta direction (cap ${rot.th.toFixed(1)}°), choix gardé`);
+      await p.click('#tvN'); await p.waitForTimeout(300);
+      ok(await p.evaluate(() => !__bvx.TV.rot && __bvx.TV.th === 0 && localStorage.getItem('bv.tvRot') === '0'), 'vue de haut : retour au nord en haut');
+      await p.evaluate(() => { __bv.demoHeading = 0; });
       await p.click('#tvBack'); await p.waitForTimeout(200);
       ok(await p.evaluate(() => document.getElementById('topView').hidden && __bv.started), 'vue de haut : « Vue caméra » revient à la caméra');
       await p.evaluate(() => { const S = __bv; S.gpxPts = null; S.gpxProj = null; S.gpxProf = null; S.showGpx = false; __bvx.refreshGpxPanel(); });

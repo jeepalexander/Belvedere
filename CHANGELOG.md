@@ -4,6 +4,13 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.15] - 2026-12-14
+### Ajouté (co-auteur : Claude)
+- Vue de haut : la boussole en haut à gauche fait tourner la carte avec ta direction (ce qui est devant toi en haut), centrée sur toi ; la retoucher remet le nord en haut. Le choix est gardé.
+- Vue de haut : refuges (maison brune, nom et altitude ; la maison seule si un sommet est tout près).
+
+---
+
 ## [0.7.14] - 2026-12-14
 ### Corrigé (co-auteur : Claude)
 - « Quitter » ferme l'app même après un aller-retour dans la vue caméra : la touche retour d'Android passe par CloseWatcher et n'ajoute plus d'entrée à l'historique (Chrome ne laisse une app se fermer seule que si son historique n'a qu'une entrée).
