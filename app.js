@@ -1783,10 +1783,25 @@ async function begin(demo) {
 $('#goBtn').onclick = () => begin(false);
 
 /* ---------- retour à l'accueil et Quitter ---------- */
-// La vue caméra occupe une entrée de l'historique : la touche retour d'Android (ou le geste retour) revient à l'accueil,
-// et sur l'accueil elle ferme l'app comme d'habitude. Un panneau ouvert se ferme d'abord.
+// Touche retour d'Android (ou geste retour) : elle ferme d'abord un panneau ouvert, puis revient à l'accueil ; sur l'accueil elle ferme l'app.
+// CloseWatcher (Chrome 120+) reçoit la touche retour sans ajouter d'entrée à l'historique : c'est important, car Chrome ne laisse
+// window.close() fermer l'app que si son historique n'a qu'une entrée (0.7.11 : « Quitter » ne marchait plus après un aller-retour).
+// Sans CloseWatcher (Safari, Firefox), on garde une entrée d'historique pour la vue.
 const BV_PANELS = ['#news', '#peakSheet', '#coupe', '#sheet', '#album', '#sunPanel', '#guidePanel', '#relPanel', '#dataPanel', '#gpxPanel', '#topView'];
-function bvPushView() { if (!history.state || !history.state.bvView) history.pushState({ bvView: true }, ''); }
+let bvWatch = null;
+function bvPushView() {
+  if (typeof CloseWatcher === 'function') {
+    if (bvWatch) return;
+    try { const w = new CloseWatcher(); w.onclose = () => { if (bvWatch === w) bvWatch = null; bvBack(); }; bvWatch = w; return; } catch (e) { bvWatch = null; }
+  }
+  if (!history.state || !history.state.bvView) history.pushState({ bvView: true }, '');
+}
+function bvBack() {
+  if (!S.started) return;
+  const open = BV_PANELS.find(id => !$(id).hidden);
+  if (open) { $(open).hidden = true; bvPushView(); return; } // retour avec un panneau ouvert : on ferme juste le panneau
+  bvGoHome();
+}
 function bvStopAll() {
   const v = $('#cam');
   if (v.srcObject) { v.srcObject.getTracks().forEach(t => t.stop()); v.srcObject = null; }
@@ -1797,6 +1812,7 @@ function bvStopAll() {
 }
 function bvGoHome() {
   if (!S.started) return;
+  if (bvWatch) { const w = bvWatch; bvWatch = null; w.destroy(); }
   try { if (!S.demo) { lsSet('bv.manYaw', S.manYaw); lsSet('bv.manPitch', S.manPitch); saveFov(); } } catch (e) {}
   if (!S.locked) setLocked(true);
   for (const id of BV_PANELS) if (id !== '#news') $(id).hidden = true;
@@ -1811,13 +1827,8 @@ function bvGoHome() {
   $('#msg').textContent = ''; $('#start').hidden = false;
   renderUpdateStatus();
 }
-$('#homeBtn').onclick = () => { if (history.state && history.state.bvView) history.back(); else bvGoHome(); };
-addEventListener('popstate', () => {
-  if (!S.started) return;
-  const open = BV_PANELS.find(id => !$(id).hidden);
-  if (open) { $(open).hidden = true; bvPushView(); return; } // retour avec un panneau ouvert : on ferme juste le panneau
-  bvGoHome();
-});
+$('#homeBtn').onclick = () => { if (!bvWatch && history.state && history.state.bvView) history.back(); else bvGoHome(); };
+addEventListener('popstate', () => { if (!bvWatch) bvBack(); });
 // Une page web ne peut pas toujours se fermer elle-même (le navigateur l'interdit souvent, surtout dans un onglet) :
 // on arrête d'abord caméra, GPS et boussole, puis on essaie de fermer ; sinon on explique comment faire.
 $('#quitBtn').onclick = () => {
@@ -1836,7 +1847,7 @@ $('#fovVal').textContent = S.fov + '°';
 /* ---------- version et mises à jour (même principe que Mon Carnet de Salle) ---------- */
 // sw.js installe et télécharge tout seul la nouvelle version, mais continue de servir l'ancienne
 // tant que tu n'as pas touché « Installer » : aucune mise à jour ne s'installe d'elle-même.
-const APP_VERSION='0.7.13';
+const APP_VERSION='0.7.14';
 const runningVersion = APP_VERSION;
 const UPDATE_SEEN_KEY = 'bv.maj_vue', UPDATE_CHECK_MIN_MS = 30 * 60 * 1000;
 let activeVersion = null, updateState = null, lastUpdateCheck = 0, newsOpen = false, newsTimer = null;

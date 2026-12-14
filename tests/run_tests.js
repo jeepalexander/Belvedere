@@ -357,28 +357,36 @@ const srv = http.createServer((q, r) => {
     }
 
     // ---------- 1 quinquies. retour à l'accueil (bouton et touche retour) et Quitter
-    {
+    // avec CloseWatcher (Chrome : la touche Échap joue le rôle de la touche retour d'Android), puis sans (Safari, Firefox : historique)
+    for (const cw of [true, false]) {
       const H = await (await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true })).newPage();
+      if (!cw) await H.addInitScript(() => { delete window.CloseWatcher; });
+      const T = cw ? '' : ' (sans CloseWatcher)';
+      const back = async () => { if (cw) await H.keyboard.press('Escape'); else await H.goBack(); await H.waitForTimeout(300); };
       const errsH = []; H.on('pageerror', e => errsH.push(e.message));
       const home = () => H.evaluate(() => !document.querySelector('#start').hidden && !__bv.started);
       await H.goto(base); await H.waitForTimeout(800);
       if (await H.evaluate(() => !document.querySelector('#news').hidden)) await H.click('#newsLater');
+      ok(await H.evaluate(() => typeof CloseWatcher === 'function') === cw, 'CloseWatcher ' + (cw ? 'présent' : 'absent') + T);
+      const len0 = await H.evaluate(() => history.length);
       await H.click('#demoBtn'); await H.waitForTimeout(600);
       const hb = await H.evaluate(() => { const r = document.getElementById('homeBtn').getBoundingClientRect(); return { l: r.left, t: r.top, w: r.width }; });
-      ok(hb.w === 44 && hb.l < 20 && hb.t < 80, 'vue caméra : bouton retour en haut à gauche');
+      ok(hb.w === 44 && hb.l < 20 && hb.t < 80, 'vue caméra : bouton retour en haut à gauche' + T);
       await H.click('#gpxBtn'); await H.waitForTimeout(150);
-      await H.goBack(); await H.waitForTimeout(300);
-      ok(await H.evaluate(() => document.querySelector('#gpxPanel').hidden && __bv.started && document.querySelector('#start').hidden), 'touche retour avec un panneau ouvert : le panneau se ferme, la vue reste');
-      await H.goBack(); await H.waitForTimeout(300);
-      ok(await home(), 'touche retour : retour à l\'accueil');
-      ok(await H.evaluate(() => __bv.lat == null && ![...__bv.peaks.keys()].some(k => /^d\d/.test(k))), 'en quittant la démo, ses sommets fictifs et sa position sont oubliés');
+      await back();
+      ok(await H.evaluate(() => document.querySelector('#gpxPanel').hidden && __bv.started && document.querySelector('#start').hidden), 'touche retour avec un panneau ouvert : le panneau se ferme, la vue reste' + T);
+      await back();
+      ok(await home(), 'touche retour : retour à l\'accueil' + T);
+      ok(await H.evaluate(() => __bv.lat == null && ![...__bv.peaks.keys()].some(k => /^d\d/.test(k))), 'en quittant la démo, ses sommets fictifs et sa position sont oubliés' + T);
       await H.click('#demoBtn'); await H.waitForTimeout(600);
-      ok(await H.evaluate(() => __bv.started && __bv.vis.length >= 3), 'la démo se relance depuis l\'accueil');
+      ok(await H.evaluate(() => __bv.started && __bv.vis.length >= 3), 'la démo se relance depuis l\'accueil' + T);
       await H.click('#homeBtn'); await H.waitForTimeout(300);
-      ok(await home(), 'bouton retour : retour à l\'accueil');
+      ok(await home(), 'bouton retour : retour à l\'accueil' + T);
+      // Chrome ne laisse window.close() fermer l'app que si l'historique n'a qu'une entrée
+      if (cw) ok(await H.evaluate(() => history.length) === len0, `aller-retour vue/accueil sans entrée d'historique en plus (${len0}) : « Quitter » peut fermer l'app`);
       await H.click('#quitBtn'); await H.waitForTimeout(600);
-      ok(/arrêtés/.test(await H.textContent('#msg')), 'Quitter : capteurs arrêtés et explication si la page ne peut pas se fermer (' + await H.textContent('#msg') + ')');
-      ok(errsH.length === 0, 'retour et Quitter : aucune erreur' + (errsH.length ? ' : ' + errsH.join(' | ') : ''));
+      ok(/arrêtés/.test(await H.textContent('#msg')), 'Quitter : capteurs arrêtés et explication si la page ne peut pas se fermer' + T);
+      ok(errsH.length === 0, 'retour et Quitter : aucune erreur' + T + (errsH.length ? ' : ' + errsH.join(' | ') : ''));
       await H.close();
     }
 
