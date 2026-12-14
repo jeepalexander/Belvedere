@@ -4,6 +4,14 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.10] - 2026-12-14
+### Soleil (co-auteur : Claude)
+- Soleil plus réaliste dans la vue : disque lumineux avec halo, plus orangé près de l'horizon.
+- Lune avec halo, phase et taches sombres.
+- Affichage par défaut : le soleil et sa course le jour, la lune la nuit ; le bouton « Afficher dans la vue » les masque et le choix est retenu (`bv.sun`).
+
+---
+
 ## [0.7.9] - 2026-12-14
 ### Téléchargement des sommets (co-auteur : Claude)
 - Réessais automatiques avec attente croissante (0 s, 0 s, 3 s, 8 s) en alternant le serveur principal (overpass-api.de) et un miroir public (overpass.private.coffee), sur 502/503/504/429, délai dépassé ou réseau coupé ; pas de réessai sur une requête refusée (400).

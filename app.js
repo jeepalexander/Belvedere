@@ -22,7 +22,7 @@ const S = {
   autoYaw: 0, autoPitch: 0, autoOk: false, autoAt: 0,
   fov: +(lsGet('bv.fov') || 65), fovOther: +(lsGet('bv.fovFront') || 75), front: false,
   locked: true, showGpx: false, gpx: null, gpxPts: null, gpxName: '', gpxProf: null, showProf: lsGet('bv.gpxProf') !== '0', sel: null,
-  hid: [], huts: new Map(), track: null, hits: [], trackInfo: null, showHidden: lsGet('bv.hidden') !== '0', eco: lsGet('bv.eco') === '1', showSun: false, sunAt: null, gpsAcc: null, compassAcc: null,
+  hid: [], huts: new Map(), track: null, hits: [], trackInfo: null, showHidden: lsGet('bv.hidden') !== '0', eco: lsGet('bv.eco') === '1', showSun: lsGet('bv.sun') !== '0', sunAt: null, gpsAcc: null, compassAcc: null,
   prof: null, peaks: new Map(), vis: [], places: new Map(), visPlaces: [], nearPlace: null, frozen: false, dataOk: false,
   demoHeading: 0, demoPitch: 2, demoTrueYaw: 2.5, demoTruePitch: -1.2
 };
@@ -1307,34 +1307,46 @@ function drawSunPath(ctx, W, H, u, pr, date) {
   }
   ctx.restore();
 }
+// le jour, le soleil et sa course ; la nuit (soleil couché), la lune
 function drawSunMoon(ctx, W, H, u, pr) {
-  const date = S.sunAt || new Date();
-  drawSunPath(ctx, W, H, u, pr, date);
-  for (const kind of ['sun', 'moon']) {
-    const p = bodyAt(kind, date); if (p.alt < -3) continue;
-    const pt = pr.P(p.az, p.alt); if (!pt || pt[0] < 0 || pt[0] > W || pt[1] < 40 * u || pt[1] > H) continue;
-    const hid = behindRidge(p), r = (kind === 'sun' ? 9 : 8) * u;
-    ctx.save(); ctx.globalAlpha = hid ? 0.6 : 1;
-    if (kind === 'sun') {
-      ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = 1.6 * u;
-      for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; ctx.beginPath(); ctx.moveTo(pt[0] + Math.cos(a) * (r + 3 * u), pt[1] + Math.sin(a) * (r + 3 * u)); ctx.lineTo(pt[0] + Math.cos(a) * (r + 8 * u), pt[1] + Math.sin(a) * (r + 8 * u)); ctx.stroke(); }
-      ctx.fillStyle = '#ffd36b'; ctx.beginPath(); ctx.arc(pt[0], pt[1], r, 0, 7); ctx.fill();
-    } else {
-      const m = AS.moonFrac(date);
-      ctx.fillStyle = '#2b3550'; ctx.beginPath(); ctx.arc(pt[0], pt[1], r, 0, 7); ctx.fill();
-      ctx.fillStyle = '#eef2ff'; ctx.beginPath();
-      const k = Math.cos(Math.PI * m.frac), dir = m.waxing ? 1 : -1; // k de 1 (nouvelle) à -1 (pleine)
-      ctx.arc(pt[0], pt[1], r, -Math.PI / 2, Math.PI / 2, dir < 0);
-      ctx.ellipse(pt[0], pt[1], Math.abs(k) * r, r, 0, Math.PI / 2, -Math.PI / 2, (k > 0) === (dir > 0));
-      ctx.fill();
-      ctx.strokeStyle = '#eef2ff'; ctx.lineWidth = 1 * u; ctx.beginPath(); ctx.arc(pt[0], pt[1], r, 0, 7); ctx.stroke();
-    }
-    if (hid) { ctx.setLineDash([3 * u, 3 * u]); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2 * u; ctx.beginPath(); ctx.arc(pt[0], pt[1], r + 12 * u, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
-    ctx.globalAlpha = 1; ctx.textAlign = 'center'; ctx.font = `600 ${11 * u}px system-ui,sans-serif`; ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(8,20,36,.7)';
-    const txt = (kind === 'sun' ? 'Soleil ' : 'Lune ') + hhmm(date) + (hid ? ' · derrière la crête' : '');
-    ctx.strokeText(txt, pt[0], pt[1] + r + 24 * u); ctx.fillStyle = kind === 'sun' ? '#ffd36b' : '#eef2ff'; ctx.fillText(txt, pt[0], pt[1] + r + 24 * u);
+  const date = S.sunAt || new Date(), day = AS.sunPos(date, S.lat, S.lon).alt > -0.27;
+  if (day) drawSunPath(ctx, W, H, u, pr, date);
+  const kind = day ? 'sun' : 'moon', p = bodyAt(kind, date); if (p.alt < -3) return;
+  const pt = pr.P(p.az, p.alt); if (!pt || pt[0] < 0 || pt[0] > W || pt[1] < 40 * u || pt[1] > H) return;
+  const hid = behindRidge(p), r = (kind === 'sun' ? 10 : 9) * u, [x, y] = pt;
+  ctx.save(); ctx.globalAlpha = hid ? 0.55 : 1;
+  if (kind === 'sun') {
+    // halo large et doux, puis disque blanc-jaune au cœur, bord plus orangé (assombrissement du limbe)
+    const lowSun = Math.max(0, Math.min(1, (8 - p.alt) / 8)); // près de l'horizon : plus orangé
+    let g = ctx.createRadialGradient(x, y, r * 0.6, x, y, r * 6);
+    g.addColorStop(0, `rgba(255,${Math.round(225 - 60 * lowSun)},${Math.round(150 - 80 * lowSun)},.55)`); g.addColorStop(0.35, `rgba(255,${Math.round(200 - 60 * lowSun)},120,.18)`); g.addColorStop(1, 'rgba(255,190,110,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 6, 0, 7); ctx.fill();
+    g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, '#fffef6'); g.addColorStop(0.55, `rgb(255,${Math.round(244 - 50 * lowSun)},${Math.round(200 - 110 * lowSun)})`); g.addColorStop(1, `rgb(255,${Math.round(200 - 70 * lowSun)},${Math.round(90 - 50 * lowSun)})`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  } else {
+    const m = AS.moonFrac(date);
+    let g = ctx.createRadialGradient(x, y, r * 0.8, x, y, r * 3.5); // halo pâle
+    g.addColorStop(0, `rgba(220,230,255,${0.12 + 0.25 * m.frac})`); g.addColorStop(1, 'rgba(220,230,255,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 3.5, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(60,70,95,.85)'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); // partie sombre (lumière cendrée)
+    ctx.save(); ctx.beginPath();
+    const k = Math.cos(Math.PI * m.frac), dir = m.waxing ? 1 : -1; // k de 1 (nouvelle) à -1 (pleine)
+    ctx.arc(x, y, r, -Math.PI / 2, Math.PI / 2, dir < 0);
+    ctx.ellipse(x, y, Math.abs(k) * r, r, 0, Math.PI / 2, -Math.PI / 2, (k > 0) === (dir > 0));
+    ctx.clip();
+    g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, 0, x, y, r);
+    g.addColorStop(0, '#fbfaf2'); g.addColorStop(1, '#d9d6c8');
+    ctx.fillStyle = g; ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+    ctx.fillStyle = 'rgba(140,140,130,.35)'; // mers lunaires
+    for (const [dx, dy, rr] of [[-0.3, -0.25, 0.28], [0.2, -0.35, 0.2], [0.1, 0.15, 0.25], [-0.15, 0.4, 0.15]]) { ctx.beginPath(); ctx.arc(x + dx * r, y + dy * r, rr * r, 0, 7); ctx.fill(); }
     ctx.restore();
   }
+  if (hid) { ctx.setLineDash([3 * u, 3 * u]); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2 * u; ctx.beginPath(); ctx.arc(x, y, r + 12 * u, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.globalAlpha = 1; ctx.textAlign = 'center'; ctx.font = `600 ${11 * u}px system-ui,sans-serif`; ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(8,20,36,.7)';
+  const txt = (kind === 'sun' ? 'Soleil ' : 'Lune ') + hhmm(date) + (hid ? ' · derrière la crête' : '');
+  ctx.strokeText(txt, x, y + r + 24 * u); ctx.fillStyle = kind === 'sun' ? '#ffd36b' : '#eef2ff'; ctx.fillText(txt, x, y + r + 24 * u);
+  ctx.restore();
 }
 
 /* ---------- fiabilité de la crête ---------- */
@@ -1442,7 +1454,8 @@ $('#sunBtn').onclick = () => { if (!$('#sunDate').value) setSunNow(); else refre
 $('#closeSun').onclick = () => { $('#sunPanel').hidden = true; };
 $('#sunDate').oninput = $('#sunT').oninput = refreshSun;
 $('#sunReset').onclick = setSunNow;
-$('#sunShow').onclick = () => { S.showSun = !S.showSun; $('#sunShow').classList.toggle('sel', S.showSun); $('#sunShow').setAttribute('aria-pressed', String(S.showSun)); S.sunAt = S.showSun ? sunDateTime() : null; if (S.showSun) $('#sunPanel').hidden = true; };
+$('#sunShow').classList.toggle('sel', S.showSun); $('#sunShow').setAttribute('aria-pressed', String(S.showSun));
+$('#sunShow').onclick = () => { S.showSun = !S.showSun; lsSet('bv.sun', S.showSun ? '1' : '0'); $('#sunShow').classList.toggle('sel', S.showSun); $('#sunShow').setAttribute('aria-pressed', String(S.showSun)); S.sunAt = S.showSun ? sunDateTime() : null; if (S.showSun) $('#sunPanel').hidden = true; };
 
 /* ---------- mode guide ---------- */
 let guideSort = 'd', guideSel = null;
@@ -1586,7 +1599,7 @@ $('#fovVal').textContent = S.fov + '°';
 /* ---------- version et mises à jour (même principe que Mon Carnet de Salle) ---------- */
 // sw.js installe et télécharge tout seul la nouvelle version, mais continue de servir l'ancienne
 // tant que tu n'as pas touché « Installer » : aucune mise à jour ne s'installe d'elle-même.
-const APP_VERSION='0.7.9';
+const APP_VERSION='0.7.10';
 const runningVersion = APP_VERSION;
 const UPDATE_SEEN_KEY = 'bv.maj_vue', UPDATE_CHECK_MIN_MS = 30 * 60 * 1000;
 let activeVersion = null, updateState = null, lastUpdateCheck = 0, newsOpen = false, newsTimer = null;

@@ -138,6 +138,9 @@ const srv = http.createServer((q, r) => {
     ok(evs.some(e => /crête/.test(e)), 'le soleil passe derrière la crête dans la journée : ' + evs.join(' | '));
     await p.click('#sunBtn'); await p.waitForTimeout(300);
     ok(await p.evaluate(() => !document.querySelector('#sunPanel').hidden && document.querySelectorAll('#sunEv li').length >= 4 && /Soleil/.test(document.querySelector('#sunNow').textContent)), 'panneau soleil et lune rempli');
+    ok(await p.evaluate(() => __bv.showSun === true && document.querySelector('#sunShow').classList.contains('sel')), 'soleil (ou lune la nuit) affiché par défaut');
+    await p.click('#sunShow'); await p.waitForTimeout(200);
+    ok(await p.evaluate(() => __bv.showSun === false && localStorage.getItem('bv.sun') === '0'), 'affichage du soleil coupé et retenu');
     await p.click('#sunShow'); await p.waitForTimeout(300);
     ok(await p.evaluate(() => __bv.showSun === true && document.querySelector('#sunPanel').hidden), 'soleil et lune affichés dans la vue');
     const spth = await p.evaluate(() => { const r = __bvx.sunPath(new Date(2026, 5, 21, 12)), e = __bvx.dayEvents('sun', new Date(2026, 5, 21)).filter(x => /crête/.test(x.text)); return { n: r.pts.length, rise: r.rise && r.rise.t.getHours() * 60 + r.rise.t.getMinutes(), set: r.set && r.set.t.getHours() * 60 + r.set.t.getMinutes(), riseAz: r.rise && r.rise.az, setAz: r.set && r.set.az, ev: e.map(x => x.at.getHours() * 60 + x.at.getMinutes()) }; });
