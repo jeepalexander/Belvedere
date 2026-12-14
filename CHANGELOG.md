@@ -4,6 +4,15 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.9] - 2026-12-14
+### Téléchargement des sommets (co-auteur : Claude)
+- Réessais automatiques avec attente croissante (0 s, 0 s, 3 s, 8 s) en alternant le serveur principal (overpass-api.de) et un miroir public (overpass.private.coffee), sur 502/503/504/429, délai dépassé ou réseau coupé ; pas de réessai sur une requête refusée (400).
+- Message final en français clair (« Relief prêt, mais sommets non téléchargés : le serveur des sommets est surchargé… ») au lieu de « Overpass 502 ».
+- CSP (connect-src) et page de confidentialité mises à jour pour le miroir.
+- Test Chromium : bascule sur le secours quand le principal renvoie 502, et 4 essais puis message clair quand tout est occupé.
+
+---
+
 ## [0.7.8] - 2026-12-13
 ### Soleil (co-auteur : Claude)
 - Course du soleil du jour tracée dans la vue (bouton soleil, « Afficher dans la vue ») : trait plein au-dessus de la crête, pointillé quand le soleil est caché, repère à chaque heure pleine.

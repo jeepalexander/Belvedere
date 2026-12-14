@@ -296,6 +296,28 @@ const srv = http.createServer((q, r) => {
     await L.click('#closeSheet');
     ok(errsL.length === 0, 'paysage : aucune erreur' + (errsL.length ? ' : ' + errsL.join(' | ') : ''));
 
+    // ---------- serveur des sommets : réessai, serveur de secours, message clair
+    {
+      const o = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+      const hits = [];
+      let mode = 'main502';
+      await o.route(/overpass/, r => {
+        const u = r.request().url(); hits.push(u.includes('private.coffee') ? 'secours' : 'principal');
+        if (mode === 'main502' && !u.includes('private.coffee')) return r.fulfill({ status: 502, body: 'busy' });
+        if (mode === 'all504') return r.fulfill({ status: 504, body: 'busy' });
+        return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ elements: [{ id: 1, lat: 45, lon: 6, tags: { name: 'Test', ele: '2000' } }] }) });
+      });
+      await o.goto(base + '?demo=1');
+      await o.waitForFunction(() => window.__bvx && window.__bvx.overpassQuery, null, { timeout: 20000 });
+      const fast = { plan: [[0, 0], [1, 0], [0, 50], [1, 50]] };
+      const r1 = await o.evaluate(async f => { try { const j = await __bvx.overpassQuery('[out:json];out;', f); return j.elements.length; } catch (e) { return e.message; } }, fast);
+      ok(r1 === 1 && hits.join(',') === 'principal,secours', `serveur principal en 502 : bascule sur le serveur de secours (${hits.join(', ')})`);
+      hits.length = 0; mode = 'all504';
+      const r2 = await o.evaluate(async f => { try { await __bvx.overpassQuery('[out:json];out;', f); return 'ok'; } catch (e) { return e.message; } }, fast);
+      ok(hits.length === 4 && /surchargé/.test(r2) && !/\d{3}/.test(r2), `tous les serveurs occupés : 4 essais puis message clair (« ${r2} »)`);
+      await o.context().close();
+    }
+
     // ---------- 2. mises à jour : rien ne s'installe sans accord
     const q = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage();
     const st = () => q.evaluate(() => ({ ver: document.querySelector('#ver').textContent, btn: document.querySelector('#updBtn').textContent, dot: document.querySelector('#dataBtn').classList.contains('has-update'), news: !document.querySelector('#news').hidden }));

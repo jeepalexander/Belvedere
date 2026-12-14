@@ -152,14 +152,43 @@ async function loadPeaksCache() {
     for (const k of await c.keys()) { const r = await c.match(k); addPeaks((await r.json()).elements); }
   } catch (e) {}
 }
+/* ---------- Overpass : réessais et serveur de secours ---------- */
+// Serveur principal puis miroir public (tous deux dans connect-src de index.html) ; attente croissante entre les essais.
+const BV_OVP_SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+const BV_OVP_PLAN = [[0, 0], [1, 0], [0, 3000], [1, 8000]]; // [serveur, attente avant l'essai en ms]
+const BV_OVP_TIMEOUT = 100000;
+let bvOvpNote = null; // texte d'attente affiché pendant les nouveaux essais (posé par runDownload)
+function ovpWait(ms) { return new Promise(r => setTimeout(r, ms)); }
+async function overpassQuery(q, opt) {
+  opt = opt || {};
+  const plan = opt.plan || BV_OVP_PLAN, servers = opt.servers || BV_OVP_SERVERS, tmo = opt.timeout || BV_OVP_TIMEOUT;
+  let last = null;
+  for (let i = 0; i < plan.length; i++) {
+    const [si, wait] = plan[i];
+    if (i > 0 && bvOvpNote) bvOvpNote(`Serveur des sommets occupé, nouvel essai (${i + 1}/${plan.length})…`);
+    if (wait) await ovpWait(wait);
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const t = ctl ? setTimeout(() => ctl.abort(), tmo) : null;
+    try {
+      const r = await fetch(servers[si % servers.length], { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q), signal: ctl ? ctl.signal : undefined });
+      if (r.ok) { const j = await r.json(); if (j && Array.isArray(j.elements)) return j; last = 'bad'; continue; }
+      last = r.status;
+      if (r.status === 400) break; // requête refusée : inutile d'insister
+    } catch (e) { last = e && e.name === 'AbortError' ? 'timeout' : 'net'; }
+    finally { if (t) clearTimeout(t); }
+  }
+  const err = new Error(last === 'net' ? 'pas de réseau pour joindre le serveur des sommets. Vérifie ta connexion et réessaie.'
+    : last === 'timeout' ? 'le serveur des sommets met trop de temps à répondre. Réessaie dans quelques minutes.'
+    : 'le serveur des sommets est surchargé en ce moment. Réessaie dans quelques minutes.');
+  err.code = last;
+  throw err;
+}
 async function fetchPeaks(lat, lon, km) {
   const dLat = km / 111.2, dLon = km / (111.2 * Math.cos(lat * D2R));
   const b = [lat - dLat, lon - dLon, lat + dLat, lon + dLon].map(v => v.toFixed(3));
   const bb = b.join(',');
   const q = `[out:json][timeout:90];(node["natural"="peak"]["name"]["ele"~"^[0-9]{3,4}"](${bb});node["tourism"~"^(alpine_hut|wilderness_hut)$"]["name"](${bb}););out;`;
-  const r = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q) });
-  if (!r.ok) throw new Error('Overpass ' + r.status);
-  const j = await r.json();
+  const j = await overpassQuery(q);
   addPeaks(j.elements);
   try { const c = await caches.open('belvedere-peaks'); await c.put(new Request('https://belvedere.local/peaks/' + b.join('_')), new Response(JSON.stringify({ elements: j.elements }))); } catch (e) {}
   try { await fetchPlaces(lat, lon, Math.min(km, 45)); } catch (e) {}
@@ -168,9 +197,7 @@ async function fetchPlaces(lat, lon, km) {
   const dLat = km / 111.2, dLon = km / (111.2 * Math.cos(lat * D2R));
   const b = [lat - dLat, lon - dLon, lat + dLat, lon + dLon].map(v => v.toFixed(3));
   const q = `[out:json][timeout:60];node["place"~"^(city|town|village)$"]["name"](${b.join(',')});out;`;
-  const r = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q) });
-  if (!r.ok) throw new Error('Overpass ' + r.status);
-  const j = await r.json();
+  const j = await overpassQuery(q);
   addPeaks(j.elements);
   try { const c = await caches.open('belvedere-peaks'); await c.put(new Request('https://belvedere.local/places/' + b.join('_')), new Response(JSON.stringify({ elements: j.elements }))); } catch (e) {}
 }
@@ -938,10 +965,11 @@ async function runDownload(r, peaksJob, ui) {
   try {
     const res = await ensureTiles(r, true, (d, t) => { prog.max = t; prog.value = d; });
     msg.textContent = 'Téléchargement des sommets et des villes…';
-    await peaksJob();
+    bvOvpNote = t => { msg.textContent = t; };
+    try { await peaksJob(); } finally { bvOvpNote = null; }
     msg.textContent = res.fail ? `Terminé, ${res.fail} tuile(s) manquante(s) (zone hors couverture ou réseau).` : 'Données prêtes pour le mode hors ligne.';
     if (S.lat != null) setTimeout(computeSkyline, 20);
-  } catch (err) { msg.textContent = 'Échec : ' + err.message; }
+  } catch (err) { msg.textContent = (err.code ? 'Relief prêt, mais sommets non téléchargés : ' : 'Échec : ') + err.message; }
   prog.hidden = true; refreshDataPanel();
 }
 $('#dlHere').onclick = () => {
@@ -1558,7 +1586,7 @@ $('#fovVal').textContent = S.fov + '°';
 /* ---------- version et mises à jour (même principe que Mon Carnet de Salle) ---------- */
 // sw.js installe et télécharge tout seul la nouvelle version, mais continue de servir l'ancienne
 // tant que tu n'as pas touché « Installer » : aucune mise à jour ne s'installe d'elle-même.
-const APP_VERSION='0.7.8';
+const APP_VERSION='0.7.9';
 const runningVersion = APP_VERSION;
 const UPDATE_SEEN_KEY = 'bv.maj_vue', UPDATE_CHECK_MIN_MS = 30 * 60 * 1000;
 let activeVersion = null, updateState = null, lastUpdateCheck = 0, newsOpen = false, newsTimer = null;
@@ -1658,6 +1686,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   });
 }
 if (qs.get('demo') === '1') begin(true);
-window.__bv = S; window.__bvx = { AS, sunPath, basisFromOri, screenBasis, projector, bodyAt, dayEvents, reliability, guideItems, planHeading, openPeak, trackTarget, setGpx, refreshGpxPanel, elev: (a, b) => DEM.get(a, b) }; window.__bvCompute = computeSkyline;
+window.__bv = S; window.__bvx = { AS, sunPath, basisFromOri, screenBasis, projector, bodyAt, dayEvents, reliability, guideItems, planHeading, openPeak, trackTarget, overpassQuery, setGpx, refreshGpxPanel, elev: (a, b) => DEM.get(a, b) }; window.__bvCompute = computeSkyline;
 requestAnimationFrame(frame);
 })();
