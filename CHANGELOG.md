@@ -4,6 +4,13 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.16] - 2026-12-14
+### Tracé GPX (co-auteur : Claude)
+- Tracé GPX recalé sous tes pieds : quand tu es à moins de 40 à 100 m du tracé (selon la précision du GPS), ses points proches sont décalés (complètement près de toi, plus du tout au-delà de 400 m) et un point « à tes pieds » s'intercale ; le départ ne s'arrête plus en l'air quand le GPS te place à côté.
+- Test Chromium : départ du tracé à 30 m de la position GPS.
+
+---
+
 ## [0.7.15] - 2026-12-14
 ### Ajouté (co-auteur : Claude)
 - Vue de haut : la boussole en haut à gauche fait tourner la carte avec ta direction (ce qui est devant toi en haut), centrée sur toi ; la retoucher remet le nord en haut. Le choix est gardé.
