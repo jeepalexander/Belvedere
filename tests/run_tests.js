@@ -70,7 +70,92 @@ const srv = http.createServer((q, r) => {
       S.gpxPts = null; S.gpxProj = null; S.gpxProf = null; S.showGpx = false; __bvx.refreshGpxPanel();
       return r;
     });
-    ok(pf.vis && pf.name === "Boucle d'essai" && /^1,0 \/ 4,0 km$/.test(pf.km) && /Reste 3,0 km/.test(pf.st) && pf.dot && pf.path === 3 && pf.off, `profil du tracé affiché en bas, position marquée (${pf.km} ; ${pf.st}), masquable`);
+    ok(pf.vis && pf.name === "Boucle d'essai" && /^1,0 \/ 4,0 km$/.test(pf.km) && /Reste 3,0 km/.test(pf.st) && pf.dot && pf.path >= 3 && pf.off, `profil du tracé affiché en bas, position marquée (${pf.km} ; ${pf.st}), masquable`);
+    // soleil et ombre sur le tracé : l'ombre suit la vraie crête ; heure de passage, couleurs et phrase sous le profil ; rythme
+    const ss = await p.evaluate(async () => {
+      const S = __bv, X = __bvx, r = { shade: null, sun: null };
+      for (let m = 6 * 60; m < 18 * 60 && (r.shade == null || r.sun == null); m += 2) {
+        const t = new Date(2026, 11, 15, 0, m), sp = X.AS.sunPos(t, S.lat, S.lon); if (sp.alt < 0.5) continue;
+        const hz = S.prof[Math.round(sp.az * 4) % 1440];
+        if (r.shade == null && sp.alt < hz - 1) r.shade = X.sunState(S.lat, S.lon, S.h0 - 1.7, t);
+        if (r.sun == null && sp.alt > hz + 1) r.sun = X.sunState(S.lat, S.lon, S.h0 - 1.7, t);
+      }
+      r.night = X.sunState(S.lat, S.lon, S.h0 - 1.7, new Date(2026, 11, 15, 1, 0));
+      const pts = [];
+      for (let i = 0; i <= 300; i++) pts.push(`<trkpt lat="${S.lat + 0.004 + i * 35 / 111200}" lon="${S.lon + Math.sin(i / 50) * 900 / 78000}"></trkpt>`);
+      X.setGpx(`<gpx><trk><name>Soleil</name><trkseg>${pts.join('')}</trkseg></trk></gpx>`, false);
+      S.gpxDep = new Date(2026, 11, 15, 11, 0); await new Promise(q => setTimeout(q, 600));
+      const q = id => document.getElementById(id);
+      r.txt = q('gpSun').textContent; r.st = q('gpSt').textContent; r.cols = [...new Set([...q('gpSvg').querySelectorAll('path[data-st]')].map(e => e.dataset.st))].join(',');
+      r.hours = q('gpSvg').querySelectorAll('.gpH').length; r.arrN = S.gpxSun.arr - S.gpxDep;
+      document.getElementById('gpxPace_rapide').click(); await new Promise(q => setTimeout(q, 600));
+      r.arrR = S.gpxSun.arr - S.gpxDep; document.getElementById('gpxPace_normal').click();
+      S.gpxDep = null; S.gpxPts = null; S.gpxProj = null; S.gpxProf = null; S.showGpx = false; X.refreshGpxPanel();
+      return r;
+    });
+    ok(ss.shade === 'shade' && ss.sun === 'sun' && ss.night === 'night', `soleil sur le tracé : ombre quand la crête cache le soleil, soleil sinon, nuit (${ss.shade}, ${ss.sun}, ${ss.night})`);
+    ok(/Arrivée .* vers \d+ h \d\d/.test(ss.st) && /\d+ h \d\d/.test(ss.txt) && /Départ à 11 h 00/.test(ss.txt) && ss.cols.includes('sun') && ss.hours >= 3, `soleil sur le tracé : heure d'arrivée, heures de passage, couleurs (${ss.cols}) et phrase : « ${ss.txt} »`);
+    ok(ss.arrR < ss.arrN * 0.85, `soleil sur le tracé : rythme rapide, arrivée plus tôt (${Math.round(ss.arrN / 60000)} → ${Math.round(ss.arrR / 60000)} min)`);
+    // belvédères du tracé : même visibilité que la vue caméra, points les plus riches en sommets, annonce et liste
+    const bv = await p.evaluate(async () => {
+      const S = __bv, X = __bvx, vis = new Set(S.vis.map(v => v.key)); let agree = 0, tot = 0;
+      for (const pk of S.peaks.values()) { const b = X.seesPeak(S.lat, S.lon, S.h0, pk); tot++; if (b === vis.has(pk.id)) agree++; }
+      const pts = [];
+      for (let i = -60; i <= 300; i++) pts.push(`<trkpt lat="${S.lat + i * 35 / 111200}" lon="${S.lon + Math.sin(i / 50) * 900 / 78000 + i * 10 / 78000}"></trkpt>`);
+      X.setGpx(`<gpx><trk><name>Belvédères</name><trkseg>${pts.join('')}</trkseg></trk></gpx>`, false);
+      const t0 = performance.now(); while (!S.gpxBelv && performance.now() - t0 < 8000) await new Promise(q => setTimeout(q, 50));
+      const ms = performance.now() - t0; await new Promise(q => setTimeout(q, 600));
+      document.getElementById('gpxBtn').click(); await new Promise(q => setTimeout(q, 200));
+      const r = { agree, tot, ms, tops: S.gpxBelv ? S.gpxBelv.tops.length : 0, best: S.gpxBelv ? S.gpxBelv.best : 0, eyes: document.querySelectorAll('#gpSvg .gpBv').length,
+        txt: document.getElementById('gpBelv').textContent, list: document.querySelectorAll('#gpxBelvList li').length };
+      document.getElementById('closeGpx').click();
+      S.gpxDep = null; S.gpxPts = null; S.gpxProj = null; S.gpxProf = null; S.gpxBelv = null; S.showGpx = false; X.refreshGpxPanel();
+      return r;
+    });
+    ok(bv.agree >= bv.tot - 1, `belvédères : même visibilité des sommets que la vue caméra (${bv.agree}/${bv.tot})`);
+    ok(bv.tops >= 1 && bv.best >= 3 && bv.eyes >= 1 && bv.list === bv.tops && bv.ms < 4000, `belvédères du tracé : ${bv.tops} trouvé(s), jusqu'à ${bv.best} sommets, calcul ${Math.round(bv.ms)} ms`);
+    ok(/Belvédère dans [\d,]+ km : \d+ sommets visibles \(\d+ ici\)/.test(bv.txt), `belvédères : annonce sous le profil « ${bv.txt} »`);
+    // d'où voit-on ce sommet : bouton de la fiche, carte verte (même calcul que la vue caméra, au pas de 100 m), ta position, effacer
+    const dv = await p.evaluate(async () => {
+      const S = __bv, X = __bvx, pk = [...S.peaks.values()].find(q => q.name === "Pic de l'Aube"), seen = S.vis.some(v => v.key === pk.id);
+      X.openPeak(S.vis.find(v => v.key === pk.id)); document.getElementById('pkSeen').click(); await new Promise(q => setTimeout(q, 400));
+      const r = { open: !document.getElementById('topView').hidden, name: document.getElementById('tvName').textContent, info: document.getElementById('tvSeenInfo').textContent, seen, ms: X.TV.seen.ms };
+      let agree = 0, tot = 0;
+      for (let i = 0; i < 160; i++) {
+        const a = i * 2.4, dd = 1500 + (i * 137) % 15000, la = pk.lat + Math.cos(a) * dd / 111200, lo = pk.lon + Math.sin(a) * dd / (111200 * Math.cos(pk.lat * Math.PI / 180));
+        const v = X.seenAt(la, lo); if (v < 0) continue; tot++; if ((v === 1) === X.seesPeak(la, lo, X.elev(la, lo) + 1.7, pk)) agree++;
+      }
+      r.agree = agree; r.tot = tot;
+      const cv = document.getElementById('tvMap'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let g = 0;
+      for (let i = 0; i < d.length; i += 16) if (d[i + 1] > d[i] + 40 && d[i + 1] > d[i + 2] + 25) g++;
+      r.green = g;
+      document.getElementById('tvSeenX').click(); await new Promise(q => setTimeout(q, 200));
+      r.closed = document.getElementById('topView').hidden && !X.TV.seen;
+      return r;
+    });
+    ok(dv.open && /D’où voit-on Pic de l'Aube/.test(dv.name) && dv.info.includes(dv.seen ? 'visible d’ici' : 'caché d’ici') && dv.green > 500 && dv.closed, `d'où voit-on ce sommet : carte verte depuis la fiche, « ${dv.info} », calcul ${Math.round(dv.ms)} ms, effacé par ×`);
+    ok(dv.tot > 100 && dv.agree / dv.tot > 0.9, `d'où voit-on ce sommet : carte d'accord avec le calcul de la vue caméra (${dv.agree}/${dv.tot})`);
+    // montrer au groupe : code QR du sommet (lien ?voir=…) ; le téléphone qui l'ouvre suit ce sommet
+    const qr = await p.evaluate(async () => {
+      const S = __bv, X = __bvx, pk = [...S.peaks.values()].find(q => q.name === "Pic de l'Aube");
+      X.openPeak(S.vis.find(v => v.key === pk.id)); document.getElementById('pkShare').click(); await new Promise(q => setTimeout(q, 200));
+      const cv = document.getElementById('qrCv'), M = X.QR.make(S.shareUrl), n = M.length;
+      const finder = [[0, 0], [n - 7, 0], [0, n - 7]].every(([x, y]) => M[y][x] && M[y][x + 6] && M[y + 6][x] && !M[y + 1][x + 1] && M[y + 3][x + 3]);
+      const r = { open: !document.getElementById('qrPanel').hidden, url: S.shareUrl, w: cv.width, n, finder, name: document.getElementById('qrName').textContent };
+      document.getElementById('qrClose').click(); return r;
+    });
+    ok(qr.open && /\?voir=\d+\.\d{5},\d+\.\d{5},\d+,Pic%20de%20l'Aube$/.test(qr.url) && qr.w === (qr.n + 8) * 6 && qr.finder && (qr.n - 17) % 4 === 0, `montrer au groupe : code QR ${qr.n}×${qr.n} du lien ${qr.url.replace(/^.*\?/, '?')}`);
+    {
+      const g = await (await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true })).newPage();
+      await g.goto(base + qr.url.replace(/^.*\?/, '?demo=1&'));
+      await g.waitForFunction(() => window.__bv && window.__bv.prof, null, { timeout: 20000 });
+      const r1 = await g.evaluate(() => { const S = __bv, t = S.peaks.get(S.track); return { name: t && t.name, url: location.search }; });
+      await g.goto(base + '?demo=1&voir=45.95000,6.95000,2222,Sommet%20du%20guide');
+      await g.waitForFunction(() => window.__bv && window.__bv.prof, null, { timeout: 20000 }); await g.waitForTimeout(400);
+      const r2 = await g.evaluate(() => { const S = __bv, t = S.peaks.get(S.track); return { name: t && t.name, ele: t && t.ele, info: S.trackInfo && S.trackInfo.name }; });
+      await g.context().close();
+      ok(r1.name === "Pic de l'Aube" && r1.url === '?demo=1' && r2.name === 'Sommet du guide' && r2.ele === 2222 && r2.info === 'Sommet du guide', `code QR ouvert : le sommet montré est suivi (${r1.name} ; sommet inconnu ajouté : ${r2.name})`);
+    }
     // tracé qui passe sous tes pieds sans point tout près (8 m derrière, 7 m devant), téléphone incliné vers le sol :
     // il rejoint quand même le bas de l'écran (segment coupé au plan de la caméra au lieu d'être effacé)
     const low = await p.evaluate(async () => {

@@ -4,6 +4,16 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.17] - 2026-12-14
+### Ajouté (co-auteur : Claude)
+- Soleil et ombre sur le tracé GPX : heure de passage estimée (méthode des guides : 4 km/h, 300 m/h en montée, 500 m/h en descente, rythme tranquille/normal/rapide ou rythme mesuré sur le terrain), portions au soleil, à l'ombre du relief (calcul vers le soleil sur le relief jusqu'à 30 km) ou après le coucher, heures pleines sur le profil, phrase qui annonce le prochain changement.
+- Panneau Tracé GPX : heure de départ et rythme.
+- Belvédères du tracé : visibilité des 80 plus hauts sommets calculée en arrière-plan le long du tracé (même calcul que la vue caméra), jusqu'à 3 belvédères marqués sur le profil et la vue de haut, liste dans le panneau Tracé GPX, annonce « X apparaît dans 1,2 km » et « Belvédère dans … ».
+- D'où voit-on ce sommet : visibilité réciproque calculée depuis le sommet (720 directions, 50 km, pas de 100 m), zone verte sur la vue de haut, parties du tracé en vert (calcul exact, celui de la vue caméra), visible ou caché depuis ta position ; bouton dans la fiche du sommet, toucher un sommet sur la vue de haut ; la vue de haut s'ouvre aussi sans tracé.
+- Montrer au groupe : code QR (encodeur écrit dans app.js, octets, correction M, versions 1 à 10, vérifié par un décodeur OpenCV) du lien `?voir=lat,lon,altitude,nom` ; à l'ouverture, le sommet est suivi (cercle jaune ou flèche), ajouté s'il n'est pas dans les données du téléphone ; bouton « Envoyer le lien » (partage ou copie).
+
+---
+
 ## [0.7.16] - 2026-12-14
 ### Tracé GPX (co-auteur : Claude)
 - Tracé GPX recalé sous tes pieds : quand tu es à moins de 40 à 100 m du tracé (selon la précision du GPS), ses points proches sont décalés (complètement près de toi, plus du tout au-delà de 400 m) et un point « à tes pieds » s'intercale ; le départ ne s'arrête plus en l'air quand le GPS te place à côté.
