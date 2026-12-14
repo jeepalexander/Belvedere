@@ -4,6 +4,12 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.13] - 2026-12-14
+### Ajouté (co-auteur : Claude)
+- Vue de haut du tracé GPX : bouton « Vue de haut » sur le profil du tracé et dans le panneau Tracé GPX. Carte plein écran nord en haut : relief ombré et courbes de niveau calculés depuis le relief déjà en mémoire (rien de nouveau à télécharger, fonctionne hors ligne), tracé (partie parcourue en blanc), flèches de sens, départ et arrivée, sommets, ta position avec ta direction. Zoom à deux doigts ou boutons, déplacement au doigt, bouton pour te suivre, « Vue caméra » pour revenir. Message si le relief de la zone n'est pas téléchargé.
+
+---
+
 ## [0.7.12] - 2026-12-14
 ### Soleil (co-auteur : Claude)
 - Boussole : soleil du moment sur sa course (halo, heure), lune la nuit.

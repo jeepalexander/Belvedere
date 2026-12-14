@@ -636,6 +636,8 @@ function frame() {
   drawOverlay(octx, innerWidth, innerHeight, { gpx: S.showGpx, hits: S.hits });
   // vue boussole ouverte : le plan tourne sous le cône quand le téléphone tourne (environ 15 images par seconde)
   if (!$('#guidePanel').hidden && nowT - guideDrawAt > 66) { guideDrawAt = nowT; drawGuidePlan(guideShown); }
+  // vue de haut ouverte : ta position et ta direction suivies (environ 8 images par seconde), la carte suit si « me suivre » est choisi
+  if (!$('#topView').hidden && nowT - TV.drawAt > 120) { TV.drawAt = nowT; if (S.gpxPts) drawTop(); else closeTop(); }
 }
 setInterval(() => {
   if (!S.started) return;
@@ -928,7 +930,7 @@ function refreshGpxPanel() {
   $('#gpxInfo').textContent = has ? `Tracé chargé : ${S.gpxPts.length} points. Il s'affiche en jaune sur la vue ; en pointillés quand il passe derrière un relief.` : 'Aucun tracé. Importe un fichier GPX (GR, itinéraire de randonnée…) pour le voir se dessiner devant toi.';
   $('#gpxToggle').hidden = !has; $('#dlGpx').hidden = !has; $('#clrGpx').hidden = !has;
   $('#gpxToggle').textContent = S.showGpx ? 'Masquer le tracé' : 'Afficher le tracé';
-  $('#gpxProfBtn').hidden = !has;
+  $('#gpxProfBtn').hidden = !has; $('#gpxTopBtn').hidden = !has;
   $('#gpxProfBtn').textContent = S.showProf ? 'Profil du tracé affiché' : 'Profil du tracé masqué';
   $('#gpxProfBtn').classList.toggle('sel', S.showProf); $('#gpxProfBtn').setAttribute('aria-pressed', String(S.showProf));
   $('#gpxBtn').classList.toggle('on', has && S.showGpx);
@@ -943,7 +945,7 @@ $('#gpxIn').onchange = async e => {
   try { setGpx(await f.text(), true); $('#gpxMsg').textContent = 'Tracé importé. Pense à télécharger ses données pour le mode hors ligne.'; } catch (err) { $('#gpxMsg').textContent = err.message; }
   e.target.value = '';
 };
-$('#clrGpx').onclick = () => { S.gpxPts = null; S.gpxProj = null; S.gpxProf = null; S.showGpx = false; lsSet('bv.gpx', ''); refreshGpxPanel(); };
+$('#clrGpx').onclick = () => { $('#topView').hidden = true; S.gpxPts = null; S.gpxProj = null; S.gpxProf = null; S.showGpx = false; lsSet('bv.gpx', ''); refreshGpxPanel(); };
 function gpxBox() {
   let a = 90, b = -90, c = 180, d = -180;
   for (const p of S.gpxPts) { a = Math.min(a, p.lat); b = Math.max(b, p.lat); c = Math.min(c, p.lon); d = Math.max(d, p.lon); }
@@ -986,6 +988,169 @@ function refreshDataPanel() {
     `Relief en mémoire : ${t} tuile${t > 1 ? 's' : ''} (≈ ${Math.round(t * 0.12 * 10) / 10} Mo). Sommets connus : ${S.peaks.size.toLocaleString('fr-FR')}. Villes et villages : ${S.places.size.toLocaleString('fr-FR')}. Données ici : ${S.dataOk ? 'oui' : 'non'}.`;
 }
 $('#dataBtn').onclick = openData; $('#closeData').onclick = () => { $('#dataPanel').hidden = true; };
+
+/* ---------- tracé vu de haut (carte nord en haut, relief ombré calculé depuis le MNT) ---------- */
+// Repère local en mètres autour d'un point fixe : x vers l'est, y vers le nord. La vue garde son centre (cx, cy) et son échelle (mètres par pixel).
+const TV = { ref: null, cx: 0, cy: 0, mpp: 20, follow: false, img: null, imgAt: null, imgTiles: -1, shadeT: 0, drawAt: 0, ptr: new Map(), pinch: null };
+const BV_TV_TINT = [[0, [86, 116, 82]], [900, [104, 126, 86]], [1500, [134, 136, 96]], [2100, [150, 136, 112]], [2700, [166, 156, 146]], [3200, [206, 206, 210]], [4000, [240, 243, 247]]];
+function tvTint(e) {
+  const T = BV_TV_TINT;
+  if (!(e > T[0][0])) return T[0][1];
+  for (let i = 1; i < T.length; i++) if (e < T[i][0]) { const [a, ca] = T[i - 1], [b, cb] = T[i], k = (e - a) / (b - a); return [0, 1, 2].map(j => ca[j] + (cb[j] - ca[j]) * k); }
+  return T[T.length - 1][1];
+}
+function tvXY(lat, lon) { return [(lon - TV.ref.lon) * D2R * RE * Math.cos(TV.ref.lat * D2R), (lat - TV.ref.lat) * D2R * RE]; }
+function tvLL(x, y) { return [TV.ref.lat + y / RE / D2R, TV.ref.lon + x / (RE * Math.cos(TV.ref.lat * D2R)) / D2R]; }
+function tvSize() { const cv = $('#tvMap'); return [cv.clientWidth || innerWidth, cv.clientHeight || innerHeight]; }
+function tvScr(x, y) { const [W, H] = tvSize(); return [W / 2 + (x - TV.cx) / TV.mpp, H / 2 - (y - TV.cy) / TV.mpp]; }
+function tvClamp() { TV.mpp = Math.min(400, Math.max(2, TV.mpp)); }
+// cadrer tout le tracé (et ta position si tu es à moins de 10 km de lui)
+function tvFit() {
+  const [W, H] = tvSize(), pts = S.gpxPts.map(p => tvXY(p.lat, p.lon));
+  const here = gpxHere(); if (here && here.d < 10000) pts.push(tvXY(S.lat, S.lon));
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  TV.cx = (x0 + x1) / 2; TV.cy = (y0 + y1) / 2;
+  TV.mpp = Math.max((x1 - x0) / Math.max(80, W - 110), (y1 - y0) / Math.max(80, H - 230), 4) * 1.06; tvClamp();
+  TV.follow = false;
+}
+function tvCenterMe() {
+  if (S.lat == null) return;
+  [TV.cx, TV.cy] = tvXY(S.lat, S.lon); TV.follow = true;
+  if (TV.mpp > 30) TV.mpp = 12;
+}
+// relief ombré, éclairé du nord-ouest et teinté selon l'altitude, refait quand la vue a bougé. Une case de calcul fait 2 pixels
+// (3 en mode sobre), mais jamais moins de 90 m : le relief n'est pas plus fin, et l'image agrandie reste lisse au lieu de pixelisée.
+function tvShade() {
+  const [W, H] = tvSize(), g = Math.max((S.eco ? 3 : 2) * TV.mpp, 90), gw = Math.ceil(W * TV.mpp / g) + 2, gh = Math.ceil(H * TV.mpp / g) + 2;
+  const ox = TV.cx - W / 2 * TV.mpp, oy = TV.cy + H / 2 * TV.mpp, E = new Float32Array(gw * gh);
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) E[j * gw + i] = DEM.get(...tvLL(ox + (i - 0.5) * g, oy - (j - 0.5) * g));
+  const c = TV.img || (TV.img = document.createElement('canvas')); c.width = gw - 2; c.height = gh - 2;
+  const cx = c.getContext('2d'), im = cx.createImageData(gw - 2, gh - 2), px = im.data;
+  const z = 1.4, L = [-0.5, 0.5, 0.7071];
+  let miss = 0;
+  for (let j = 1; j < gh - 1; j++) for (let i = 1; i < gw - 1; i++) {
+    const k = j * gw + i, e = E[k], o = ((j - 1) * (gw - 2) + i - 1) * 4;
+    if (!isFinite(e)) { miss++; px[o] = 24; px[o + 1] = 34; px[o + 2] = 48; px[o + 3] = 255; continue; }
+    const df = (a, b) => (isFinite(a) ? a : e) - (isFinite(b) ? b : e);
+    const dx = z * df(E[k + 1], E[k - 1]) / (2 * g), dy = z * df(E[k - gw], E[k + gw]) / (2 * g), n = Math.hypot(dx, dy, 1);
+    const sh = Math.max(0, (-dx * L[0] - dy * L[1] + L[2]) / n), col = tvTint(e), f = 0.42 + 0.72 * sh;
+    px[o] = Math.min(255, col[0] * f); px[o + 1] = Math.min(255, col[1] * f); px[o + 2] = Math.min(255, col[2] * f); px[o + 3] = 255;
+  }
+  cx.putImageData(im, 0, 0);
+  // courbes de niveau sur une grille fine (2 ou 3 pixels) : tous les 50, 100 ou 200 m selon le zoom, une sur cinq plus marquée
+  const st = S.eco ? 3 : 2, fw = Math.ceil(W / st) + 1, fh = Math.ceil(H / st) + 1, fg = st * TV.mpp, F = new Float32Array(fw * fh);
+  for (let j = 0; j < fh; j++) for (let i = 0; i < fw; i++) F[j * fw + i] = DEM.get(...tvLL(ox + (i + 0.5) * fg, oy - (j + 0.5) * fg));
+  const iv = TV.mpp < 12 ? 50 : TV.mpp < 40 ? 100 : 200, cc = TV.ctr || (TV.ctr = document.createElement('canvas')); cc.width = fw - 1; cc.height = fh - 1;
+  const ctx = cc.getContext('2d'), ci = ctx.createImageData(fw - 1, fh - 1), cp = ci.data;
+  for (let j = 0; j < fh - 1; j++) for (let i = 0; i < fw - 1; i++) {
+    const k = j * fw + i, e = F[k]; if (!isFinite(e)) continue;
+    const b0 = Math.floor(e / iv), b1 = Math.floor(F[k + 1] / iv), b2 = Math.floor(F[k + fw] / iv);
+    if (!(b1 !== b0 && isFinite(F[k + 1])) && !(b2 !== b0 && isFinite(F[k + fw]))) continue;
+    const top = Math.max(b0, isFinite(F[k + 1]) ? b1 : b0, isFinite(F[k + fw]) ? b2 : b0), o = (j * (fw - 1) + i) * 4;
+    cp[o] = 40; cp[o + 1] = 30; cp[o + 2] = 18; cp[o + 3] = top % 5 ? 70 : 150;
+  }
+  ctx.putImageData(ci, 0, 0);
+  TV.noDem = miss > (gw - 2) * (gh - 2) / 2; TV.imgAt = { cx: TV.cx, cy: TV.cy, mpp: TV.mpp, ox, oy, g, fg }; TV.imgTiles = DEM.tiles.size;
+}
+function drawTop() {
+  const cv = $('#tvMap'), [W, H] = tvSize(), r = devicePixelRatio || 1;
+  if (cv.width !== Math.round(W * r) || cv.height !== Math.round(H * r)) { cv.width = Math.round(W * r); cv.height = Math.round(H * r); TV.imgAt = null; }
+  if (TV.follow && S.lat != null) [TV.cx, TV.cy] = tvXY(S.lat, S.lon);
+  const a = TV.imgAt, now = performance.now();
+  const moved = !a || a.cx !== TV.cx || a.cy !== TV.cy || a.mpp !== TV.mpp || TV.imgTiles !== DEM.tiles.size;
+  if (moved && (!a || now - TV.shadeT > 160)) { tvShade(); TV.shadeT = performance.now(); }
+  const c = cv.getContext('2d'); c.setTransform(r, 0, 0, r, 0, 0);
+  c.fillStyle = '#182230'; c.fillRect(0, 0, W, H);
+  const b = TV.imgAt; // relief déjà calculé, déplacé et mis à l'échelle de la vue en cours en attendant le prochain calcul
+  if (b) { const k = b.g / TV.mpp, [sx, sy] = tvScr(b.ox, b.oy); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(TV.img, sx, sy, TV.img.width * k, TV.img.height * k); const kf = b.fg / TV.mpp; c.drawImage(TV.ctr, sx, sy, TV.ctr.width * kf, TV.ctr.height * kf); }
+  // sommets : les plus hauts d'abord, sans chevauchement des noms
+  const boxes = [], free = (x, y, w, h) => { if (boxes.some(q => x < q[0] + q[2] && q[0] < x + w && y < q[1] + q[3] && q[1] < y + h)) return false; boxes.push([x, y, w, h]); return true; };
+  c.font = '600 11.5px system-ui,sans-serif'; c.textAlign = 'left'; c.lineJoin = 'round';
+  const pk = [...S.peaks.values()].filter(p => p.name && p.lat != null).map(p => ({ p, s: tvScr(...tvXY(p.lat, p.lon)) })).filter(q => q.s[0] > -20 && q.s[0] < W + 20 && q.s[1] > -20 && q.s[1] < H + 20).sort((u, v) => (v.p.ele || 0) - (u.p.ele || 0)).slice(0, 60);
+  let nPk = 0;
+  for (const { p, s: [x, y] } of pk) {
+    const t = p.name + (p.ele ? ' ' + fmtM(p.ele) + ' m' : ''), w = c.measureText(t).width;
+    if (!free(x - 7, y - 8, w + 18, 16)) continue;
+    c.fillStyle = '#0c1624'; c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, y - 6); c.lineTo(x + 5.5, y + 4); c.lineTo(x - 5.5, y + 4); c.closePath(); c.fill(); c.stroke();
+    c.lineWidth = 3.5; c.strokeStyle = 'rgba(12,22,36,.8)'; c.strokeText(t, x + 9, y + 4); c.fillStyle = '#fff'; c.fillText(t, x + 9, y + 4);
+    if (++nPk >= 25) break;
+  }
+  // tracé : partie déjà parcourue en blanc, le reste en jaune, flèches de sens
+  const P = S.gpxPts.map(p => tvScr(...tvXY(p.lat, p.lon))), here = gpxHere(), on = here && here.d <= 250, i0 = on ? here.i : 0;
+  const line = (i, j, col, w) => { c.beginPath(); for (let k = i; k <= j; k++) c[k > i ? 'lineTo' : 'moveTo'](P[k][0], P[k][1]); c.strokeStyle = col; c.lineWidth = w; c.stroke(); };
+  c.lineCap = 'round';
+  line(0, P.length - 1, 'rgba(12,22,36,.75)', 7.5);
+  if (i0 > 0) line(0, i0, 'rgba(255,255,255,.75)', 3.5);
+  line(i0, P.length - 1, '#ffc857', 4);
+  let acc = 0;
+  for (let k = 1; k < P.length; k++) {
+    const dx = P[k][0] - P[k - 1][0], dy = P[k][1] - P[k - 1][1], l = Math.hypot(dx, dy); acc += l;
+    if (acc < 90 || l < 0.5) continue;
+    acc = 0; const t = Math.atan2(dy, dx), [x, y] = P[k];
+    c.save(); c.translate(x, y); c.rotate(t); c.strokeStyle = '#0c1624'; c.lineWidth = 2; c.beginPath(); c.moveTo(-4, -4); c.lineTo(1, 0); c.lineTo(-4, 4); c.stroke(); c.restore();
+  }
+  const g0 = S.gpxPts[0], g1 = S.gpxPts[S.gpxPts.length - 1], loop = approxDist(g0, g1) < 60;
+  const mark = ([x, y], col, txt) => {
+    c.fillStyle = col; c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); c.arc(x, y, 8, 0, 7); c.fill(); c.stroke();
+    c.font = '600 12px system-ui,sans-serif'; const w = c.measureText(txt).width;
+    c.fillStyle = 'rgba(12,22,36,.82)'; c.beginPath(); c.roundRect(x + 12, y - 10, w + 12, 20, 10); c.fill(); c.fillStyle = '#fff'; c.fillText(txt, x + 18, y + 4);
+  };
+  if (!loop) mark(P[P.length - 1], '#ff6b5e', 'Arrivée');
+  mark(P[0], '#4cc38a', loop ? 'Départ et arrivée' : 'Départ');
+  // ta position : précision du GPS, direction du téléphone, point bleu
+  if (S.lat != null) {
+    const [x, y] = tvScr(...tvXY(S.lat, S.lon));
+    if (S.gpsAcc && S.gpsAcc / TV.mpp > 10) { c.fillStyle = 'rgba(90,170,255,.16)'; c.beginPath(); c.arc(x, y, S.gpsAcc / TV.mpp, 0, 7); c.fill(); }
+    const h = (planHeading() - 90) * D2R;
+    const gr = c.createRadialGradient(x, y, 4, x, y, 58); gr.addColorStop(0, 'rgba(90,170,255,.75)'); gr.addColorStop(1, 'rgba(90,170,255,0)');
+    c.fillStyle = gr; c.beginPath(); c.moveTo(x, y); c.arc(x, y, 58, h - 0.45, h + 0.45); c.closePath(); c.fill();
+    c.fillStyle = '#2f8cff'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 8, 0, 7); c.fill(); c.stroke();
+  }
+  if (TV.noDem) { // relief absent (zone jamais téléchargée) : on dit comment l'avoir
+    const t = 'Relief pas encore téléchargé ici', t2 = 'Tracé GPX › Télécharger les données du tracé';
+    c.font = '600 13px system-ui,sans-serif'; c.textAlign = 'center'; const w = Math.max(c.measureText(t).width, c.measureText(t2).width) + 28, y = H - 150;
+    c.fillStyle = 'rgba(12,22,36,.85)'; c.beginPath(); c.roundRect(W / 2 - w / 2, y - 22, w, 48, 14); c.fill();
+    c.fillStyle = '#ffe3a3'; c.fillText(t, W / 2, y - 3); c.font = '12px system-ui,sans-serif'; c.fillStyle = '#fff'; c.fillText(t2, W / 2, y + 15); c.textAlign = 'left';
+  }
+  // échelle
+  const m = [20, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000, 50000].filter(v => v / TV.mpp <= 110).pop() || 20;
+  $('#tvScBar').style.width = Math.round(m / TV.mpp) + 'px'; $('#tvScTxt').textContent = m >= 1000 ? fmtKm(m).replace(/,0$/, '') + ' km' : m + ' m';
+  const D = S.gpxProf ? S.gpxProf.d[S.gpxProf.d.length - 1] : 0;
+  $('#tvName').textContent = S.gpxName || 'Tracé GPX';
+  $('#tvInfo').textContent = on && S.gpxProf ? `${fmtKm(S.gpxProf.d[i0])} / ${fmtKm(D)} km` : here ? `à ${km(here.d)} du tracé` : D ? `${fmtKm(D)} km` : '';
+  $('#tvMe').classList.toggle('sel', TV.follow); $('#tvMe').setAttribute('aria-pressed', String(TV.follow)); $('#tvMe').disabled = S.lat == null;
+}
+function openTop() {
+  if (!S.gpxPts) return;
+  $('#gpxPanel').hidden = true; $('#topView').hidden = false;
+  const p = S.gpxPts[0]; TV.ref = { lat: p.lat, lon: p.lon }; TV.imgAt = null;
+  tvFit(); drawTop();
+}
+function closeTop() { $('#topView').hidden = true; }
+$('#gpTop').onclick = openTop; $('#gpxTopBtn').onclick = openTop; $('#tvBack').onclick = closeTop;
+const tvZoom = (f, sx, sy) => { // zoom autour d'un point de l'écran (le centre par défaut)
+  const [W, H] = tvSize(); if (sx == null) { sx = W / 2; sy = H / 2; }
+  const x = TV.cx + (sx - W / 2) * TV.mpp, y = TV.cy - (sy - H / 2) * TV.mpp;
+  TV.mpp /= f; tvClamp(); if (TV.follow) return drawTop();
+  TV.cx = x - (sx - W / 2) * TV.mpp; TV.cy = y + (sy - H / 2) * TV.mpp; drawTop();
+};
+$('#tvPlus').onclick = () => tvZoom(1.6); $('#tvMinus').onclick = () => tvZoom(1 / 1.6);
+$('#tvMe').onclick = () => { tvCenterMe(); drawTop(); }; $('#tvAll').onclick = () => { tvFit(); drawTop(); };
+// un doigt : déplacer la carte (et ne plus te suivre) ; deux doigts : zoomer
+const tvMap = $('#tvMap');
+tvMap.addEventListener('pointerdown', e => { tvMap.setPointerCapture(e.pointerId); TV.ptr.set(e.pointerId, [e.clientX, e.clientY]); TV.pinch = null; });
+tvMap.addEventListener('pointermove', e => {
+  const o = TV.ptr.get(e.pointerId); if (!o) return;
+  if (TV.ptr.size === 1) { TV.follow = false; TV.cx -= (e.clientX - o[0]) * TV.mpp; TV.cy += (e.clientY - o[1]) * TV.mpp; TV.ptr.set(e.pointerId, [e.clientX, e.clientY]); drawTop(); return; }
+  TV.ptr.set(e.pointerId, [e.clientX, e.clientY]);
+  const [a, b] = [...TV.ptr.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+  if (TV.pinch && dd > 10) { TV.follow = false; TV.cx -= (mx - TV.pinch.mx) * TV.mpp; TV.cy += (my - TV.pinch.my) * TV.mpp; tvZoom(dd / TV.pinch.d, mx, my); }
+  TV.pinch = { d: dd, mx, my };
+});
+const tvUp = e => { TV.ptr.delete(e.pointerId); TV.pinch = null; };
+tvMap.addEventListener('pointerup', tvUp); tvMap.addEventListener('pointercancel', tvUp);
+tvMap.addEventListener('wheel', e => { e.preventDefault(); tvZoom(e.deltaY < 0 ? 1.25 : 0.8, e.clientX, e.clientY); }, { passive: false });
 
 /* ---------- carte postale + album ---------- */
 const card = { bw: false, names: true, pano: false, blob: null, snap: null };
@@ -1620,7 +1785,7 @@ $('#goBtn').onclick = () => begin(false);
 /* ---------- retour à l'accueil et Quitter ---------- */
 // La vue caméra occupe une entrée de l'historique : la touche retour d'Android (ou le geste retour) revient à l'accueil,
 // et sur l'accueil elle ferme l'app comme d'habitude. Un panneau ouvert se ferme d'abord.
-const BV_PANELS = ['#news', '#peakSheet', '#coupe', '#sheet', '#album', '#sunPanel', '#guidePanel', '#relPanel', '#dataPanel', '#gpxPanel'];
+const BV_PANELS = ['#news', '#peakSheet', '#coupe', '#sheet', '#album', '#sunPanel', '#guidePanel', '#relPanel', '#dataPanel', '#gpxPanel', '#topView'];
 function bvPushView() { if (!history.state || !history.state.bvView) history.pushState({ bvView: true }, ''); }
 function bvStopAll() {
   const v = $('#cam');
@@ -1671,7 +1836,7 @@ $('#fovVal').textContent = S.fov + '°';
 /* ---------- version et mises à jour (même principe que Mon Carnet de Salle) ---------- */
 // sw.js installe et télécharge tout seul la nouvelle version, mais continue de servir l'ancienne
 // tant que tu n'as pas touché « Installer » : aucune mise à jour ne s'installe d'elle-même.
-const APP_VERSION='0.7.12';
+const APP_VERSION='0.7.13';
 const runningVersion = APP_VERSION;
 const UPDATE_SEEN_KEY = 'bv.maj_vue', UPDATE_CHECK_MIN_MS = 30 * 60 * 1000;
 let activeVersion = null, updateState = null, lastUpdateCheck = 0, newsOpen = false, newsTimer = null;
@@ -1771,6 +1936,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   });
 }
 if (qs.get('demo') === '1') begin(true);
-window.__bv = S; window.__bvx = { AS, sunPath, basisFromOri, screenBasis, projector, bodyAt, dayEvents, reliability, guideItems, planHeading, openPeak, trackTarget, overpassQuery, setGpx, refreshGpxPanel, elev: (a, b) => DEM.get(a, b) }; window.__bvCompute = computeSkyline;
+window.__bv = S; window.__bvx = { AS, sunPath, basisFromOri, screenBasis, projector, bodyAt, dayEvents, reliability, guideItems, planHeading, openPeak, trackTarget, overpassQuery, setGpx, refreshGpxPanel, TV, openTop, elev: (a, b) => DEM.get(a, b) }; window.__bvCompute = computeSkyline;
 requestAnimationFrame(frame);
 })();

@@ -85,6 +85,41 @@ const srv = http.createServer((q, r) => {
       return n;
     });
     ok(low > 30, `tracé passant sous tes pieds : il descend jusqu'en bas de l'écran (${low} pixels jaunes)`);
+    // vue de haut du tracé : bascule depuis le profil, carte nord en haut avec relief, tracé, départ, position ; zoom, me suivre, retour caméra
+    {
+      await p.evaluate(async () => {
+        const S = __bv, pts = [];
+        for (let i = -40; i <= 160; i++) { const a = i / 60; pts.push(`<trkpt lat="${S.lat + Math.sin(a) * 1500 / 111200 + i * 8 / 111200}" lon="${S.lon + i * 20 / (111200 * Math.cos(S.lat * Math.PI / 180))}"></trkpt>`); }
+        __bvx.setGpx(`<gpx><trk><name>Tour d'essai</name><trkseg>${pts.join('')}</trkseg></trk></gpx>`, false);
+        await new Promise(r => setTimeout(r, 600));
+      });
+      ok(await p.evaluate(() => { const b = document.getElementById('gpTop').getBoundingClientRect(); return !document.getElementById('gpxProf').hidden && b.width > 40; }), 'vue de haut : bouton « Vue de haut » sur le profil du tracé');
+      await p.click('#gpTop'); await p.waitForTimeout(500);
+      const tv = await p.evaluate(() => {
+        const cv = document.getElementById('tvMap'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+        let yel = 0, blue = 0, green = 0, tint = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i], g = d[i + 1], b = d[i + 2];
+          if (r > 240 && g > 190 && g < 215 && b < 110) yel++;
+          if (r < 70 && g > 120 && g < 160 && b > 240) blue++;
+          if (r < 100 && g > 180 && b > 120 && b < 160) green++;
+          if (Math.abs(r - g) < 40 && r > 60) tint++;
+        }
+        return { open: !document.getElementById('topView').hidden, yel, blue, green, tint, n: d.length / 4, name: document.getElementById('tvName').textContent, info: document.getElementById('tvInfo').textContent, sc: document.getElementById('tvScTxt').textContent };
+      });
+      ok(tv.open && tv.yel > 300 && tv.blue > 30 && tv.green > 30 && tv.tint > tv.n * 0.3 && tv.name === "Tour d'essai", `vue de haut : relief ombré, tracé jaune, départ et ta position (${tv.yel} px jaunes, ${tv.blue} px bleus, « ${tv.info} », échelle ${tv.sc})`);
+      const m0 = await p.evaluate(() => __bvx.TV.mpp);
+      await p.click('#tvPlus'); await p.waitForTimeout(200);
+      ok(await p.evaluate(m => __bvx.TV.mpp < m * 0.7, m0), 'vue de haut : le bouton + zoome');
+      await p.click('#tvMe'); await p.waitForTimeout(300);
+      const me = await p.evaluate(() => { const T = __bvx.TV, S = __bv, y = (S.lat - T.ref.lat) * Math.PI / 180 * 6371000; return T.follow && Math.abs(T.cy - y) < 1; });
+      ok(me, 'vue de haut : « me centrer » suit ta position');
+      await p.mouse.move(200, 500); await p.mouse.down(); await p.mouse.move(260, 560, { steps: 4 }); await p.mouse.up();
+      ok(await p.evaluate(() => !__bvx.TV.follow), 'vue de haut : déplacer la carte du doigt arrête le suivi');
+      await p.click('#tvBack'); await p.waitForTimeout(200);
+      ok(await p.evaluate(() => document.getElementById('topView').hidden && __bv.started), 'vue de haut : « Vue caméra » revient à la caméra');
+      await p.evaluate(() => { const S = __bv; S.gpxPts = null; S.gpxProj = null; S.gpxProf = null; S.showGpx = false; __bvx.refreshGpxPanel(); });
+    }
     await p.click('#dataBtn'); await p.waitForTimeout(200);
     ok(await p.evaluate(() => document.querySelector('#gpxPanel').hidden && !document.querySelector('#dataPanel').hidden), 'bouton données : seul le panneau données s\'ouvre');
     await p.click('#closeData');
