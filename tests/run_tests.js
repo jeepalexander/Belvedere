@@ -156,6 +156,71 @@ const srv = http.createServer((q, r) => {
       await g.context().close();
       ok(r1.name === "Pic de l'Aube" && r1.url === '?demo=1' && r2.name === 'Sommet du guide' && r2.ele === 2222 && r2.info === 'Sommet du guide', `code QR ouvert : le sommet montré est suivi (${r1.name} ; sommet inconnu ajouté : ${r2.name})`);
     }
+    // ciel de nuit : planètes à l'opposition à 12 h du Soleil, cœur de la Voie lactée, étoiles dessinées la nuit seulement, au-dessus de la crête
+    const ns = await p.evaluate(async () => {
+      const S = __bv, X = __bvx, h = c => ((c.ra * 12 / Math.PI) + 24) % 24, sunRa = d => h(X.AS.sun(X.AS.days(d)));
+      const opp = [['Jupiter', Date.UTC(2026, 0, 10)], ['Saturne', Date.UTC(2025, 8, 21)], ['Mars', Date.UTC(2025, 0, 16)]].map(([n, t]) => { const d = new Date(t), e = Math.abs(((h(X.planetRaDec(n, d)) - sunRa(d) + 24) % 24) - 12); return e; });
+      const gc = X.galEq(0, 0), h0 = S.demoHeading, p0 = S.demoPitch;
+      S.demoHeading = 120; S.demoPitch = 18; S.sunAt = new Date(Date.UTC(2026, 11, 15, 21, 0)); await new Promise(q => setTimeout(q, 400)); const night = S.skyDrawn;
+      S.sunAt = new Date(Date.UTC(2026, 11, 15, 11, 0)); await new Promise(q => setTimeout(q, 400)); const day = S.skyDrawn;
+      S.sunAt = null; S.demoHeading = h0; S.demoPitch = p0;
+      const ev = X.nightEvents(new Date(2026, 6, 15)).map(e => e.name);
+      return { opp: Math.max(...opp), gcRa: h(gc), gcDec: gc.dec * 180 / Math.PI, night, day, ev };
+    });
+    ok(ns.opp < 0.4 && Math.abs(ns.gcRa - 17.76) < 0.05 && Math.abs(ns.gcDec + 28.94) < 0.1, `ciel de nuit : planètes à l'opposition (écart ${ns.opp.toFixed(2)} h), cœur de la Voie lactée ${ns.gcRa.toFixed(2)} h ${ns.gcDec.toFixed(1)}°`);
+    ok(ns.night >= 5 && !ns.day && ns.ev.includes('Cœur de la Voie lactée'), `ciel de nuit : ${ns.night} astres dessinés la nuit, aucun le jour ; nuit du 15 juillet : ${ns.ev.join(', ')}`);
+    // repère à retrouver : posé à ta position ou au loin, gardé dans le téléphone, vu dans la caméra (même caché), dans le mode guide ; retiré
+    const mk = await p.evaluate(async () => {
+      const S = __bv, X = __bvx, cos = Math.cos(S.lat * Math.PI / 180), h0 = S.demoHeading, p0 = S.demoPitch;
+      document.getElementById('guideBtn').click(); await new Promise(q => setTimeout(q, 100));
+      document.getElementById('guideMark').click(); await new Promise(q => setTimeout(q, 100));
+      document.getElementById('markOk').click(); // voiture, à ta position
+      X.openMarks({ lat: S.lat + 1200 / 111200, lon: S.lon + 250 / (111200 * cos) });
+      document.querySelector('#markKinds [data-k="water"]').click(); document.getElementById('markName').value = 'Source du test'; document.getElementById('markOk').click();
+      const saved = JSON.parse(localStorage.getItem('bv.marks') || '[]').map(m => m.name);
+      const src = S.markVis.find(m => m.name === 'Source du test');
+      S.demoHeading = src.az; S.demoPitch = 0; await new Promise(q => setTimeout(q, 500));
+      const hit = S.hits.find(h => h.p.key === src.key), guide = X.guideItems().some(g => g.key === src.key);
+      document.getElementById('markClose').click(); document.getElementById('closeGuide').click();
+      window.__mk = { h0, p0, xy: hit ? [(hit.box[0] + hit.box[2]) / 2, (hit.box[1] + hit.box[3]) / 2] : null };
+      return { saved, hidden: src.hidden, d: src.d, hit: !!hit, guide };
+    });
+    if (mk.hit) { const xy = await p.evaluate(() => __mk.xy); await p.mouse.click(xy[0], xy[1]); await p.waitForTimeout(250); mk.coupe = await p.evaluate(() => { const t = document.getElementById('cpName').textContent; document.getElementById('cpClose').click(); return t; }); }
+    mk.left = await p.evaluate(async () => {
+      const S = __bv, X = __bvx, { h0, p0 } = __mk, r = {};
+      X.openMarks(); for (const b of [...document.querySelectorAll('#markList .mkDel')]) b.click();
+      const left = S.marks.length + JSON.parse(localStorage.getItem('bv.marks') || '[]').length; document.getElementById('markClose').click();
+      S.demoHeading = h0; S.demoPitch = p0; return left;
+    });
+    ok(mk.saved.join() === 'Voiture,Source du test' && Math.abs(mk.d - 1226) < 5 && mk.hit && mk.guide && mk.coupe === 'Coupe vers Source du test' && mk.left === 0,
+      `repères : posés et gardés (${mk.saved.join(', ')}), vus dans la caméra à ${Math.round(mk.d)} m${mk.hidden ? ' (caché)' : ''}, dans le mode guide, coupe au toucher, retirés`);
+    // sommet à voix haute : appui long sur un nom (sans ouvrir la coupe), bouton « Écouter » de la fiche
+    {
+      const box = await p.evaluate(() => { const S = __bv, said = []; window.__said = said; window.__speak = window.speechSynthesis && window.speechSynthesis.speak; if (window.speechSynthesis) window.speechSynthesis.speak = u => said.push(u.text + '|' + u.lang); const pk = S.vis.find(v => v.name === "Pic de l'Aube"); const h = S.hits.find(x => x.p.key === pk.key); return h && h.box; });
+      await p.mouse.move((box[0] + box[2]) / 2, (box[1] + box[3]) / 2); await p.mouse.down(); await p.waitForTimeout(800); await p.mouse.up(); await p.waitForTimeout(200);
+      const vs = await p.evaluate(() => { const r = { said: window.__said.slice(), coupe: !document.getElementById('coupe').hidden, toast: !document.getElementById('sayToast').hidden };
+        __bvx.openPeak(__bv.vis.find(v => v.name === 'Aiguille Rouge')); document.getElementById('pkSay').click(); r.said2 = window.__said[window.__said.length - 1]; document.getElementById('pkClose').click(); return r; });
+      ok(/^[^,]+, \d+ mètres, à [\d,]+ kilomètres, vers le [a-z-]+\.\|fr-FR$/.test(vs.said[0] || '') && !vs.coupe && vs.toast && /^Aiguille Rouge, /.test(vs.said2 || ''), `sommet à voix haute : « ${(vs.said[0] || '').split('|')[0]} », la coupe ne s'ouvre pas, bouton Écouter de la fiche`);
+    }
+    // cols, lacs et refuges dans la vue caméra (OpenStreetMap) : dessinés s'ils se voient, touchables, masquables
+    {
+      const r0 = await p.evaluate(() => { const S = __bv; return { kinds: [...new Set(S.visPoi.map(v => v.poi))].sort().join(','), drawn: S.hits.filter(h => h.p.poi).map(h => h.p.name) }; });
+      ok(r0.kinds === 'col,hut,lake' && r0.drawn.includes("Lac de l'Aube"), `cols, lacs et refuges visibles dans la vue (${r0.drawn.join(', ')})`);
+      const box = await p.evaluate(() => __bv.hits.find(h => h.p.name === "Lac de l'Aube").box);
+      await p.mouse.click((box[0] + box[2]) / 2, (box[1] + box[3]) / 2); await p.waitForTimeout(300);
+      const r1 = await p.evaluate(() => { const r = { coupe: !document.getElementById('coupe').hidden };
+        __bvx.openPeak(__bv.visPoi.find(v => v.name === 'Col de la Combe')); r.sub = document.getElementById('pkSub').textContent; document.getElementById('pkClose').click();
+        document.getElementById('cpClose').click();
+        // option « Cols, lacs, refuges » : plus rien dessiné
+        document.getElementById('optPoi').click(); return r; });
+      await p.waitForTimeout(300);
+      const r2 = await p.evaluate(() => { const n = __bv.hits.filter(h => h.p.poi).length; document.getElementById('optPoi').click(); return n; });
+      // lecture de la réponse Overpass : col, selle, lac (centre d'un chemin), refuge
+      const r3 = await p.evaluate(() => { const S = __bv, c = new Map(S.cols), l = new Map(S.lakes);
+        __bvx.addPeaks([{ type: 'node', id: 91, lat: 45.95, lon: 6.9, tags: { mountain_pass: 'yes', name: 'Col Test', ele: '2 101' } }, { type: 'node', id: 92, lat: 45.96, lon: 6.9, tags: { natural: 'saddle', name: 'Selle Test' } }, { type: 'way', id: 93, center: { lat: 45.97, lon: 6.91 }, tags: { natural: 'water', water: 'lake', name: 'Lac Test' } }]);
+        const r = [S.cols.has(91) && S.cols.get(91).ele === 2101, S.cols.has(92), S.lakes.has('way93')]; S.cols = c; S.lakes = l; __bvx.computePoi(); return r.join(','); });
+      ok(r1.coupe && /^Col · /.test(r1.sub) && r2 === 0 && r3 === 'true,true,true', `toucher un lac ouvre la coupe, fiche « ${r1.sub} », option qui les masque, lecture OpenStreetMap (${r3})`);
+    }
     // tracé qui passe sous tes pieds sans point tout près (8 m derrière, 7 m devant), téléphone incliné vers le sol :
     // il rejoint quand même le bas de l'écran (segment coupé au plan de la caméra au lieu d'être effacé)
     const low = await p.evaluate(async () => {

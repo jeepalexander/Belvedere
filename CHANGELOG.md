@@ -4,6 +4,16 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.18] - 2026-12-14
+### Fonctions uniques (co-auteur : Claude)
+- Ciel de nuit : 61 étoiles brillantes (noms français), figures (Grande Ourse, Cassiopée, Orion, Cygne, Pégase, triangle d'été), planètes de Mercure à Saturne (éléments de Kepler approchés, vérifiés sur les oppositions de Jupiter, Saturne et Mars), Voie lactée effacée sous la crête ; affiché quand le soleil est sous -3°, Voie lactée en nuit noire ; bouton « Ciel de nuit » (`bv.sky`) ; panneau : heures de visibilité en nuit noire au-dessus de ta crête.
+- Repères à retrouver : voiture, refuge, source, bivouac ou autre, gardés dans le téléphone (`bv.marks`) ; posés à ta position (mode guide › Repères) ou au viseur de la vue de haut ; dans la caméra avec distance, dénivelé et « derrière X » s'ils sont cachés ; dans le mode guide et sur la vue de haut ; toucher = coupe du relief, fiche, suivre, d'où le voit-on, montrer au groupe.
+- Sommet à voix haute : appui long (600 ms, cadenas fermé) sur la vue : le sommet sous le doigt, sinon le plus proche, dit par la synthèse vocale du téléphone (fr-FR, hors ligne si la voix est installée) et affiché en grand ; bouton « Écouter » dans la fiche ; marche aussi pour les repères.
+- Cols (col ou selle nommés), lacs (surface d'eau nommée) et refuges d'OpenStreetMap dans la vue caméra, téléchargés avec les sommets, dessinés seulement s'ils se voient depuis ta position (refuges jusqu'à 25 km, cols 20 km, lacs 15 km).
+- Les toucher ouvre la coupe et la fiche ; option « Cols, lacs, refuges » pour les masquer.
+
+---
+
 ## [0.7.17] - 2026-12-14
 ### Ajouté (co-auteur : Claude)
 - Soleil et ombre sur le tracé GPX : heure de passage estimée (méthode des guides : 4 km/h, 300 m/h en montée, 500 m/h en descente, rythme tranquille/normal/rapide ou rythme mesuré sur le terrain), portions au soleil, à l'ombre du relief (calcul vers le soleil sur le relief jusqu'à 30 km) ou après le coucher, heures pleines sur le profil, phrase qui annonce le prochain changement.

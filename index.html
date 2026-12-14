@@ -168,6 +168,15 @@ progress{width:100%;max-width:420px}
 #topView #tvSeenX[hidden]{display:none}
 #topView #tvSeenInfo{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 136px);width:max-content;max-width:calc(100% - 24px);border-radius:14px;padding:7px 12px;font-size:12.5px;text-align:center;border-left:4px solid #7ee0a0}
 #topView #tvSeenInfo[hidden]{display:none}
+#markName{width:100%;max-width:420px;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.08);color:#fff;font-size:16px}
+#markList li{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#markList .mkDel{margin-left:auto;padding:6px 12px;font-size:13px}
+#tvPlace{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 136px);max-width:420px;margin:0 auto;border-radius:16px;padding:8px 10px;display:flex;align-items:center;gap:8px;font-size:13px}
+#tvPlace[hidden]{display:none}
+#tvPlace span{flex:1}
+#sayToast{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 120px);z-index:4;width:max-content;max-width:calc(100% - 32px);border-radius:16px;padding:10px 14px;display:flex;gap:10px;align-items:center;font:600 15px/1.35 system-ui,sans-serif;border-left:4px solid #ffc857;pointer-events:none}
+#sayToast[hidden]{display:none}
+#sayToast svg{width:22px;height:22px;flex:none;color:#ffc857}
 #qrCv{width:min(72vw,300px);height:auto;border-radius:12px;image-rendering:pixelated;margin:8px 0}
 #shareNote{max-width:420px;border-radius:14px;padding:10px 14px;font-size:14px;line-height:1.4;border-left:4px solid #ffc857;margin:0 0 10px}
 #shareNote[hidden]{display:none}
@@ -208,6 +217,7 @@ progress{width:100%;max-width:420px}
 #topView .tvSc{bottom:calc(env(safe-area-inset-bottom) + 12px)}
 #tvBack{left:auto;transform:none;right:calc(env(safe-area-inset-right) + 70px);bottom:calc(env(safe-area-inset-bottom) + 12px)}
 #topView #tvSeenInfo{bottom:calc(env(safe-area-inset-bottom) + 14px);left:150px;transform:none;max-width:calc(100% - 430px)}
+#tvPlace{bottom:calc(env(safe-area-inset-bottom) + 70px);left:150px;right:auto;max-width:none}
 #topView .tvBtns{right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 12px)}
 #topView .tvHd{right:calc(env(safe-area-inset-right) + 70px);left:calc(env(safe-area-inset-left) + 66px)}
 #topView .tvN{top:calc(env(safe-area-inset-top) + 12px);left:calc(env(safe-area-inset-left) + 12px)}
@@ -251,11 +261,14 @@ progress{width:100%;max-width:420px}
     <button class="rb" id="tvPlus" aria-label="Zoomer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button>
     <button class="rb" id="tvMinus" aria-label="Dézoomer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg></button>
     <button class="rb" id="tvMe" aria-label="Me centrer et me suivre" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+ <button class="rb" id="tvMark" aria-label="Poser un repère sur la carte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/></svg></button>
     <button class="rb" id="tvAll" aria-label="Voir tout le tracé"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   </div>
+  <div id="tvPlace" class="glass" hidden><span>Déplace la carte sous le viseur</span><button class="btn pri" id="tvPlaceOk">Placer ici</button><button class="btn" id="tvPlaceNo">Annuler</button></div>
   <div class="tvSc glass"><i id="tvScBar"></i><span id="tvScTxt"></span></div>
   <button class="btn pri" id="tvBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Vue caméra</button>
 </div>
+<div id="sayToast" class="glass" role="status" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span></span></div>
 <div id="hint" class="glass" hidden>Cadenas ouvert : fais glisser le profil sur le paysage (ou utilise les flèches), puis referme le cadenas.</div>
 
 <div id="tune" class="glass" hidden>
@@ -323,7 +336,17 @@ progress{width:100%;max-width:420px}
   <p id="pkSub"></p>
   <ul class="info" id="pkInfo"></ul>
   <div class="row"><button class="btn pri" id="pkTrack">Suivre ce sommet</button><button class="btn" id="pkSeen">D'où le voit-on ?</button></div>
-  <div class="row"><button class="btn" id="pkShare">Montrer au groupe</button><button class="btn" id="pkClose">Fermer</button></div>
+  <div class="row"><button class="btn" id="pkShare">Montrer au groupe</button><button class="btn" id="pkSay">Écouter</button><button class="btn" id="pkClose">Fermer</button></div>
+</div>
+<div id="markPanel" class="sheet" style="z-index:8" role="dialog" aria-label="Repères à retrouver" hidden>
+  <h2>Repères à retrouver</h2>
+  <p id="markWhere" style="max-width:420px;font-size:14px;text-align:center;margin:0 0 4px"></p>
+  <div class="row" id="markKinds"></div>
+  <div class="row"><input type="text" id="markName" maxlength="40" aria-label="Nom du repère"></div>
+  <div class="row"><button class="btn pri" id="markOk">Poser le repère</button></div>
+  <p id="markMsg" style="color:#ffe3a3;margin:0"></p>
+  <ul class="info" id="markList"></ul>
+  <div class="row"><button class="btn" id="markClose">Fermer</button></div>
 </div>
 <div id="qrPanel" class="sheet" style="z-index:8" role="dialog" aria-label="Montrer ce sommet au groupe" hidden>
   <h2>Montrer au groupe</h2>
@@ -334,13 +357,13 @@ progress{width:100%;max-width:420px}
   <div class="row"><button class="btn" id="qrSend">Envoyer le lien</button><button class="btn pri" id="qrClose">Fermer</button></div>
 </div>
 <div id="sunPanel" class="sheet" hidden>
-  <h2>Soleil et lune</h2>
+  <h2>Soleil, lune et ciel de nuit</h2>
   <p id="relNote2" style="max-width:420px;font-size:13px;opacity:.8;text-align:center;margin:0 0 6px">Heures calculées pour ta position et ta vraie crête.</p>
   <div class="row"><input type="date" id="sunDate" aria-label="Date"></div>
   <div class="row" style="width:100%;max-width:420px;flex-wrap:nowrap"><input type="range" id="sunT" min="0" max="1439" aria-label="Heure"><b id="sunTv" style="min-width:48px">12:00</b></div>
   <div id="sunNow"></div>
   <ul class="info" id="sunEv"></ul>
-  <div class="row"><button class="btn" id="sunShow" aria-pressed="false">Afficher dans la vue</button><button class="btn" id="sunReset">Maintenant</button></div>
+  <div class="row"><button class="btn" id="sunShow" aria-pressed="false">Afficher dans la vue</button><button class="btn" id="skyShow" aria-pressed="true">Ciel de nuit</button><button class="btn" id="sunReset">Maintenant</button></div>
   <div class="row"><button class="btn" id="closeSun">Fermer</button></div>
 </div>
 <div id="guidePanel" class="sheet" hidden>
@@ -348,7 +371,7 @@ progress{width:100%;max-width:420px}
   <canvas id="guidePlan" width="720" height="720"></canvas>
   <div class="row"><button class="btn sel" id="gSortD">Distance ↑</button><button class="btn" id="gSortA">Altitude ↓</button><button class="btn" id="gSortZ">Direction ↑</button></div>
   <ul id="guideList"></ul>
-  <div class="row" id="guideFoot"><button class="btn" id="closeGuide">Fermer</button></div>
+  <div class="row" id="guideFoot"><button class="btn" id="guideMark">Repères</button><button class="btn" id="closeGuide">Fermer</button></div>
 </div>
 <div id="relPanel" class="sheet" hidden>
   <h2>Fiabilité de la crête</h2>
@@ -364,7 +387,7 @@ progress{width:100%;max-width:420px}
     <button class="btn pri" id="dlHere">Mettre à jour ici (60 km)</button>
   </div>
   <p id="dataMsg" style="color:#ffe3a3"></p>
-  <div class="row"><button class="btn sel" id="optHidden" aria-pressed="true">Sommets cachés</button><button class="btn" id="optEco" aria-pressed="false">Mode sobre (batterie)</button></div>
+  <div class="row"><button class="btn sel" id="optHidden" aria-pressed="true">Sommets cachés</button><button class="btn sel" id="optPoi" aria-pressed="true">Cols, lacs, refuges</button><button class="btn" id="optEco" aria-pressed="false">Mode sobre (batterie)</button></div>
   <div class="updrow"><b id="verLbl">Version …</b><button class="btn" id="updBtn">Vérifier</button></div>
   <p id="updStatus" style="font-size:13px;opacity:.85">La vérification d'une nouvelle version se fait à chaque lancement de l'application. Tu peux néanmoins toucher « Vérifier ». Aucune mise à jour ne s'installe d'elle-même.</p>
   <p class="legal"><a href="conditions.html" target="_blank" rel="noopener">Conditions</a> · <a href="confidentialite.html" target="_blank" rel="noopener">Confidentialité</a> · <a href="credits.html" target="_blank" rel="noopener">Crédits</a></p>
@@ -415,6 +438,6 @@ progress{width:100%;max-width:420px}
   <div id="ver"></div>
 </div>
 
-<script src="app.js?v=0.7.17"></script>
+<script src="app.js?v=0.7.18"></script>
 </body>
 </html>
