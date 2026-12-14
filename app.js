@@ -676,8 +676,10 @@ async function startCamera() {
   if (v.srcObject) v.srcObject.getTracks().forEach(t => t.stop());
   v.srcObject = st; await v.play().catch(() => {});
 }
+let bvGpsWatch = null, bvWake = null;
 function startGps() {
-  navigator.geolocation.watchPosition(pos => {
+  if (bvGpsWatch != null) navigator.geolocation.clearWatch(bvGpsWatch);
+  bvGpsWatch = navigator.geolocation.watchPosition(pos => {
     const { latitude, longitude, altitude, accuracy } = pos.coords;
     S.gpsAlt = altitude; S.gpsAcc = accuracy;
     const first = S.lat == null, prov = S.provisional;
@@ -1567,14 +1569,16 @@ bvFreeRotation();
 async function begin(demo) {
   bvFreeRotation();
   S.demo = demo; DEM.demo = demo;
+  $('#msg').textContent = '';
   try {
+    if (!demo) { $('#cam').style.display = ''; $('#bg').style.display = ''; }
     if (demo) {
       $('#cam').style.display = 'none'; $('#bg').style.display = 'block';
       S.lat = DEMO_BASE.lat; S.lon = DEMO_BASE.lon;
       for (const p of demoPeakList()) S.peaks.set(p.id, p);
       for (const p of demoPlaceList()) S.places.set(p.id, p);
       for (const p of demoHutList()) S.huts.set(p.id, p);
-      S.started = true; computeSkyline(); $('#start').hidden = true;
+      S.started = true; computeSkyline(); $('#start').hidden = true; bvPushView();
       return;
     }
     $('#msg').textContent = 'Autorisations en cours…';
@@ -1587,19 +1591,69 @@ async function begin(demo) {
       if (lp && Date.now() - lp.t < 30 * 60000 && S.lat == null) { S.lat = lp.lat; S.lon = lp.lon; S.provisional = true; onPosition(true); }
     } catch (e) {}
     startGps();
-    S.started = true; $('#start').hidden = true;
-    try { if (navigator.wakeLock) navigator.wakeLock.request('screen'); } catch (e) {}
+    S.started = true; $('#start').hidden = true; bvPushView();
+    try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { bvWake = w; }).catch(() => {}); } catch (e) {}
   } catch (e) {
     $('#msg').textContent = (e && e.message) || String(e);
   }
 }
 $('#goBtn').onclick = () => begin(false);
+
+/* ---------- retour à l'accueil et Quitter ---------- */
+// La vue caméra occupe une entrée de l'historique : la touche retour d'Android (ou le geste retour) revient à l'accueil,
+// et sur l'accueil elle ferme l'app comme d'habitude. Un panneau ouvert se ferme d'abord.
+const BV_PANELS = ['#news', '#peakSheet', '#coupe', '#sheet', '#album', '#sunPanel', '#guidePanel', '#relPanel', '#dataPanel', '#gpxPanel'];
+function bvPushView() { if (!history.state || !history.state.bvView) history.pushState({ bvView: true }, ''); }
+function bvStopAll() {
+  const v = $('#cam');
+  if (v.srcObject) { v.srcObject.getTracks().forEach(t => t.stop()); v.srcObject = null; }
+  removeEventListener('deviceorientationabsolute', onOrient, true);
+  removeEventListener('deviceorientation', onOrient, true);
+  if (bvGpsWatch != null) { navigator.geolocation.clearWatch(bvGpsWatch); bvGpsWatch = null; }
+  if (bvWake) { bvWake.release().catch(() => {}); bvWake = null; }
+}
+function bvGoHome() {
+  if (!S.started) return;
+  try { if (!S.demo) { lsSet('bv.manYaw', S.manYaw); lsSet('bv.manPitch', S.manPitch); saveFov(); } } catch (e) {}
+  if (!S.locked) setLocked(true);
+  for (const id of BV_PANELS) if (id !== '#news') $(id).hidden = true;
+  bvStopAll();
+  if (S.demo) { // la démo ne laisse rien derrière elle : sommets, villages et refuges fictifs retirés, position oubliée
+    for (const p of demoPeakList()) S.peaks.delete(p.id);
+    for (const p of demoPlaceList()) S.places.delete(p.id);
+    for (const p of demoHutList()) S.huts.delete(p.id);
+    S.lat = S.lon = null; S.prof = null; S.demo = DEM.demo = false;
+  }
+  S.started = false; S.ori = null; S.haveAbs = false;
+  $('#msg').textContent = ''; $('#start').hidden = false;
+  renderUpdateStatus();
+}
+$('#homeBtn').onclick = () => { if (history.state && history.state.bvView) history.back(); else bvGoHome(); };
+addEventListener('popstate', () => {
+  if (!S.started) return;
+  const open = BV_PANELS.find(id => !$(id).hidden);
+  if (open) { $(open).hidden = true; bvPushView(); return; } // retour avec un panneau ouvert : on ferme juste le panneau
+  bvGoHome();
+});
+// Une page web ne peut pas toujours se fermer elle-même (le navigateur l'interdit souvent, surtout dans un onglet) :
+// on arrête d'abord caméra, GPS et boussole, puis on essaie de fermer ; sinon on explique comment faire.
+$('#quitBtn').onclick = () => {
+  bvStopAll();
+  try { window.close(); } catch (e) {}
+  setTimeout(() => {
+    if (document.hidden) return;
+    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    $('#msg').textContent = 'Caméra, GPS et boussole sont arrêtés. ' + (standalone
+      ? 'Ferme Belvédère avec la touche retour, ou depuis la liste des apps ouvertes.'
+      : 'Tu peux fermer cet onglet.');
+  }, 300);
+};
 $('#demoBtn').onclick = () => begin(true);
 $('#fovVal').textContent = S.fov + '°';
 /* ---------- version et mises à jour (même principe que Mon Carnet de Salle) ---------- */
 // sw.js installe et télécharge tout seul la nouvelle version, mais continue de servir l'ancienne
 // tant que tu n'as pas touché « Installer » : aucune mise à jour ne s'installe d'elle-même.
-const APP_VERSION='0.7.10';
+const APP_VERSION='0.7.11';
 const runningVersion = APP_VERSION;
 const UPDATE_SEEN_KEY = 'bv.maj_vue', UPDATE_CHECK_MIN_MS = 30 * 60 * 1000;
 let activeVersion = null, updateState = null, lastUpdateCheck = 0, newsOpen = false, newsTimer = null;

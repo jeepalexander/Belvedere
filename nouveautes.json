@@ -21,5 +21,6 @@
   "0.7.7": ["Quand tu refermes le cadenas, les flèches disparaissent, puis le trait pointillé se replie jusqu'au cadenas."],
   "0.7.8": ["Le bouton soleil (« Afficher dans la vue ») trace maintenant la course du soleil du jour, avec les heures.", "Le lever et le coucher réels sont posés sur ta crête, avec leur heure et leur direction.", "Dans la boussole, la course du soleil va du lever au coucher : plus il monte, plus il se rapproche du centre."],
   "0.7.9": ["Quand le serveur des sommets est surchargé, l'app réessaie toute seule et passe par un serveur de secours.", "Si rien ne répond, un message clair te dit quoi faire au lieu d'un code d'erreur."],
-  "0.7.10": ["Le soleil est plus réaliste : un disque lumineux avec un halo, plus orangé près de l'horizon.", "Le soleil et sa course s'affichent maintenant tout seuls le jour, et la lune la nuit.", "Tu peux toujours les masquer avec le bouton soleil (« Afficher dans la vue »), et l'app s'en souvient."]
+  "0.7.10": ["Le soleil est plus réaliste : un disque lumineux avec un halo, plus orangé près de l'horizon.", "Le soleil et sa course s'affichent maintenant tout seuls le jour, et la lune la nuit.", "Tu peux toujours les masquer avec le bouton soleil (« Afficher dans la vue »), et l'app s'en souvient."],
+  "0.7.11": ["Une flèche en haut à gauche te ramène à l’accueil ; la touche retour du téléphone aussi (elle ferme d’abord le panneau ouvert).", "Sur l’accueil, un bouton « Quitter » arrête caméra, GPS et boussole et ferme l’app quand le téléphone le permet."]
 }

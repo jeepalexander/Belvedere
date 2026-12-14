@@ -4,6 +4,13 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.11] - 2026-12-14
+### Ajouté (co-auteur : Claude)
+- Bouton retour (flèche en haut à gauche) dans la vue caméra : revient à l'accueil et arrête caméra, GPS et boussole ; la touche retour d'Android fait de même (elle ferme d'abord un panneau ouvert).
+- Bouton « Quitter » sur l'accueil : arrête caméra, GPS et boussole, ferme l'app quand le navigateur le permet, sinon explique comment la fermer.
+
+---
+
 ## [0.7.10] - 2026-12-14
 ### Soleil (co-auteur : Claude)
 - Soleil plus réaliste dans la vue : disque lumineux avec halo, plus orangé près de l'horizon.

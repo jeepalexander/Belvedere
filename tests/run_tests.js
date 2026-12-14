@@ -321,6 +321,32 @@ const srv = http.createServer((q, r) => {
       await o.context().close();
     }
 
+    // ---------- 1 quinquies. retour à l'accueil (bouton et touche retour) et Quitter
+    {
+      const H = await (await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true })).newPage();
+      const errsH = []; H.on('pageerror', e => errsH.push(e.message));
+      const home = () => H.evaluate(() => !document.querySelector('#start').hidden && !__bv.started);
+      await H.goto(base); await H.waitForTimeout(800);
+      if (await H.evaluate(() => !document.querySelector('#news').hidden)) await H.click('#newsLater');
+      await H.click('#demoBtn'); await H.waitForTimeout(600);
+      const hb = await H.evaluate(() => { const r = document.getElementById('homeBtn').getBoundingClientRect(); return { l: r.left, t: r.top, w: r.width }; });
+      ok(hb.w === 44 && hb.l < 20 && hb.t < 80, 'vue caméra : bouton retour en haut à gauche');
+      await H.click('#gpxBtn'); await H.waitForTimeout(150);
+      await H.goBack(); await H.waitForTimeout(300);
+      ok(await H.evaluate(() => document.querySelector('#gpxPanel').hidden && __bv.started && document.querySelector('#start').hidden), 'touche retour avec un panneau ouvert : le panneau se ferme, la vue reste');
+      await H.goBack(); await H.waitForTimeout(300);
+      ok(await home(), 'touche retour : retour à l\'accueil');
+      ok(await H.evaluate(() => __bv.lat == null && ![...__bv.peaks.keys()].some(k => /^d\d/.test(k))), 'en quittant la démo, ses sommets fictifs et sa position sont oubliés');
+      await H.click('#demoBtn'); await H.waitForTimeout(600);
+      ok(await H.evaluate(() => __bv.started && __bv.vis.length >= 3), 'la démo se relance depuis l\'accueil');
+      await H.click('#homeBtn'); await H.waitForTimeout(300);
+      ok(await home(), 'bouton retour : retour à l\'accueil');
+      await H.click('#quitBtn'); await H.waitForTimeout(600);
+      ok(/arrêtés/.test(await H.textContent('#msg')), 'Quitter : capteurs arrêtés et explication si la page ne peut pas se fermer (' + await H.textContent('#msg') + ')');
+      ok(errsH.length === 0, 'retour et Quitter : aucune erreur' + (errsH.length ? ' : ' + errsH.join(' | ') : ''));
+      await H.close();
+    }
+
     // ---------- 2. mises à jour : rien ne s'installe sans accord
     const q = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage();
     const st = () => q.evaluate(() => ({ ver: document.querySelector('#ver').textContent, btn: document.querySelector('#updBtn').textContent, dot: document.querySelector('#dataBtn').classList.contains('has-update'), news: !document.querySelector('#news').hidden }));
