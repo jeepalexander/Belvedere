@@ -311,10 +311,30 @@ function computeGpx() {
     const b = bearing(p.lat, p.lon);
     if (b.d < nd) { nd = b.d; bias = S.h0 - 1.7 - p.ele; }
   }
-  S.gpxProj = S.gpxPts.map(p => {
+  // Tracé tout proche (départ, ou tu marches dessus) : le GPS se trompe de quelques dizaines de mètres, surtout
+  // en intérieur. On fait passer le tracé exactement sous tes pieds, en déplaçant ses points proches
+  // (décalage complet près de toi, nul au-delà de 400 m) ; le reste du tracé ne bouge pas.
+  const cos0 = Math.cos(S.lat * D2R), loc = p => [(p.lon - S.lon) * D2R * RE * cos0, (p.lat - S.lat) * D2R * RE];
+  let best = null;
+  for (let i = 0; i < S.gpxPts.length; i++) {
+    const a = loc(S.gpxPts[i]), b = i + 1 < S.gpxPts.length ? loc(S.gpxPts[i + 1]) : a;
+    const vx = b[0] - a[0], vy = b[1] - a[1], L = vx * vx + vy * vy;
+    const t = L ? Math.min(1, Math.max(0, -(a[0] * vx + a[1] * vy) / L)) : 0;
+    const qx = a[0] + vx * t, qy = a[1] + vy * t, dq = Math.hypot(qx, qy);
+    if (!best || dq < best.dq) best = { k: i, t, qx, qy, dq };
+  }
+  const tol = Math.min(100, Math.max(40, 2 * (S.gpsAcc || 0)));
+  const glue = best && best.dq <= tol ? best : null;
+  S.gpxFeet = glue ? { k: glue.k, t: glue.t } : null;
+  const pts = !glue ? S.gpxPts : S.gpxPts.map(p => {
+    const [x, y] = loc(p), w = Math.max(0, 1 - Math.hypot(x, y) / 400);
+    if (!w) return p;
+    return { lat: p.lat - glue.qy * w / RE / D2R, lon: p.lon - glue.qx * w / (RE * cos0) / D2R, ele: p.ele };
+  });
+  S.gpxProj = pts.map(p => {
     const b = bearing(p.lat, p.lon), g = DEM.get(p.lat, p.lon);
     const e = isFinite(g) ? g : isFinite(p.ele) ? p.ele + bias : S.h0 - 1.7;
-    const d = Math.max(b.d, 3);
+    const d = Math.max(b.d, 0.05); // un point sous tes pieds : direction presque verticale
     const ang = Math.atan2(e - S.h0 - d * d / (2 * RE) * 0.87, d) / D2R;
     // caché si un relief s'interpose entre toi et le point (et non s'il est sous la ligne de crête)
     const hid = b.d > 300 && b.d <= 25000 && !los(b.az, b.d, ang, 0.4);
@@ -428,19 +448,26 @@ function drawOverlay(ctx, W, H, o) {
     ctx.lineWidth = 3 * u;
     const NEAR = 1, cut = (a, b) => { const t = (NEAR - a[2]) / (b[2] - a[2]); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, NEAR]; };
     const scr = v => [W / 2 + pr.f * v[0] / v[2], H / 2 - pr.f * v[1] / v[2]];
+    // le point « à tes pieds » (sol, 1,7 m sous les yeux) s'intercale dans le segment du tracé le plus proche
+    const fe = S.gpxFeet, feetV = fe ? pr.D(0, -90).map(x => x * 1.7) : null;
     let prev = null;
-    for (const g of S.gpxProj) {
-      if (g.d > 25000) { prev = null; continue; }
-      const dv = pr.D(g.az, g.ang), v = [dv[0] * g.r, dv[1] * g.r, dv[2] * g.r];
+    const seg = (v, hid) => {
       if (prev && (prev.v[2] > NEAR || v[2] > NEAR)) {
         const a = prev.v[2] > NEAR ? prev.v : cut(prev.v, v), b = v[2] > NEAR ? v : cut(v, prev.v);
-        const pa = scr(a), pb = scr(b), dash = g.hid && prev.hid;
+        const pa = scr(a), pb = scr(b), dash = hid && prev.hid;
         ctx.setLineDash(dash ? [5 * u, 5 * u] : []);
         ctx.strokeStyle = o.mono ? '#fff' : '#ffc857'; ctx.globalAlpha = dash ? 0.55 : 1;
         ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]); ctx.stroke();
       }
-      prev = { v, hid: g.hid };
-    }
+      prev = { v, hid };
+    };
+    S.gpxProj.forEach((g, i) => {
+      if (fe && i === fe.k + 1 && prev) seg(feetV, false);
+      if (g.d > 25000) { prev = null; return; }
+      const dv = pr.D(g.az, g.ang);
+      seg([dv[0] * g.r, dv[1] * g.r, dv[2] * g.r], g.hid);
+      if (fe && i === fe.k && i === S.gpxProj.length - 1) seg(feetV, false);
+    });
     ctx.setLineDash([]); ctx.globalAlpha = 1;
   }
   const boxes = [];
