@@ -137,6 +137,21 @@ const srv = http.createServer((q, r) => {
       ok(await p.evaluate(() => document.getElementById('topView').hidden && __bv.started), 'vue de haut : « Vue caméra » revient à la caméra');
       await p.evaluate(() => { const S = __bv; S.gpxPts = null; S.gpxProj = null; S.gpxProf = null; S.showGpx = false; __bvx.refreshGpxPanel(); });
     }
+    // tracé créé depuis ta position, mais le GPS te place 30 m à côté de son départ (intérieur) :
+    // le tracé est recalé pour partir de tes pieds, donc du bas de l'écran
+    const glue = await p.evaluate(async () => {
+      const S = __bv, pts = [], k = 111200 * Math.cos(S.lat * Math.PI / 180);
+      for (let i = 0; i <= 200; i++) pts.push(`<trkpt lat="${S.lat + i * 15 / 111200}" lon="${S.lon + 30 / k}"></trkpt>`);
+      const h0 = S.demoHeading, p0 = S.demoPitch; S.demoHeading = 0; S.demoPitch = -30;
+      __bvx.setGpx(`<gpx><trk><trkseg>${pts.join('')}</trkseg></trk></gpx>`, false);
+      await new Promise(r => setTimeout(r, 400));
+      const cv = document.querySelector('#ov'), c = cv.getContext('2d'), y0 = Math.round(cv.height * 0.72), d = c.getImageData(0, y0, cv.width, Math.round(cv.height * 0.14)).data;
+      let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 150 && d[i + 2] < 140 && d[i + 3] > 200) n++;
+      const far = S.gpxProj[100], feet = S.gpxFeet;
+      S.gpxPts = null; S.gpxProj = null; S.showGpx = false; __bvx.refreshGpxPanel(); S.demoHeading = h0; S.demoPitch = p0;
+      return { n, feet: !!feet, farD: far.d };
+    });
+    ok(glue.n > 30 && glue.feet && Math.abs(glue.farD - Math.hypot(1500, 30)) < 2, `départ du tracé à 30 m (GPS) : recalé sous tes pieds (${glue.n} pixels jaunes en bas), le tracé lointain ne bouge pas`);
     await p.click('#dataBtn'); await p.waitForTimeout(200);
     ok(await p.evaluate(() => document.querySelector('#gpxPanel').hidden && !document.querySelector('#dataPanel').hidden), 'bouton données : seul le panneau données s\'ouvre');
     await p.click('#closeData');
