@@ -64,13 +64,19 @@ const srv = http.createServer((q, r) => {
       __bvx.setGpx(`<gpx><trk><name>Boucle d'essai</name><trkseg>${pts.join('')}</trkseg></trk></gpx>`, false);
       await new Promise(r => setTimeout(r, 700));
       const q = id => document.getElementById(id), r = { vis: !q('gpxProf').hidden, name: q('gpName').textContent, km: q('gpKm').textContent, st: q('gpSt').textContent, dot: !!q('gpSvg').querySelector('circle'), path: q('gpSvg').querySelectorAll('path').length };
+      document.getElementById('gpxBtn').click(); await new Promise(r => setTimeout(r, 100));
+      r.info = q('gpxInfo').textContent; r.sw = q('gpxToggle').getAttribute('aria-checked') + q('gpxProfBtn').getAttribute('aria-checked'); r.sunBox = !q('gpxSunBox').hidden;
+      r.imp = q('impGpx').textContent; r.dl = q('dlGpx').hidden;
       document.getElementById('gpxProfBtn').click(); await new Promise(r => setTimeout(r, 500));
-      r.off = q('gpxProf').hidden;
+      r.off = q('gpxProf').hidden; r.sw2 = q('gpxProfBtn').getAttribute('aria-checked'); r.sunOff = q('gpxSunBox').hidden;
+      document.getElementById('gpxToggle').click(); r.open = !q('gpxPanel').hidden; r.sw3 = q('gpxToggle').getAttribute('aria-checked');
+      document.getElementById('gpxToggle').click(); document.getElementById('closeGpx').click();
       document.getElementById('gpxProfBtn').click();
       S.gpxPts = null; S.gpxProj = null; S.gpxProf = null; S.showGpx = false; __bvx.refreshGpxPanel();
       return r;
     });
     ok(pf.vis && pf.name === "Boucle d'essai" && /^1,0 \/ 4,0 km$/.test(pf.km) && /Reste 3,0 km/.test(pf.st) && pf.dot && pf.path >= 3 && pf.off, `profil du tracé affiché en bas, position marquée (${pf.km} ; ${pf.st}), masquable`);
+    ok(pf.info === "Boucle d'essai · 4,0 km" && pf.sw === 'truetrue' && pf.sunBox && pf.sw2 === 'false' && pf.sunOff && pf.open && pf.sw3 === 'false' && pf.imp === 'Changer de tracé' && pf.dl, `panneau Tracé GPX simplifié : « ${pf.info} », deux interrupteurs (tracé, profil), réglages du départ seulement avec le profil, le panneau reste ouvert`);
     // soleil et ombre sur le tracé : l'ombre suit la vraie crête ; heure de passage, couleurs et phrase sous le profil ; rythme
     const ss = await p.evaluate(async () => {
       const S = __bv, X = __bvx, r = { shade: null, sun: null };

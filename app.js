@@ -1068,7 +1068,10 @@ function refreshBelvList() {
   if (!S.gpxPts) return;
   if (!B) { li('', S.peaks.size ? 'Recherche des belvédères du tracé…' : 'Belvédères : sommets pas encore téléchargés pour ce tracé.'); return; }
   if (!B.best) { li('', 'Aucun sommet connu visible depuis ce tracé.'); return; }
-  for (const t of B.tops) li(`Belvédère km ${fmtKm(S.gpxProf.d[t.i])} · ${t.vis.length} sommets : `, belvNames(t, 5).join(', ') + (t.vis.length > 5 ? '…' : ''));
+  for (const t of B.tops) {
+    li(`Au km ${fmtKm(S.gpxProf.d[t.i])} : `, `${t.vis.length} sommets visibles`);
+    const sm = document.createElement('small'); sm.textContent = belvNames(t, 3).join(', ') + (t.vis.length > 3 ? '…' : ''); ul.lastChild.append(sm);
+  }
 }
 function gpxHere() {
   if (S.lat == null || !S.gpxPts) return null;
@@ -1258,20 +1261,23 @@ function setGpx(txt, save) {
 function openGpx() { $('#gpxPanel').hidden = false; $('#gpxMsg').textContent = ''; refreshGpxPanel(); }
 function refreshGpxPanel() {
   const has = !!S.gpxPts;
-  $('#gpxInfo').textContent = has ? `Tracé chargé : ${S.gpxPts.length} points. Il s'affiche en jaune sur la vue ; en pointillés quand il passe derrière un relief.` : 'Aucun tracé. Importe un fichier GPX (GR, itinéraire de randonnée…) pour le voir se dessiner devant toi.';
-  $('#gpxToggle').hidden = !has; $('#dlGpx').hidden = !has; $('#clrGpx').hidden = !has;
-  $('#gpxToggle').textContent = S.showGpx ? 'Masquer le tracé' : 'Afficher le tracé';
-  $('#gpxProfBtn').hidden = !has; $('#gpxTopBtn').hidden = !has; $('#gpxSunBox').hidden = !has;
+  let km = 0; if (has) for (let i = 1; i < S.gpxPts.length; i++) km += approxDist(S.gpxPts[i - 1], S.gpxPts[i]);
+  $('#gpxInfo').textContent = has ? `${S.gpxName || 'Ton tracé'} · ${fmtKm(km)} km` : 'Aucun tracé. Importe un fichier GPX (GR, itinéraire de randonnée…) pour le voir se dessiner devant toi.';
+  $('#gpxOpts').hidden = !has; $('#gpxTopBtn').hidden = !has; $('#clrGpx').hidden = !has; $('#gpxBelvBox').hidden = !has;
+  if (!has) $('#dlGpx').hidden = true;
+  $('#impGpx').textContent = has ? 'Changer de tracé' : 'Importer un tracé';
+  $('#impGpx').classList.toggle('pri', !has);
+  $('#gpxToggle').setAttribute('aria-checked', String(S.showGpx));
+  $('#gpxProfBtn').setAttribute('aria-checked', String(S.showProf));
+  $('#gpxSunBox').hidden = !has || !S.showProf;
   for (const k in BV_PACE) { const b = $('#gpxPace_' + k); b.classList.toggle('sel', S.gpxPace === k); b.setAttribute('aria-pressed', String(S.gpxPace === k)); }
   refreshBelvList();
   if (!S.gpxDep) { const n = new Date(); $('#gpxDep').value = `${n.getFullYear()}-${pad2(n.getMonth() + 1)}-${pad2(n.getDate())}T${pad2(n.getHours())}:${pad2(n.getMinutes())}`; }
-  $('#gpxProfBtn').textContent = S.showProf ? 'Profil du tracé affiché' : 'Profil du tracé masqué';
-  $('#gpxProfBtn').classList.toggle('sel', S.showProf); $('#gpxProfBtn').setAttribute('aria-pressed', String(S.showProf));
   $('#gpxBtn').classList.toggle('on', has && S.showGpx);
 }
 $('#gpxBtn').onclick = openGpx;
 $('#closeGpx').onclick = () => { $('#gpxPanel').hidden = true; };
-$('#gpxToggle').onclick = () => { S.showGpx = !S.showGpx; lsSet('bv.gpxOn', S.showGpx ? '1' : '0'); refreshGpxPanel(); $('#gpxPanel').hidden = true; };
+$('#gpxToggle').onclick = () => { S.showGpx = !S.showGpx; lsSet('bv.gpxOn', S.showGpx ? '1' : '0'); refreshGpxPanel(); gpKey = ''; };
 $('#gpxProfBtn').onclick = () => { S.showProf = !S.showProf; lsSet('bv.gpxProf', S.showProf ? '1' : '0'); refreshGpxPanel(); gpKey = ''; };
 $('#impGpx').onclick = () => $('#gpxIn').click();
 $('#gpxDep').oninput = () => { const v = $('#gpxDep').value, dt = v ? new Date(v) : null; S.gpxDep = dt && isFinite(dt) ? dt : null; gpKey = ''; };
@@ -1279,26 +1285,32 @@ $('#gpxDepNow').onclick = () => { S.gpxDep = null; refreshGpxPanel(); gpKey = ''
 for (const k in BV_PACE) $('#gpxPace_' + k).onclick = () => { S.gpxPace = k; lsSet('bv.gpxPace', k); refreshGpxPanel(); gpKey = ''; };
 $('#gpxIn').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  try { setGpx(await f.text(), true); $('#gpxMsg').textContent = 'Tracé importé. Pense à télécharger ses données pour le mode hors ligne.'; } catch (err) { $('#gpxMsg').textContent = err.message; }
   e.target.value = '';
+  try { setGpx(await f.text(), true); } catch (err) { $('#gpxMsg').textContent = err.message; return; }
+  gpxOffline();
 };
-$('#clrGpx').onclick = () => { $('#topView').hidden = true; S.gpxPts = null; S.gpxProj = null; S.gpxProf = null; S.gpxLog = []; S.gpxBelv = null; BV_BELV.key = ''; S.showGpx = false; lsSet('bv.gpx', ''); refreshGpxPanel(); };
+$('#clrGpx').onclick = () => { $('#gpxMsg').textContent = ''; $('#topView').hidden = true; S.gpxPts = null; S.gpxProj = null; S.gpxProf = null; S.gpxLog = []; S.gpxBelv = null; BV_BELV.key = ''; S.showGpx = false; lsSet('bv.gpx', ''); refreshGpxPanel(); };
 function gpxBox() {
   let a = 90, b = -90, c = 180, d = -180;
   for (const p of S.gpxPts) { a = Math.min(a, p.lat); b = Math.max(b, p.lat); c = Math.min(c, p.lon); d = Math.max(d, p.lon); }
   return { a, b, c, d };
 }
-$('#dlGpx').onclick = async () => {
+// à l'import : relief et sommets autour du tracé, pour le mode hors ligne (bouton « Réessayer » seulement si ça échoue)
+$('#dlGpx').onclick = () => gpxOffline();
+async function gpxOffline() {
+  $('#dlGpx').hidden = true;
+  if (S.demo || !S.gpxPts) return;
   const bx = gpxBox(), m = 45, cl = (bx.a + bx.b) / 2, dLat = m / 111.2, dLon = m / (111.2 * Math.cos(cl * D2R));
   const [x0, y0] = DEM.xy(bx.b + dLat, bx.c - dLon), [x1, y1] = DEM.xy(bx.a - dLat, bx.d + dLon);
   const r = { x0: Math.max(0, Math.floor(x0)), x1: Math.min(1023, Math.floor(x1)), y0: Math.max(0, Math.floor(y0)), y1: Math.min(1023, Math.floor(y1)) };
   const n = (r.x1 - r.x0 + 1) * (r.y1 - r.y0 + 1);
-  if (n > 400) { $('#gpxMsg').textContent = `Tracé trop étendu (${n} tuiles). Découpe-le en étapes.`; return; }
-  await runDownload(r, async () => {
+  if (n > 400) { $('#gpxMsg').textContent = `Tracé trop étendu pour le mode hors ligne (${n} tuiles) : découpe-le en étapes.`; return; }
+  const ok = await runDownload(r, async () => {
     const km = Math.max((bx.b - bx.a) * 111.2, (bx.d - bx.c) * 111.2 * Math.cos(cl * D2R)) / 2 + m;
     if (km < 150) await fetchPeaks(cl, (bx.c + bx.d) / 2, km);
   }, { prog: $('#gprog'), msg: $('#gpxMsg') });
-};
+  $('#dlGpx').hidden = ok || !S.gpxPts;
+}
 async function runDownload(r, peaksJob, ui) {
   ui = ui || { prog: $('#prog'), msg: $('#dataMsg') };
   const prog = ui.prog, msg = ui.msg; prog.hidden = false; prog.value = 0;
@@ -1310,8 +1322,9 @@ async function runDownload(r, peaksJob, ui) {
     try { await peaksJob(); } finally { bvOvpNote = null; }
     msg.textContent = res.fail ? `Terminé, ${res.fail} tuile(s) manquante(s) (zone hors couverture ou réseau).` : 'Données prêtes pour le mode hors ligne.';
     if (S.lat != null) setTimeout(computeSkyline, 20);
+    prog.hidden = true; refreshDataPanel(); return !res.fail;
   } catch (err) { msg.textContent = (err.code ? 'Relief prêt, mais sommets non téléchargés : ' : 'Échec : ') + err.message; }
-  prog.hidden = true; refreshDataPanel();
+  prog.hidden = true; refreshDataPanel(); return false;
 }
 $('#dlHere').onclick = () => {
   if (S.demo) { $('#dataMsg').textContent = 'Mode démo : relief fictif, rien à télécharger.'; return; }

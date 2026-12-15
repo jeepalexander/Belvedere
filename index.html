@@ -99,6 +99,21 @@ button{font:inherit;color:inherit;cursor:pointer}
 #msg{min-height:20px;font-size:13px;color:#ffe3a3;max-width:330px}
 #dataPanel p,#gpxPanel p{max-width:420px;font-size:14px;line-height:1.45}
 progress{width:100%;max-width:420px}
+#gpxPanel .gpxBox{width:100%;max-width:420px;margin:6px 0}
+#gpxPanel [hidden]{display:none!important}
+#gpxPanel .tgl{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.12);padding:12px 2px;font-size:15px;color:inherit}
+#gpxPanel .tgl small{display:block;font-size:12.5px;opacity:.7;margin-top:2px}
+#gpxPanel .tgl i{flex:none;position:relative;width:50px;height:30px;border-radius:15px;background:rgba(255,255,255,.22);transition:background .2s}
+#gpxPanel .tgl i::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+#gpxPanel .tgl[aria-checked=true] i{background:var(--warn)}
+#gpxPanel .tgl[aria-checked=true] i::after{transform:translateX(20px)}
+#gpxPanel .gpxLbl{font-size:13px;opacity:.75;margin:12px 2px 6px;text-align:left}
+#gpxPanel .gpxLine{display:flex;gap:8px}
+#gpxPanel .gpxLine>*{flex:1}
+#gpxPanel .gpxLine .btn{padding:10px 8px}
+#gpxDep{min-width:0;flex:2.2!important;padding:10px;border-radius:12px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.08);color:#fff;font-size:15px;color-scheme:dark}
+#gpxBelvList li small{display:block;font-size:12.5px;opacity:.7}
+.btn.danger{border-color:rgba(255,123,123,.7);color:#ff9b9b}
 #ver{font-size:12px;opacity:.8}
 #startUpd{border-color:var(--warn);color:var(--warn);background:rgba(12,22,36,.55);font-weight:600}
 #startUpd::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--warn);margin-right:8px;vertical-align:1px}
@@ -145,8 +160,6 @@ progress{width:100%;max-width:420px}
 #gpxProf svg,#coupe svg{display:block;width:100%;overflow:visible}
 #gpxProf .st{display:flex;gap:12px;flex-wrap:wrap;margin-top:2px;opacity:.92}
 #gpxProf .sn{margin-top:3px;line-height:1.3}
-#gpxSunBox{width:100%;max-width:420px;display:flex;flex-direction:column;align-items:center}
-#gpxSunBox p{margin:4px 0;font-size:13px;opacity:.85;text-align:center}
 #gpxDep{padding:10px;border-radius:12px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.08);color:#fff;font-size:16px;color-scheme:dark}
 #coupe{position:fixed;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;border-radius:22px 22px 0 0;padding:10px 16px calc(env(safe-area-inset-bottom) + 10px);background:rgba(6,10,18,.92);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);z-index:6;box-shadow:0 -8px 30px rgba(0,0,0,.35);font-size:13px;touch-action:pan-y}
 #coupe .grip{width:38px;height:4px;border-radius:2px;background:rgba(255,255,255,.35);margin:0 auto 8px}
@@ -413,24 +426,28 @@ progress{width:100%;max-width:420px}
 <div id="gpxPanel" class="sheet" hidden>
   <h2>Tracé GPX</h2>
   <p id="gpxInfo"></p>
-  <progress id="gprog" value="0" max="1" hidden></progress>
-  <div class="row">
-    <button class="btn pri" id="gpxToggle">Afficher le tracé</button>
-    <button class="btn" id="impGpx">Importer un tracé</button>
+  <div id="gpxOpts" class="gpxBox">
+    <button class="tgl" id="gpxToggle" role="switch" aria-checked="false"><span>Afficher le tracé sur la vue caméra<small>En jaune, en pointillés quand un relief le cache</small></span><i aria-hidden="true"></i></button>
+    <button class="tgl" id="gpxProfBtn" role="switch" aria-checked="true"><span>Afficher le profil altimétrique<small>En bas de la vue caméra, avec l'heure de passage et le soleil</small></span><i aria-hidden="true"></i></button>
   </div>
-  <div class="row">
-    <button class="btn" id="dlGpx">Télécharger les données du tracé</button>
-    <button class="btn" id="clrGpx">Retirer le tracé</button>
+  <div id="gpxSunBox" class="gpxBox" hidden>
+    <div class="gpxLbl">Heure de départ</div>
+    <div class="gpxLine"><input type="datetime-local" id="gpxDep" aria-label="Heure de départ"><button class="btn" id="gpxDepNow">Maintenant</button></div>
+    <div class="gpxLbl">Rythme de marche</div>
+    <div class="gpxLine"><button class="btn" id="gpxPace_lent">Tranquille</button><button class="btn" id="gpxPace_normal">Normal</button><button class="btn" id="gpxPace_rapide">Rapide</button></div>
   </div>
   <div class="row"><button class="btn" id="gpxTopBtn">Voir le tracé vu de haut</button></div>
-  <div class="row"><button class="btn" id="gpxProfBtn" aria-pressed="true">Profil du tracé affiché</button></div>
-  <ul class="info" id="gpxBelvList"></ul>
-  <div id="gpxSunBox" hidden>
-    <p>Soleil sur le tracé : le profil montre l'heure de passage et les parties au soleil, à l'ombre ou de nuit. Sur le tracé, ton rythme réel est mesuré ; sinon, choisis ton départ.</p>
-    <div class="row"><input type="datetime-local" id="gpxDep" aria-label="Heure de départ"><button class="btn" id="gpxDepNow">Maintenant</button></div>
-    <div class="row"><button class="btn" id="gpxPace_lent">Tranquille</button><button class="btn" id="gpxPace_normal">Normal</button><button class="btn" id="gpxPace_rapide">Rapide</button></div>
+  <div id="gpxBelvBox" class="gpxBox" hidden>
+    <div class="gpxLbl">Les plus beaux points de vue du parcours</div>
+    <ul class="info" id="gpxBelvList"></ul>
   </div>
+  <progress id="gprog" value="0" max="1" hidden></progress>
   <p id="gpxMsg" style="color:#ffe3a3"></p>
+  <div class="row"><button class="btn" id="dlGpx" hidden>Réessayer le téléchargement hors ligne</button></div>
+  <div class="row">
+    <button class="btn pri" id="impGpx">Importer un tracé</button>
+    <button class="btn danger" id="clrGpx">Supprimer ce tracé</button>
+  </div>
   <div class="row"><button class="btn" id="closeGpx">Fermer</button></div>
 </div>
 <input type="file" id="gpxIn" accept=".gpx,application/gpx+xml,text/xml,application/xml" hidden>
