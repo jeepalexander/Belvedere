@@ -257,15 +257,15 @@ const srv = http.createServer((q, r) => {
       const r1 = await p.evaluate(() => { const r = { coupe: !document.getElementById('coupe').hidden };
         __bvx.openPeak(__bv.visPoi.find(v => v.name === 'Col de la Combe')); r.sub = document.getElementById('pkSub').textContent; document.getElementById('pkClose').click();
         document.getElementById('cpClose').click();
-        // toujours affichés : plus de bouton pour les masquer ; position GPS en bas du panneau des données
-        document.getElementById('dataBtn').click(); r.gps = document.getElementById('gpsNow').textContent; document.getElementById('closeData').click();
+        // toujours affichés : plus de bouton pour les masquer ; position GPS en bas de la vue caméra, sous les boutons
+        r.gps = document.getElementById('gpsBar').textContent; const gb = document.getElementById('gpsBar').getBoundingClientRect(), sb = document.getElementById('shutter').getBoundingClientRect(); r.gpsUnder = gb.top >= sb.bottom - 1 && gb.bottom <= innerHeight;
         return r; });
       const r2 = await p.evaluate(() => document.getElementById('optPoi') ? 'bouton' : 'sans bouton');
       // lecture de la réponse Overpass : col, selle, lac (centre d'un chemin), refuge
       const r3 = await p.evaluate(() => { const S = __bv, c = new Map(S.cols), l = new Map(S.lakes);
         __bvx.addPeaks([{ type: 'node', id: 91, lat: 45.95, lon: 6.9, tags: { mountain_pass: 'yes', name: 'Col Test', ele: '2 101' } }, { type: 'node', id: 92, lat: 45.96, lon: 6.9, tags: { natural: 'saddle', name: 'Selle Test' } }, { type: 'way', id: 93, center: { lat: 45.97, lon: 6.91 }, tags: { natural: 'water', water: 'lake', name: 'Lac Test' } }]);
         const r = [S.cols.has(91) && S.cols.get(91).ele === 2101, S.cols.has(92), S.lakes.has('way93')]; S.cols = c; S.lakes = l; __bvx.computePoi(); return r.join(','); });
-      ok(r1.coupe && /^Col · /.test(r1.sub) && r2 === 'sans bouton' && /^Position \(démo\) : \d+,\d{5}° N, \d+,\d{5}° E$/.test(r1.gps) && r3 === 'true,true,true', `toucher un lac ouvre la coupe, fiche « ${r1.sub} », toujours affichés (${r2}), « ${r1.gps} », lecture OpenStreetMap (${r3})`);
+      ok(r1.coupe && /^Col · /.test(r1.sub) && r2 === 'sans bouton' && /^\d+,\d{5}° N · \d+,\d{5}° E \(démo\)$/.test(r1.gps) && r1.gpsUnder && r3 === 'true,true,true', `toucher un lac ouvre la coupe, fiche « ${r1.sub} », toujours affichés (${r2}), « ${r1.gps} », lecture OpenStreetMap (${r3})`);
     }
     // tracé qui passe sous tes pieds sans point tout près (8 m derrière, 7 m devant), téléphone incliné vers le sol :
     // il rejoint quand même le bas de l'écran (segment coupé au plan de la caméra au lieu d'être effacé)

@@ -41,15 +41,15 @@ button{font:inherit;color:inherit;cursor:pointer}
 #sunBtn img{width:46px;height:46px}
 #lock img{width:32px;height:32px;display:block}
 .rb.on{background:rgba(255,200,87,.25);border-color:var(--warn);color:var(--warn)}
-#bar{position:fixed;left:0;right:0;bottom:0;padding:24px 12px calc(env(safe-area-inset-bottom) + 22px);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;isolation:isolate}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:24px 12px calc(env(safe-area-inset-bottom) + 40px);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;isolation:isolate}
 /* bloc en verre givré (comme l'accueil) qui encadre les boutons du bas ; il est un peu moins haut que le bouton photo, qui dépasse exprès en haut et en bas */
-#bar::before{content:"";position:absolute;z-index:-1;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 27px);height:64px;border-radius:32px;box-sizing:border-box;background:linear-gradient(160deg,rgba(255,255,255,.26),rgba(255,255,255,.08) 55%,rgba(255,255,255,.14));border:0;box-shadow:0 10px 30px rgba(4,10,20,.3);backdrop-filter:blur(16px) saturate(1.25);-webkit-backdrop-filter:blur(16px) saturate(1.25);--trou:radial-gradient(circle at 50% 50%,transparent 41.5px,#000 42.5px);-webkit-mask:var(--trou);mask:var(--trou)}
+#bar::before{content:"";position:absolute;z-index:-1;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 45px);height:64px;border-radius:32px;box-sizing:border-box;background:linear-gradient(160deg,rgba(255,255,255,.26),rgba(255,255,255,.08) 55%,rgba(255,255,255,.14));border:0;box-shadow:0 10px 30px rgba(4,10,20,.3);backdrop-filter:blur(16px) saturate(1.25);-webkit-backdrop-filter:blur(16px) saturate(1.25);--trou:radial-gradient(circle at 50% 50%,transparent 41.5px,#000 42.5px);-webkit-mask:var(--trou);mask:var(--trou)}
 /* le bloc est percé d'un rond sous le bouton photo (5 px autour de lui) : on y voit le paysage net */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){#bar::before{background:rgba(20,34,54,.72)}}
 #shutter{width:74px;height:74px;border-radius:50%;border:4px solid #fff;background:rgba(255,255,255,.15);padding:0;display:flex;align-items:center;justify-content:center}
 #shutter span{width:52px;height:52px;border-radius:50%;background:#fff;display:block}
 #dataBtn{color:var(--warn)}#dataBtn.ok{color:var(--ok)}
-#lockWrap{position:fixed;right:-12px;bottom:calc(env(safe-area-inset-bottom) - 7px);width:132px;height:132px;z-index:2;pointer-events:none}
+#lockWrap{position:fixed;right:-12px;bottom:calc(env(safe-area-inset-bottom) + 11px);width:132px;height:132px;z-index:2;pointer-events:none}
 #lockWrap button{pointer-events:auto}
 #lockWrap .arr{position:absolute;width:64px;height:64px;border-radius:50%;border:1.5px solid rgba(255,255,255,.75);background:var(--glass);display:none;align-items:center;justify-content:center;padding:0}
 #lockWrap .arr{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
@@ -80,12 +80,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 #lock{position:absolute;left:42px;top:42px;width:48px;height:48px;border-radius:50%;border:0;background:#000;padding:0;display:flex;align-items:center;justify-content:center}
 #lockWrap.open #lock{box-shadow:0 0 0 2px rgba(255,200,87,.0),0 0 14px rgba(255,200,87,.55)}
 #lock svg{width:22px;height:22px}
-#tune{position:fixed;left:14px;bottom:calc(env(safe-area-inset-bottom) + 99px);padding:8px 10px;border-radius:16px;display:flex;flex-direction:column;gap:8px;font-size:13px;width:154px;box-sizing:border-box}
+#tune{position:fixed;left:14px;bottom:calc(env(safe-area-inset-bottom) + 117px);padding:8px 10px;border-radius:16px;display:flex;flex-direction:column;gap:8px;font-size:13px;width:154px;box-sizing:border-box}
 #tune .row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 #tune .row:first-child>span{flex-basis:100%}
 #tune #resetOff{flex:1}
 #tune button{min-width:40px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.08);padding:0 10px}
 #hint{position:fixed;left:14px;right:160px;top:calc(env(safe-area-inset-top) + 108px);font-size:13px;padding:8px 12px;border-radius:14px}
+#gpsBar{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 10px);text-align:center;font-size:13px;font-variant-numeric:tabular-nums;color:rgba(255,255,255,.9);text-shadow:0 1px 4px rgba(0,0,0,.8);pointer-events:none;white-space:nowrap;z-index:2}
 .sheet{position:fixed;inset:0;background:rgba(6,10,18,.94);display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 14px);overflow:auto;touch-action:pan-y;z-index:5}
 .sheet[hidden],#start[hidden],#tune[hidden],#hint[hidden]{display:none}
 .sheet h2{margin:4px 0 10px;font-size:18px}
@@ -150,7 +151,7 @@ progress{width:100%;max-width:420px}
 #bar .br{display:flex;align-items:center;padding-right:18px}
 #bar .br #zoomVal{margin:0 auto}
 /* bascule caméra avant/arrière : au-dessus du bouton photo, hors du bloc givré */
-#bar #flipBtn{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 105px);margin-left:-22px}
+#bar #flipBtn{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 123px);margin-left:-22px}
 #zoomVal{font:600 15px system-ui,sans-serif;color:var(--warn)}
 #zoomVal.zon{box-shadow:0 0 14px rgba(255,200,87,.55)}
 #zoomWrap:not(.on){display:none}
@@ -213,14 +214,13 @@ progress{width:100%;max-width:420px}
 #guideList{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0;border-top:1px solid rgba(255,255,255,.12)}
 #guideFoot{width:100%;max-width:420px;margin:0!important;padding-top:10px;border-top:1px solid rgba(255,255,255,.18)}
 #guideFoot .btn{flex:1}
-#gpsNow{font-size:14px;margin:12px 0 0;font-variant-numeric:tabular-nums}
 .legal{font-size:12px;opacity:.7;margin:6px 0}.legal a{color:inherit}
 .rb.has-update{position:relative}.rb.has-update::after{content:"";position:absolute;top:2px;right:2px;width:11px;height:11px;border-radius:50%;background:var(--warn);border:2px solid #0c1624}
 #news ul{text-align:left;max-width:420px;margin:0 0 8px;padding-left:22px;font-size:15px;line-height:1.5}
 #news p{max-width:420px;font-size:14px;line-height:1.45;margin:6px 0}
 .updrow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;max-width:420px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.2)}
 .updrow b{font-weight:600}
-#gpxProf{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 112px);max-width:560px;margin:0 auto;border-radius:16px;padding:9px 12px 8px;font-size:12px;z-index:3;pointer-events:none}
+#gpxProf{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 130px);max-width:560px;margin:0 auto;border-radius:16px;padding:9px 12px 8px;font-size:12px;z-index:3;pointer-events:none}
 #gpxProf[hidden],#coupe[hidden]{display:none}
 #gpxProf .hd,#coupe .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 #gpxProf .hd b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -282,6 +282,7 @@ progress{width:100%;max-width:420px}
 /* paysage (téléphone couché) : la barre du bas passe sur le côté droit, comme un appareil photo, pour garder toute la hauteur au paysage */
 @media (orientation:landscape) and (max-height:540px){
 :root{--side:calc(env(safe-area-inset-right) + 100px)}
+#gpsBar{right:var(--side);bottom:calc(env(safe-area-inset-bottom) + 6px)}
 #top{right:var(--side);padding-left:calc(env(safe-area-inset-left) + 12px)}
 #bar{left:auto;top:0;width:var(--side);padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 18px) calc(env(safe-area-inset-bottom) + 12px) 18px;grid-template-columns:none;grid-template-rows:1fr auto 1fr;justify-items:center}
 #bar::before{left:22px;right:auto;width:56px;height:auto;top:calc(env(safe-area-inset-top) + 6px);bottom:calc(env(safe-area-inset-bottom) + 16px);border-radius:28px;--trou:radial-gradient(circle at 50% calc(50% + 5px),transparent 36.5px,#000 37.5px)}
@@ -295,11 +296,11 @@ progress{width:100%;max-width:420px}
 #shutter{width:64px;height:64px}#shutter span{width:44px;height:44px}
 #lockWrap{right:calc(env(safe-area-inset-right) - 16px);bottom:calc(env(safe-area-inset-bottom) - 22px)}
 #aUp{left:-118px;top:-90px}#aLeft{left:-182px;top:-26px}#aRight{left:-54px;top:-26px}#aDown{left:-118px;top:38px}
-#tune{left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 12px)}
-#hint{left:calc(env(safe-area-inset-left) + 180px);right:calc(var(--side) + 210px);top:auto;bottom:calc(env(safe-area-inset-bottom) + 12px)}
+#tune{left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 34px)}
+#hint{left:calc(env(safe-area-inset-left) + 180px);right:calc(var(--side) + 210px);top:auto;bottom:calc(env(safe-area-inset-bottom) + 34px)}
 #lockLine .bvP{display:none}#lockLine .bvL{display:inline}
 #zoomWrap{right:calc(var(--side) + 8px)}
-#gpxProf{left:calc(env(safe-area-inset-left) + 12px);right:var(--side);bottom:calc(env(safe-area-inset-bottom) + 10px)}
+#gpxProf{left:calc(env(safe-area-inset-left) + 12px);right:var(--side);bottom:calc(env(safe-area-inset-bottom) + 32px)}
 #coupe{max-height:calc(100% - 10px);overflow-y:auto}
 .sheet{padding-left:calc(env(safe-area-inset-left) + 16px);padding-right:calc(env(safe-area-inset-right) + 16px)}
 #guidePanel:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto;gap:0 18px;align-items:start;justify-items:center}
@@ -399,6 +400,7 @@ progress{width:100%;max-width:420px}
   </button>
 </div>
 
+<div id="gpsBar" aria-live="off"></div>
 <div id="bar">
   <div class="bl">
     <button class="rb photo" id="sunBtn" aria-label="Soleil, lune et ciel de nuit"><img src="icones/soleil-nuit.webp" alt=""></button>
@@ -506,7 +508,6 @@ progress{width:100%;max-width:420px}
   </div>
   <p id="dataMsg" style="color:#ffe3a3"></p>
   <div class="row"><button class="btn sel" id="optHidden" aria-pressed="true">Sommets cachés</button><button class="btn" id="optEco" aria-pressed="false">Mode sobre (batterie)</button></div>
-  <p id="gpsNow" aria-live="polite"></p>
   <div class="updrow"><b id="verLbl">Version …</b><button class="btn" id="updBtn">Vérifier</button></div>
   <p id="updStatus" style="font-size:13px;opacity:.85">La vérification d'une nouvelle version se fait à chaque lancement de l'application. Tu peux néanmoins toucher « Vérifier ». Aucune mise à jour ne s'installe d'elle-même.</p>
   <p class="legal"><a href="conditions.html" target="_blank" rel="noopener">Conditions</a> · <a href="confidentialite.html" target="_blank" rel="noopener">Confidentialité</a> · <a href="credits.html" target="_blank" rel="noopener">Crédits</a></p>
