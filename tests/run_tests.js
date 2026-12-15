@@ -428,7 +428,8 @@ const srv = http.createServer((q, r) => {
     ok(await p.evaluate(() => { const a = __bvx.guideItems(); return a.every((x, i) => i === 0 || a[i - 1].ele >= x.ele); }) && /↓/.test(await p.textContent('#gSortA')), 'tri par altitude, du plus grand au plus petit (flèche ↓)');
     await p.click('#gSortA'); await p.waitForTimeout(200);
     ok(await p.evaluate(() => { const a = __bvx.guideItems(); return a.every((x, i) => i === 0 || a[i - 1].ele <= x.ele); }) && /↑/.test(await p.textContent('#gSortA')), 'retoucher le tri inverse le sens (flèche ↑)');
-    await p.click('#gSortZ'); await p.waitForTimeout(200);
+    ok(await p.evaluate(() => !document.querySelector('#gSortZ') && getComputedStyle(document.querySelector('#guidePanel')).backgroundColor === 'rgb(6, 10, 18)'), 'vue boussole : plus de tri Direction, fond plein sans image de la caméra derrière');
+    await p.click('#gSortD'); await p.waitForTimeout(200);
     const nums1 = await numsOf();
     ok(JSON.stringify(Object.keys(nums0).sort().map(k => nums0[k])) === JSON.stringify(Object.keys(nums0).sort().map(k => nums1[k])) && Object.keys(nums0).length > 4, 'les numéros des sommets ne changent pas avec le tri');
     const before = await planSig();

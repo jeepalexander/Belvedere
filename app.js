@@ -2515,12 +2515,12 @@ $('#sunShow').onclick = () => { S.showSun = !S.showSun; lsSet('bv.sun', S.showSu
 
 /* ---------- mode guide ---------- */
 let guideSort = 'd', guideSel = null;
-const BV_GUIDE_ASC = { d: true, a: false, z: true }; // sens de chaque tri : true = du plus petit au plus grand
+const BV_GUIDE_ASC = { d: true, a: false }; // sens de chaque tri : true = du plus petit au plus grand
 // numéros fixes (ordre des distances) : changer de tri ne fait que réordonner la liste
 function guideItems() {
   const base = S.vis.slice(0, 40).concat(S.hid, S.markVis).sort((a, b) => a.d - b.d);
   base.forEach((p, i) => { p.gn = i + 1; });
-  const k = { d: p => p.d, a: p => p.ele, z: p => p.az }[guideSort], sg = BV_GUIDE_ASC[guideSort] ? 1 : -1;
+  const k = { d: p => p.d, a: p => p.ele }[guideSort], sg = BV_GUIDE_ASC[guideSort] ? 1 : -1;
   return base.slice().sort((a, b) => sg * (k(a) - k(b)) || a.gn - b.gn);
 }
 function heading() { return ((Math.atan2(S.basis.f[0], S.basis.f[1]) / D2R + S.manYaw + S.autoYaw + S.iosYaw + (S.front ? 180 : 0)) % 360 + 360) % 360; }
@@ -2655,7 +2655,7 @@ $('#guideMark').onclick = () => openMarks();
 $('#tvMark').onclick = () => { TV.place = !TV.place; $('#tvPlace').hidden = !TV.place; drawTop(); };
 $('#tvPlaceNo').onclick = () => { TV.place = false; $('#tvPlace').hidden = true; drawTop(); };
 $('#tvPlaceOk').onclick = () => { const [la, lo] = tvLL(TV.cx, TV.cy); TV.place = false; $('#tvPlace').hidden = true; openMarks({ lat: la, lon: lo }); };
-const BV_GUIDE_BTNS = [['#gSortD', 'd', 'Distance'], ['#gSortA', 'a', 'Altitude'], ['#gSortZ', 'z', 'Direction']];
+const BV_GUIDE_BTNS = [['#gSortD', 'd', 'Distance'], ['#gSortA', 'a', 'Altitude']];
 $('#guideBtn').onclick = () => { guideSel = null; openGuide(); }; $('#closeGuide').onclick = () => { $('#guidePanel').hidden = true; };
 for (const [id, k] of BV_GUIDE_BTNS) $(id).onclick = () => { if (guideSort === k) BV_GUIDE_ASC[k] = !BV_GUIDE_ASC[k]; else guideSort = k; openGuide(); }; // retoucher le tri choisi inverse le sens
 

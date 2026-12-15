@@ -137,7 +137,7 @@ progress{width:100%;max-width:420px}
 #guideList .m{margin-left:auto;opacity:.75;font-size:13px;white-space:nowrap}
 #guideList .h{opacity:.6;font-style:italic}
 /* vue boussole : la boussole et les tris restent en haut, seule la liste défile, Fermer reste en bas comme un menu */
-#guidePanel{overflow:hidden}
+#guidePanel{overflow:hidden;background:#060a12} /* fond plein : l'image de la caméra ne se voit plus derrière la boussole */
 #guidePanel>*{flex:none}
 #guidePanel h2{margin:0 0 6px}
 #guidePlan{max-width:min(420px,44vh)}
@@ -398,7 +398,7 @@ progress{width:100%;max-width:420px}
 <div id="guidePanel" class="sheet" hidden>
   <h2>Mode guide</h2>
   <canvas id="guidePlan" width="720" height="720"></canvas>
-  <div class="row"><button class="btn sel" id="gSortD">Distance ↑</button><button class="btn" id="gSortA">Altitude ↓</button><button class="btn" id="gSortZ">Direction ↑</button></div>
+  <div class="row"><button class="btn sel" id="gSortD">Distance ↑</button><button class="btn" id="gSortA">Altitude ↓</button></div>
   <ul id="guideList"></ul>
   <div class="row" id="guideFoot"><button class="btn" id="guideMark">Repères</button><button class="btn" id="closeGuide">Fermer</button></div>
 </div>
