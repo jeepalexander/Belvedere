@@ -202,6 +202,31 @@ const srv = http.createServer((q, r) => {
         __bvx.openPeak(__bv.vis.find(v => v.name === 'Aiguille Rouge')); document.getElementById('pkSay').click(); r.said2 = window.__said[window.__said.length - 1]; document.getElementById('pkClose').click(); return r; });
       ok(/^[^,]+, \d+ mètres, à [\d,]+ kilomètres, vers le [a-z-]+\.\|fr-FR$/.test(vs.said[0] || '') && !vs.coupe && vs.toast && /^Aiguille Rouge, /.test(vs.said2 || ''), `sommet à voix haute : « ${(vs.said[0] || '').split('|')[0]} », la coupe ne s'ouvre pas, bouton Écouter de la fiche`);
     }
+    // jumelles : boutons, pincer à deux doigts ; la vue s'agrandit autour du centre et les sommets restent posés au même endroit du paysage
+    {
+      const z = await p.evaluate(async () => {
+        const S = __bv, X = __bvx, W = innerWidth, H = innerHeight, r = {}, wait = ms => new Promise(f => setTimeout(f, ms));
+        const pr1 = X.projector(W, H), dc = q => { const t = pr1.P(q.az, q.ang); return t ? Math.hypot(t[0] - W / 2, t[1] - H / 2) : 1e9; };
+        const pk = S.vis.slice().sort((a, b) => dc(a) - dc(b))[0], p1 = pr1.P(pk.az, pk.ang);
+        const v = document.getElementById('zoomVal'); r.btn1 = !document.getElementById('zoomIn').offsetParent;
+        v.click(); r.z2 = S.zoom; document.getElementById('zoomIn').click(); r.z3 = S.zoom;
+        const p3 = X.projector(W, H).P(pk.az, pk.ang);
+        r.err = Math.hypot(p3[0] - (W / 2 + 3 * (p1[0] - W / 2)), p3[1] - (H / 2 + 3 * (p1[1] - H / 2)));
+        r.bg = document.getElementById('bg').style.transform; r.txt = v.textContent;
+        await wait(300); const pr3 = X.projector(W, H), hs = S.hits.filter(x => S.vis.includes(x.p));
+        r.lab = hs.length; r.labOk = hs.every(x => { const q = pr3.P(x.p.az, x.p.ang); return q && q[0] >= x.box[0] - 1 && q[0] <= x.box[2] + 1 && q[1] > x.box[3]; }); // chaque nom au-dessus de son sommet
+        document.getElementById('zoomOut').click(); r.zOut = S.zoom; v.click(); r.z1 = S.zoom; r.bg1 = document.getElementById('bg').style.transform;
+        // pincer : deux doigts qui s'écartent du simple au double
+        const ov = document.getElementById('ov'), ev = (type, id, x) => ov.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: H / 2, bubbles: true, pointerType: 'touch', isPrimary: id === 1 }));
+        const y0 = S.manYaw, spc = ov.setPointerCapture; ov.setPointerCapture = () => {}; S.locked = false;
+        ev('pointerdown', 1, W / 2 - 50); ev('pointerdown', 2, W / 2 + 50); ev('pointermove', 1, W / 2 - 100); ev('pointermove', 2, W / 2 + 100); ev('pointerup', 1, W / 2 - 100); ev('pointerup', 2, W / 2 + 100);
+        r.pinch = S.zoom; r.yaw = S.manYaw - y0; ov.setPointerCapture = spc; S.locked = true; S.manYaw = y0; X.setZoom(1); await wait(400);
+        return r;
+      });
+      ok(z.btn1 && z.z2 === 2 && z.z3 === 3 && z.zOut === 2 && z.z1 === 1 && z.txt === '×3' && z.bg === 'scale(3)' && z.bg1 === '' && z.err < 0.01 && z.lab > 0 && z.labOk,
+        `jumelles : ×2, ×3 (« ${z.txt} »), retour ×1 ; sommets au même endroit du paysage agrandi (écart ${z.err.toFixed(3)} px), ${z.lab} nom(s) au-dessus de leur sommet`);
+      ok(Math.abs(z.pinch - 2) < 0.05 && Math.abs(z.yaw) < 1e-9, `jumelles : pincer à deux doigts (×${z.pinch.toFixed(2)}), sans faire glisser le profil`);
+    }
     // cols, lacs et refuges dans la vue caméra (OpenStreetMap) : dessinés s'ils se voient, touchables, masquables
     {
       const r0 = await p.evaluate(() => { const S = __bv; return { kinds: [...new Set(S.visPoi.map(v => v.poi))].sort().join(','), drawn: S.hits.filter(h => h.p.poi).map(h => h.p.name) }; });

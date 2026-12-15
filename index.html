@@ -190,6 +190,14 @@ progress{width:100%;max-width:420px}
 #tvScBar{display:block;height:5px;border:2px solid #fff;border-top:0}
 #tvBack{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 22px);display:flex;align-items:center;gap:8px;white-space:nowrap}
 #tvBack svg{width:20px;height:20px}
+/* jumelles : sous les boutons du haut à droite, dans le ciel ; valeur du zoom (toucher : jumelles ×2 ou retour à ×1), rapprocher (+), éloigner (−) */
+#zoomWrap{position:fixed;right:calc(env(safe-area-inset-right) + 8px);top:calc(env(safe-area-inset-top) + 66px);display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px;border-radius:26px;z-index:2}
+#zoomWrap button{width:44px;height:44px;border-radius:50%;border:0;background:none;padding:0;display:flex;align-items:center;justify-content:center;color:#fff}
+#zoomWrap button svg{width:22px;height:22px}
+#zoomWrap button:disabled{opacity:.35}
+#zoomWrap #zoomVal{border:1.5px solid rgba(255,255,255,.6);font:600 14px system-ui,sans-serif}
+#zoomWrap.on #zoomVal{border-color:var(--warn);color:var(--warn);background:rgba(255,200,87,.18)}
+#zoomWrap:not(.on) #zoomIn,#zoomWrap:not(.on) #zoomOut{display:none}
 /* paysage (téléphone couché) : la barre du bas passe sur le côté droit, comme un appareil photo, pour garder toute la hauteur au paysage */
 @media (orientation:landscape) and (max-height:540px){
 :root{--side:calc(env(safe-area-inset-right) + 100px)}
@@ -203,6 +211,7 @@ progress{width:100%;max-width:420px}
 #tune{left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 12px)}
 #hint{left:calc(env(safe-area-inset-left) + 180px);right:calc(var(--side) + 210px);top:auto;bottom:calc(env(safe-area-inset-bottom) + 12px)}
 #lockLine .bvP{display:none}#lockLine .bvL{display:inline}
+#zoomWrap{right:calc(var(--side) + 8px)}
 #gpxProf{left:calc(env(safe-area-inset-left) + 12px);right:var(--side);bottom:calc(env(safe-area-inset-bottom) + 10px)}
 #coupe{max-height:calc(100% - 10px);overflow-y:auto}
 .sheet{padding-left:calc(env(safe-area-inset-left) + 16px);padding-right:calc(env(safe-area-inset-right) + 16px)}
@@ -271,6 +280,12 @@ progress{width:100%;max-width:420px}
 </div>
 <div id="sayToast" class="glass" role="status" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span></span></div>
 <div id="hint" class="glass" hidden>Cadenas ouvert : fais glisser le profil sur le paysage (ou utilise les flèches), puis referme le cadenas.</div>
+
+<div id="zoomWrap" class="glass">
+  <button id="zoomVal" aria-label="Jumelles : rapprocher le paysage"></button>
+  <button id="zoomIn" aria-label="Rapprocher davantage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button>
+  <button id="zoomOut" aria-label="Éloigner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg></button>
+</div>
 
 <div id="tune" class="glass" hidden>
   <div class="row"><span>Champ</span><button id="fovMinus" aria-label="Réduire le champ de vision">−</button><b id="fovVal">65°</b><button id="fovPlus" aria-label="Augmenter le champ de vision">+</button></div>

@@ -20,7 +20,7 @@ const S = {
   basis: { r: [1, 0, 0], u: [0, 0, 1], f: [0, 1, 0] },
   manYaw: +(lsGet('bv.manYaw') || 0), manPitch: +(lsGet('bv.manPitch') || 0),
   autoYaw: 0, autoPitch: 0, autoOk: false, autoAt: 0,
-  fov: +(lsGet('bv.fov') || 65), fovOther: +(lsGet('bv.fovFront') || 75), front: false,
+  fov: +(lsGet('bv.fov') || 65), fovOther: +(lsGet('bv.fovFront') || 75), front: false, zoom: 1, hwZoom: 1,
   locked: true, showGpx: false, gpx: null, gpxPts: null, gpxName: '', gpxProf: null, showProf: lsGet('bv.gpxProf') !== '0', sel: null,
   hid: [], huts: new Map(), cols: new Map(), lakes: new Map(), visPoi: [], showPoi: true, track: null, hits: [], trackInfo: null, showHidden: lsGet('bv.hidden') !== '0', eco: lsGet('bv.eco') === '1', showSun: lsGet('bv.sun') !== '0', showSky: lsGet('bv.sky') !== '0', sunAt: null, gpsAcc: null, compassAcc: null,
   prof: null, peaks: new Map(), vis: [], places: new Map(), visPlaces: [], nearPlace: null, frozen: false, dataOk: false,
@@ -518,7 +518,8 @@ function frameSrc() {
 function projector(W, H, over) {
   const src = (over && over.dims) || frameSrc() || { w: W, h: H };
   const sw = Math.min(src.w, src.h), sh = Math.max(src.w, src.h); // le champ de vision est compté sur le grand côté de l'image
-  const scale = W > H ? Math.max(W / sh, H / sw) : Math.max(W / sw, H / sh), f = (sh * scale / 2) / Math.tan(((over && over.fov) || S.fov) * D2R / 2);
+  const z = over ? 1 : S.zoom; // jumelles : la vue en direct est agrandie autour du centre, la focale l'est d'autant
+  const scale = W > H ? Math.max(W / sh, H / sw) : Math.max(W / sw, H / sh), f = z * (sh * scale / 2) / Math.tan(((over && over.fov) || S.fov) * D2R / 2);
   const B0 = (over && over.basis) || S.basis, fr = over ? !!over.front : S.front;
   const B = fr ? { r: B0.r, u: B0.u, f: B0.f.map(v => -v) } : B0; // caméra avant : elle regarde à l'opposé de l'arrière, image en miroir
   const c = over ? over.c : S.manYaw + S.autoYaw + S.iosYaw, p = over ? over.p : S.manPitch + S.autoPitch;
@@ -538,8 +539,8 @@ function projector(W, H, over) {
 }
 
 /* ---------- dessin ---------- */
-function drawCover(ctx, el, sw, sh, W, H) {
-  const s = Math.max(W / sw, H / sh), w = sw * s, h = sh * s;
+function drawCover(ctx, el, sw, sh, W, H, z = 1) {
+  const s = Math.max(W / sw, H / sh) * z, w = sw * s, h = sh * s;
   ctx.drawImage(el, (W - w) / 2, (H - h) / 2, w, h);
 }
 function drawOverlay(ctx, W, H, o) {
@@ -706,7 +707,7 @@ function autoAlign() {
   const W = innerWidth, H = innerHeight, w = 96, h = Math.round(w * H / W);
   AA.cv.width = w; AA.cv.height = h;
   const cx = AA.cx || (AA.cx = AA.cv.getContext('2d', { willReadFrequently: true }));
-  drawCover(cx, src.el, src.w, src.h, w, h);
+  drawCover(cx, src.el, src.w, src.h, w, h, S.zoom / S.hwZoom); // avec les jumelles, on compare la même partie agrandie de l'image
   const d = cx.getImageData(0, 0, w, h).data, L = new Float32Array(w * h);
   for (let i = 0; i < w * h; i++) L[i] = 0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2];
   const yDet = new Float32Array(w).fill(NaN);
@@ -823,6 +824,7 @@ async function startCamera() {
   const v = $('#cam');
   if (v.srcObject) v.srcObject.getTracks().forEach(t => t.stop());
   v.srcObject = st; await v.play().catch(() => {});
+  zoomCaps(); hwZoomTo(S.zoom); zoomCss();
 }
 let bvGpsWatch = null, bvWake = null;
 function startGps() {
@@ -869,7 +871,7 @@ function setLocked(l) {
   // cadenas ouvert : le recalage auto reste tel quel (il n'est plus mis à jour) et n'est jamais ajouté au réglage manuel enregistré, sinon le décalage grandirait à chaque ouverture
 }
 $('#lock').onclick = () => setLocked(!S.locked);
-const step = (dy, dp) => { S.manYaw += dy; S.manPitch += dp; };
+const step = (dy, dp) => { S.manYaw += dy / S.zoom; S.manPitch += dp / S.zoom; }; // pas plus fin avec les jumelles
 function saveFov() { lsSet('bv.fov', S.front ? S.fovOther : S.fov); lsSet('bv.fovFront', S.front ? S.fov : S.fovOther); }
 const sg = () => S.front ? -1 : 1; // en miroir, le sens gauche/droite s'inverse
 $('#aLeft').onclick = () => step(0.2 * sg(), 0); $('#aRight').onclick = () => step(-0.2 * sg(), 0);
@@ -883,7 +885,7 @@ async function setFront(on) {
   [S.fov, S.fovOther] = [S.fovOther, S.fov];
   S.autoYaw = S.autoPitch = 0;
   $('#fovVal').textContent = S.fov + '°';
-  $('#cam').classList.toggle('mirror', on);
+  $('#cam').classList.toggle('mirror', on); zoomCss();
   $('#flipBtn').classList.toggle('on', on); $('#flipBtn').setAttribute('aria-pressed', String(on));
   if (S.started && !S.demo) {
     try { await startCamera(); }
@@ -1650,7 +1652,7 @@ function takeSnapshot() {
     cv, w: src.w, h: src.h, aspect: innerHeight / innerWidth, h0: S.h0, lat: S.lat, lon: S.lon,
     near: S.nearPlace ? S.nearPlace.name : null,
     heading: Math.round(((Math.atan2(B.f[0], B.f[1]) / D2R + c + (S.front ? 180 : 0)) + 720) % 360),
-    over: { basis: { r: B.r.slice(), u: B.u.slice(), f: B.f.slice() }, c, p: S.manPitch + S.autoPitch, dims: { w: src.w, h: src.h }, fov: S.fov, front: S.front, at: S.sunAt || new Date() }
+    over: { basis: { r: B.r.slice(), u: B.u.slice(), f: B.f.slice() }, c, p: S.manPitch + S.autoPitch, dims: { w: src.w, h: src.h }, fov: 2 * Math.atan(Math.tan(S.fov * D2R / 2) / S.hwZoom) / D2R, front: S.front, at: S.sunAt || new Date() }
   };
 }
 function composePano(cv, sn) {
@@ -2262,6 +2264,77 @@ ov.addEventListener('pointerup', e => {
   for (let i = S.hits.length - 1; i >= 0; i--) { const h = S.hits[i], b = h.box; if (e.clientX >= b[0] && e.clientX <= b[2] && e.clientY >= b[1] && e.clientY <= b[3]) { openCoupe(h.p); return; } }
 });
 
+/* ---------- jumelles : zoom de la vue caméra (pincer, boutons, molette) ---------- */
+// La vue est agrandie autour du centre de l'écran et la focale du projecteur l'est d'autant : crête, sommets, tracé,
+// soleil et étoiles restent posés au même endroit du paysage. Si la caméra sait zoomer (Chrome Android), on lui
+// demande le zoom (image plus nette) et on n'agrandit à l'écran que le reste.
+const BV_ZMAX = 6, BV_ZSTEPS = [1, 1.5, 2, 3, 4, 6];
+const ZM = { ptr: new Map(), d0: 0, z0: 1, cap: null, busy: false, want: 1 };
+function camTrack() { const s = $('#cam').srcObject; return s && s.getVideoTracks ? s.getVideoTracks()[0] : null; }
+function zoomCaps() {
+  ZM.cap = null; S.hwZoom = 1;
+  try { const t = camTrack(), c = t && t.getCapabilities && t.getCapabilities(); if (c && c.zoom && c.zoom.max > 1 && c.zoom.min <= 1) ZM.cap = c.zoom; } catch (e) {}
+}
+function zoomCss() {
+  const dz = S.zoom / S.hwZoom, mir = S.front && !S.demo;
+  $('#cam').style.transform = dz === 1 ? '' : `scale(${mir ? -dz : dz},${dz})`;
+  $('#bg').style.transform = dz === 1 ? '' : `scale(${dz})`;
+}
+async function hwZoomTo(z) {
+  ZM.want = z;
+  if (!ZM.cap || ZM.busy || S.demo) return;
+  const t = camTrack(), v = $('#cam'); if (!t) return;
+  ZM.busy = true;
+  try {
+    let last = null;
+    while (ZM.want !== last) {
+      last = ZM.want;
+      const w = Math.min(ZM.cap.max, Math.max(1, last));
+      if (Math.abs(w - S.hwZoom) < 0.02) continue;
+      await t.applyConstraints({ advanced: [{ zoom: w }] });
+      // on attend que l'image zoomée arrive avant de réduire l'agrandissement à l'écran (sinon un saut d'une image)
+      await Promise.race([new Promise(r => v.requestVideoFrameCallback ? v.requestVideoFrameCallback(() => v.requestVideoFrameCallback(r)) : setTimeout(r, 120)), new Promise(r => setTimeout(r, 300))]);
+      const got = +((t.getSettings && t.getSettings().zoom) || w);
+      S.hwZoom = Math.max(1, Math.min(got, S.zoom)); zoomCss();
+    }
+  } catch (e) { ZM.cap = null; S.hwZoom = 1; zoomCss(); } // zoom refusé : agrandissement à l'écran seulement
+  ZM.busy = false;
+}
+const BV_BINO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="15.5" r="3.5"/><circle cx="17.5" cy="15.5" r="3.5"/><path d="M10 15.5h4M3 15l2-8.5h3L10 15M21 15l-2-8.5h-3L14 15"/></svg>';
+const fmtZoom = z => '×' + (Math.round(z * 10) / 10).toString().replace('.', ',');
+function zoomUi() {
+  const on = S.zoom > 1;
+  $('#zoomWrap').classList.toggle('on', on);
+  $('#zoomVal').innerHTML = on ? fmtZoom(S.zoom) : BV_BINO;
+  $('#zoomVal').setAttribute('aria-label', on ? `Jumelles ${fmtZoom(S.zoom)} : toucher pour revenir à la vue normale` : 'Jumelles : rapprocher le paysage');
+  $('#zoomIn').disabled = S.zoom >= BV_ZMAX - 0.01; $('#zoomOut').disabled = !on;
+}
+function setZoom(z) {
+  z = Math.min(BV_ZMAX, Math.max(1, z)); if (z < 1.04) z = 1;
+  if (S.hwZoom > z) S.hwZoom = Math.max(1, z); // dézoom : l'écran ne doit jamais rétrécir l'image
+  S.zoom = z; zoomCss(); zoomUi(); hwZoomTo(z);
+}
+$('#zoomIn').onclick = () => setZoom(BV_ZSTEPS.find(s => s > S.zoom + 0.05) || BV_ZMAX);
+$('#zoomOut').onclick = () => setZoom([...BV_ZSTEPS].reverse().find(s => s < S.zoom - 0.05) || 1);
+$('#zoomVal').onclick = () => setZoom(S.zoom > 1 ? 1 : 2);
+// deux doigts sur la vue : pincer pour zoomer (le glisser du cadenas ouvert, le toucher et l'appui long sont annulés)
+ov.addEventListener('pointerdown', e => {
+  ZM.ptr.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ZM.ptr.size === 2) {
+    const [a, b] = [...ZM.ptr.values()]; ZM.d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); ZM.z0 = S.zoom;
+    drag = null; clearTimeout(longT); if (tapStart) tapStart.long = true;
+  }
+});
+ov.addEventListener('pointermove', e => {
+  if (!ZM.ptr.has(e.pointerId)) return;
+  ZM.ptr.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ZM.ptr.size >= 2 && ZM.d0 > 20) { drag = null; const [a, b] = [...ZM.ptr.values()]; setZoom(ZM.z0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / ZM.d0); }
+});
+const zEnd = e => { ZM.ptr.delete(e.pointerId); if (ZM.ptr.size < 2) ZM.d0 = 0; };
+ov.addEventListener('pointerup', zEnd); ov.addEventListener('pointercancel', zEnd);
+ov.addEventListener('wheel', e => { e.preventDefault(); setZoom(S.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); }, { passive: false });
+zoomUi();
+
 /* ---------- code QR (écrit ici, sans bibliothèque : la CSP n'en charge aucune) : octets, correction M, versions 1 à 10 ---------- */
 const QR = {
   ECC: [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26], BLK: [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5],
@@ -2454,7 +2527,7 @@ function drawGuidePlan(items) {
   c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 1.5; c.fillStyle = 'rgba(255,255,255,.55)'; c.font = '20px system-ui,sans-serif'; c.textAlign = 'left';
   for (let k = 1; k <= 4; k++) { c.beginPath(); c.arc(C, C, R * k / 4 * sc, 0, 7); c.stroke(); c.fillText(Math.round(R * k / 4000) + ' km', C + 6, C - R * k / 4 * sc + 20); }
   // ta direction toujours en haut : le cône reste fixe et le plan (N, E, S, O et sommets) tourne en dessous
-  const h = planHeading(), half = innerWidth > innerHeight ? S.fov * D2R / 2 : Math.atan(Math.tan(S.fov * D2R / 2) * innerWidth / innerHeight); // cône : champ horizontal (grand côté en paysage)
+  const h = planHeading(), tz = Math.tan(S.fov * D2R / 2) / S.zoom, half = innerWidth > innerHeight ? Math.atan(tz) : Math.atan(tz * innerWidth / innerHeight); // cône : champ horizontal (grand côté en paysage)
   const at = (az, r) => { const t = (az - h) * D2R; return [C + Math.sin(t) * r, C - Math.cos(t) * r]; };
   c.fillStyle = 'rgba(255,200,87,.16)'; c.beginPath(); c.moveTo(C, C); c.arc(C, C, C - 36, -Math.PI / 2 - half, -Math.PI / 2 + half); c.closePath(); c.fill();
   c.textAlign = 'center'; c.font = '600 24px system-ui,sans-serif'; c.fillStyle = '#fff';
@@ -2791,6 +2864,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   });
 }
 if (qs.get('demo') === '1') begin(true);
-window.__bv = S; window.__bvx = { AS, sunPath, basisFromOri, screenBasis, projector, bodyAt, dayEvents, reliability, guideItems, planHeading, openPeak, trackTarget, overpassQuery, setGpx, sunState, gpxSun, drawGpxProf, seesPeak, belvAhead, seenAt, setSeen, computePoi, addPeaks, sayText, aimedPeak, computeMarks, openMarks, planetRaDec, nightEvents, skyDark, galEq, QR, bvShareUrl, openShare, refreshGpxPanel, TV, openTop, elev: (a, b) => DEM.get(a, b) }; window.__bvCompute = computeSkyline;
+window.__bv = S; window.__bvx = { setZoom, AS, sunPath, basisFromOri, screenBasis, projector, bodyAt, dayEvents, reliability, guideItems, planHeading, openPeak, trackTarget, overpassQuery, setGpx, sunState, gpxSun, drawGpxProf, seesPeak, belvAhead, seenAt, setSeen, computePoi, addPeaks, sayText, aimedPeak, computeMarks, openMarks, planetRaDec, nightEvents, skyDark, galEq, QR, bvShareUrl, openShare, refreshGpxPanel, TV, openTop, elev: (a, b) => DEM.get(a, b) }; window.__bvCompute = computeSkyline;
 requestAnimationFrame(frame);
 })();
