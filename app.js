@@ -834,7 +834,7 @@ function startGps() {
     S.gpsAlt = altitude; S.gpsAcc = accuracy;
     const first = S.lat == null, prov = S.provisional;
     S.lat = latitude; S.lon = longitude; S.provisional = false;
-    if (!$('#dataPanel').hidden) showGpsNow();
+    showGpsBar();
     if (first || prov || (S.moved && approxDist(S.moved, S) > 150)) onPosition(first);
   }, err => { $('#msg').textContent = 'GPS : ' + err.message; }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
 }
@@ -1331,15 +1331,17 @@ $('#dlHere').onclick = () => {
   if (S.lat == null) { $('#dataMsg').textContent = 'Position GPS pas encore disponible.'; return; }
   runDownload(tileRange(S.lat, S.lon, 60), () => fetchPeaks(S.lat, S.lon, 60));
 };
-function openData() { $('#dataPanel').hidden = false; $('#dataMsg').textContent = ''; refreshDataPanel(); showGpsNow(); }
-// position GPS du moment, en bas du panneau (mise à jour tant qu'il est ouvert)
-function showGpsNow() {
-  const el = $('#gpsNow'), f = (v, p, n) => Math.abs(v).toFixed(5).replace('.', ',') + '° ' + (v >= 0 ? p : n);
-  if (S.lat == null) { el.textContent = 'Position GPS : en attente…'; return; }
-  let t = (S.demo ? 'Position (démo) : ' : S.provisional ? 'Dernière position connue : ' : 'Position GPS : ') + f(S.lat, 'N', 'S') + ', ' + f(S.lon, 'E', 'O');
-  if (!S.demo && !S.provisional) {
-    if (S.gpsAlt != null) t += ' · altitude ' + Math.round(S.gpsAlt).toLocaleString('fr-FR') + ' m';
-    if (S.gpsAcc != null) t += ' · précision ± ' + Math.round(S.gpsAcc) + ' m';
+function openData() { $('#dataPanel').hidden = false; $('#dataMsg').textContent = ''; refreshDataPanel(); }
+// position GPS du moment, en bas de la vue caméra, sous les boutons (mise à jour à chaque point GPS)
+function showGpsBar() {
+  const el = $('#gpsBar'), f = (v, p, n) => Math.abs(v).toFixed(5).replace('.', ',') + '° ' + (v >= 0 ? p : n);
+  if (S.lat == null) { el.textContent = 'GPS : recherche…'; return; }
+  let t = f(S.lat, 'N', 'S') + ' · ' + f(S.lon, 'E', 'O');
+  if (S.demo) t += ' (démo)';
+  else if (S.provisional) t += ' (dernière position)';
+  else {
+    if (S.gpsAlt != null) t += ' · ' + Math.round(S.gpsAlt).toLocaleString('fr-FR') + ' m';
+    if (S.gpsAcc != null) t += ' · ± ' + Math.round(S.gpsAcc) + ' m';
   }
   el.textContent = t;
 }
@@ -2750,7 +2752,7 @@ async function begin(demo) {
       for (const p of demoHutList()) S.huts.set(p.id, p);
       demoColsDef.forEach((p, i) => S.cols.set('c' + i, demoAt(p, i, 'c'))); demoLakesDef.forEach((p, i) => S.lakes.set('l' + i, demoAt(p, i, 'l')));
       bvApplyShared();
-      S.started = true; computeSkyline(); $('#start').hidden = true; bvPushView();
+      S.started = true; computeSkyline(); showGpsBar(); $('#start').hidden = true; bvPushView();
       return;
     }
     $('#msg').textContent = 'Autorisations en cours…';
@@ -2764,7 +2766,7 @@ async function begin(demo) {
       if (lp && Date.now() - lp.t < 30 * 60000 && S.lat == null) { S.lat = lp.lat; S.lon = lp.lon; S.provisional = true; onPosition(true); }
     } catch (e) {}
     startGps();
-    S.started = true; $('#start').hidden = true; bvPushView();
+    S.started = true; showGpsBar(); $('#start').hidden = true; bvPushView();
     try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { bvWake = w; }).catch(() => {}); } catch (e) {}
   } catch (e) {
     $('#msg').textContent = (e && e.message) || String(e);
@@ -2937,6 +2939,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   });
 }
 if (qs.get('demo') === '1') begin(true);
-window.__bv = S; window.__bvx = { setZoom, AS, sunPath, basisFromOri, screenBasis, projector, bodyAt, dayEvents, reliability, guideItems, planHeading, openPeak, trackTarget, overpassQuery, setGpx, sunState, gpxSun, drawGpxProf, seesPeak, belvAhead, seenAt, setSeen, computePoi, addPeaks, sayText, aimedPeak, computeMarks, openMarks, planetRaDec, nightEvents, skyDark, galEq, QR, bvShareUrl, openShare, refreshGpxPanel, TV, openTop, elev: (a, b) => DEM.get(a, b) }; window.__bvCompute = computeSkyline;
+window.__bv = S; window.__bvx = { setZoom, showGpsBar, AS, sunPath, basisFromOri, screenBasis, projector, bodyAt, dayEvents, reliability, guideItems, planHeading, openPeak, trackTarget, overpassQuery, setGpx, sunState, gpxSun, drawGpxProf, seesPeak, belvAhead, seenAt, setSeen, computePoi, addPeaks, sayText, aimedPeak, computeMarks, openMarks, planetRaDec, nightEvents, skyDark, galEq, QR, bvShareUrl, openShare, refreshGpxPanel, TV, openTop, elev: (a, b) => DEM.get(a, b) }; window.__bvCompute = computeSkyline;
 requestAnimationFrame(frame);
 })();
