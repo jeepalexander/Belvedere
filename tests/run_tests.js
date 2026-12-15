@@ -163,9 +163,10 @@ const srv = http.createServer((q, r) => {
       const gc = X.galEq(0, 0), h0 = S.demoHeading, p0 = S.demoPitch;
       S.demoHeading = 120; S.demoPitch = 18; S.sunAt = new Date(Date.UTC(2026, 11, 15, 21, 0)); await new Promise(q => setTimeout(q, 400)); const night = S.skyDrawn;
       S.sunAt = new Date(Date.UTC(2026, 11, 15, 11, 0)); await new Promise(q => setTimeout(q, 400)); const day = S.skyDrawn;
+      S.demoHeading = 215; S.demoPitch = 14; await new Promise(q => setTimeout(q, 400)); const dayP = (S.dayPlanets || []).join(',');
       S.sunAt = null; S.demoHeading = h0; S.demoPitch = p0;
       const ev = X.nightEvents(new Date(2026, 6, 15)).map(e => e.name);
-      return { opp: Math.max(...opp), gcRa: h(gc), gcDec: gc.dec * 180 / Math.PI, night, day, ev };
+      return { opp: Math.max(...opp), gcRa: h(gc), gcDec: gc.dec * 180 / Math.PI, night, day, dayP, ev };
     });
     ok(ns.opp < 0.4 && Math.abs(ns.gcRa - 17.76) < 0.05 && Math.abs(ns.gcDec + 28.94) < 0.1, `ciel de nuit : planètes à l'opposition (écart ${ns.opp.toFixed(2)} h), cœur de la Voie lactée ${ns.gcRa.toFixed(2)} h ${ns.gcDec.toFixed(1)}°`);
     {
@@ -173,6 +174,7 @@ const srv = http.createServer((q, r) => {
         await new Promise(r => setTimeout(r, 600)); const n = (S.skyNames || []).slice(); S.sunAt = at; S.demoHeading = h0; S.demoPitch = p0; await new Promise(r => setTimeout(r, 300)); return n; });
       ok(nm.includes('Orion') && nm.includes('Bételgeuse') && nm.includes('Sirius'), `ciel de nuit : noms des étoiles et des constellations (${nm.slice(0, 6).join(', ')}…)`);
     }
+    ok(ns.dayP === 'Vénus', `planètes de jour : ${ns.dayP} dessinée en plein jour (15 décembre, 12 h)`);
     ok(ns.night >= 5 && !ns.day && ns.ev.includes('Cœur de la Voie lactée'), `ciel de nuit : ${ns.night} astres dessinés la nuit, aucun le jour ; nuit du 15 juillet : ${ns.ev.join(', ')}`);
     // repère à retrouver : posé à ta position ou au loin, gardé dans le téléphone, vu dans la caméra (même caché), dans le mode guide ; retiré
     const mk = await p.evaluate(async () => {

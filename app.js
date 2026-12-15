@@ -2028,9 +2028,30 @@ const starC = st => ({ ra: st[1] * 15 * D2R, dec: st[2] * D2R, dist: 1e12 });
 // noirceur du ciel : 0 en plein jour, 1 en nuit noire (soleil 15° sous l'horizon)
 function skyDark(date) { const a = AS.sunPos(date, S.lat, S.lon).alt; return Math.max(0, Math.min(1, (-a - 3) / 12)); }
 const BV_SKY = { cv: null };
+// planètes de jour : à leur vraie place, en cercle (on ne les voit pas à l'œil, sauf parfois Vénus), au-dessus de la crête
+function drawDayPlanets(ctx, W, H, u, pr, date) {
+  ctx.save(); ctx.font = `600 ${11 * u}px system-ui,sans-serif`; ctx.lineJoin = 'round';
+  const sun = AS.sunPos(date, S.lat, S.lon);
+  for (const name in BV_PLANETS) {
+    if (name === 'Terre') continue;
+    const p = skyPos(planetRaDec(name, date), date); if (p.alt < -1 || (S.prof && p.alt < horizonAt(p.az) + 0.2)) continue;
+    const pt = pr.P(p.az, p.alt); if (!pt || pt[0] < -20 * u || pt[0] > W + 20 * u || pt[1] < -20 * u || pt[1] > H + 20 * u) continue;
+    const col = BV_PLANETS[name][2], r = 4.5 * u;
+    // trop près du soleil (moins de 10°) : noyée dans sa lumière, on l'indique quand même
+    const near = Math.acos(Math.max(-1, Math.min(1, Math.sin(p.alt * D2R) * Math.sin(sun.alt * D2R) + Math.cos(p.alt * D2R) * Math.cos(sun.alt * D2R) * Math.cos((p.az - sun.az) * D2R)))) / D2R < 10;
+    ctx.globalAlpha = near ? 0.55 : 0.9;
+    ctx.strokeStyle = 'rgba(8,20,36,.6)'; ctx.lineWidth = 3.4 * u; ctx.beginPath(); ctx.arc(pt[0], pt[1], r, 0, 7); ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = 1.8 * u; ctx.beginPath(); ctx.arc(pt[0], pt[1], r, 0, 7); ctx.stroke();
+    const left = pt[0] + r + 5 * u + ctx.measureText(name).width > W - 4 * u; ctx.textAlign = left ? 'right' : 'left';
+    const tx = left ? pt[0] - r - 5 * u : pt[0] + r + 5 * u;
+    ctx.strokeStyle = 'rgba(8,20,36,.75)'; ctx.lineWidth = 3 * u; ctx.strokeText(name, tx, pt[1] + 4 * u); ctx.fillStyle = col; ctx.fillText(name, tx, pt[1] + 4 * u);
+    S.dayPlanets.push(name);
+  }
+  ctx.restore();
+}
 function drawNightSky(ctx, W, H, u, pr, date) {
-  const k = skyDark(date); S.skyDrawn = 0;
-  if (k <= 0) return;
+  const k = skyDark(date); S.skyDrawn = 0; S.dayPlanets = [];
+  if (k <= 0) { drawDayPlanets(ctx, W, H, u, pr, date); return; }
   const hide = p => S.prof && p.alt < horizonAt(p.az) + 0.2, inView = pt => pt && pt[0] > -40 * u && pt[0] < W + 40 * u && pt[1] > -40 * u && pt[1] < H + 40 * u;
   ctx.save();
   // Voie lactée : bande laiteuse (un seul tracé, plus large et plus claire vers le Sagittaire), dessinée à part puis effacée sous la crête
