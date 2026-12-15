@@ -4,6 +4,21 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.19] - 2026-12-15
+### Ajouté (co-auteur : Claude)
+- Jumelles : zoom de la vue caméra jusqu'à ×6, en pinçant à deux doigts, avec le bouton jumelles (×2 d'un toucher, retour à ×1 au toucher suivant) et les boutons + et −, ou la molette sur ordinateur. La crête, les sommets, leurs noms, le tracé GPX, le soleil et les étoiles restent posés au même endroit du paysage agrandi. Si la caméra sait zoomer (Chrome Android), l'image vient du zoom de la caméra, plus nette. Recalage auto plus précis quand on zoome ; flèches du cadenas plus fines ; cône de la boussole rétréci selon le zoom.
+- Panneau des données hors ligne : position GPS du moment (latitude, longitude, altitude, précision) sous les boutons, mise à jour tant que le panneau est ouvert.
+
+### Modifié (co-auteur : Claude)
+- Panneau Tracé GPX simplifié : deux interrupteurs (tracé sur la caméra, profil altimétrique), départ et rythme seulement avec le profil, belvédères écrits « Au km 2,6 : 6 sommets visibles ». À l'import, le relief et les sommets autour se téléchargent tout seuls ; « Retirer » devient « Supprimer ce tracé ».
+- Cols, lacs et refuges toujours affichés dans la vue : le bouton pour les masquer est retiré.
+- Vue boussole : tri « Direction » retiré (restent Distance et Altitude), fond plein derrière la liste.
+
+### Corrigé (co-auteur : Claude)
+- Étiquettes de la vue caméra qui se chevauchaient (lever, coucher, soleil, heures, repères, sommet suivi) : elles se rangent les unes à côté des autres, avec un peu plus d'espace entre les noms des sommets.
+
+---
+
 ## [0.7.18] - 2026-12-14
 ### Fonctions uniques (co-auteur : Claude)
 - Ciel de nuit : 61 étoiles brillantes (noms français), figures (Grande Ourse, Cassiopée, Orion, Cygne, Pégase, triangle d'été), planètes de Mercure à Saturne (éléments de Kepler approchés, vérifiés sur les oppositions de Jupiter, Saturne et Mars), Voie lactée effacée sous la crête ; affiché quand le soleil est sous -3°, Voie lactée en nuit noire ; bouton « Ciel de nuit » (`bv.sky`) ; panneau : heures de visibilité en nuit noire au-dessus de ta crête.
