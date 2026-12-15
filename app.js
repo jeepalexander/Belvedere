@@ -2049,6 +2049,15 @@ const BV_STARS = [['Sirius', 6.7525, -16.716, -1.46], ['Canopus', 6.3992, -52.69
 // quelques figures pour se repérer : Grande Ourse, Cassiopée, Orion, Cygne, carré de Pégase, triangle d'été (pointillé)
 const BV_FIG = [['Dubhe', 'Merak', 'Phecda', 'Megrez', 'Dubhe'], ['Megrez', 'Alioth', 'Mizar', 'Alkaid'], ['Caph', 'Schedar', 'Navi', 'Ruchbah', 'Segin'],
   ['Bételgeuse', 'Bellatrix', 'Mintaka', 'Alnilam', 'Alnitak', 'Bételgeuse'], ['Mintaka', 'Rigel', 'Saiph', 'Alnitak'], ['Deneb', 'Sadr', 'Albireo'], ['Markab', 'Scheat', 'Alphératz', 'Algenib', 'Markab']];
+BV_FIG.push(['Castor', 'Pollux', 'Alhena'], ['Antarès', 'Shaula'], ['Régulus', 'Denebola'], ['Sirius', 'Mirzam'], ['Sirius', 'Wezen', 'Adhara'], ['Étoile polaire', 'Kochab'], ['Aldébaran', 'Elnath'], ['Mirfak', 'Algol'], ['Kaus Australis', 'Nunki'], ['Alphératz', 'Algenib']);
+// constellation de chaque étoile (nom affiché au milieu de ses étoiles visibles)
+const BV_CONST = {};
+for (const [c, l] of [['Grand Chien', 'Sirius,Adhara,Wezen,Mirzam'], ['Carène', 'Canopus'], ['Centaure', 'Rigil Kentaurus,Hadar'], ['Bouvier', 'Arcturus'], ['Lyre', 'Véga'], ['Cocher', 'Capella'],
+  ['Orion', 'Rigel,Bételgeuse,Bellatrix,Alnilam,Alnitak,Saiph,Mintaka'], ['Petit Chien', 'Procyon'], ['Éridan', 'Achernar'], ['Aigle', 'Altaïr'], ['Croix du Sud', 'Acrux'], ['Taureau', 'Aldébaran,Elnath'],
+  ['Scorpion', 'Antarès,Shaula'], ['Vierge', 'Spica'], ['Gémeaux', 'Pollux,Castor,Alhena'], ['Poisson austral', 'Fomalhaut'], ['Cygne', 'Deneb,Sadr,Albireo'], ['Lion', 'Régulus,Denebola'],
+  ['Grande Ourse', 'Alioth,Dubhe,Alkaid,Mizar,Merak,Phecda,Megrez'], ['Persée', 'Mirfak,Algol'], ['Sagittaire', 'Kaus Australis,Nunki'], ['Petite Ourse', 'Étoile polaire,Kochab'], ['Bélier', 'Hamal'],
+  ['Andromède', 'Alphératz'], ['Pégase', 'Markab,Scheat,Algenib'], ['Ophiuchus', 'Rasalhague'], ['Cassiopée', 'Navi,Schedar,Caph,Ruchbah,Segin'], ['Couronne boréale', 'Alphecca'], ['Dragon', 'Eltanin']])
+  for (const n of l.split(',')) BV_CONST[n] = c;
 const BV_SUMMER = ['Véga', 'Deneb', 'Altaïr', 'Véga'];
 // planètes : éléments de Kepler approchés (J2000 et variation par siècle), précision de l'ordre du degré
 const BV_PLANETS = {
@@ -2086,9 +2095,30 @@ const starC = st => ({ ra: st[1] * 15 * D2R, dec: st[2] * D2R, dist: 1e12 });
 // noirceur du ciel : 0 en plein jour, 1 en nuit noire (soleil 15° sous l'horizon)
 function skyDark(date) { const a = AS.sunPos(date, S.lat, S.lon).alt; return Math.max(0, Math.min(1, (-a - 3) / 12)); }
 const BV_SKY = { cv: null };
+// planètes de jour : à leur vraie place, en cercle (on ne les voit pas à l'œil, sauf parfois Vénus), au-dessus de la crête
+function drawDayPlanets(ctx, W, H, u, pr, date) {
+  ctx.save(); ctx.font = `600 ${11 * u}px system-ui,sans-serif`; ctx.lineJoin = 'round';
+  const sun = AS.sunPos(date, S.lat, S.lon);
+  for (const name in BV_PLANETS) {
+    if (name === 'Terre') continue;
+    const p = skyPos(planetRaDec(name, date), date); if (p.alt < -1 || (S.prof && p.alt < horizonAt(p.az) + 0.2)) continue;
+    const pt = pr.P(p.az, p.alt); if (!pt || pt[0] < -20 * u || pt[0] > W + 20 * u || pt[1] < -20 * u || pt[1] > H + 20 * u) continue;
+    const col = BV_PLANETS[name][2], r = 4.5 * u;
+    // trop près du soleil (moins de 10°) : noyée dans sa lumière, on l'indique quand même
+    const near = Math.acos(Math.max(-1, Math.min(1, Math.sin(p.alt * D2R) * Math.sin(sun.alt * D2R) + Math.cos(p.alt * D2R) * Math.cos(sun.alt * D2R) * Math.cos((p.az - sun.az) * D2R)))) / D2R < 10;
+    ctx.globalAlpha = near ? 0.55 : 0.9;
+    ctx.strokeStyle = 'rgba(8,20,36,.6)'; ctx.lineWidth = 3.4 * u; ctx.beginPath(); ctx.arc(pt[0], pt[1], r, 0, 7); ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = 1.8 * u; ctx.beginPath(); ctx.arc(pt[0], pt[1], r, 0, 7); ctx.stroke();
+    const left = pt[0] + r + 5 * u + ctx.measureText(name).width > W - 4 * u; ctx.textAlign = left ? 'right' : 'left';
+    const tx = left ? pt[0] - r - 5 * u : pt[0] + r + 5 * u;
+    ctx.strokeStyle = 'rgba(8,20,36,.75)'; ctx.lineWidth = 3 * u; ctx.strokeText(name, tx, pt[1] + 4 * u); ctx.fillStyle = col; ctx.fillText(name, tx, pt[1] + 4 * u);
+    S.dayPlanets.push(name);
+  }
+  ctx.restore();
+}
 function drawNightSky(ctx, W, H, u, pr, date) {
-  const k = skyDark(date); S.skyDrawn = 0;
-  if (k <= 0) return;
+  const k = skyDark(date); S.skyDrawn = 0; S.dayPlanets = [];
+  if (k <= 0) { drawDayPlanets(ctx, W, H, u, pr, date); return; }
   const hide = p => S.prof && p.alt < horizonAt(p.az) + 0.2, inView = pt => pt && pt[0] > -40 * u && pt[0] < W + 40 * u && pt[1] > -40 * u && pt[1] < H + 40 * u;
   ctx.save();
   // Voie lactée : bande laiteuse (un seul tracé, plus large et plus claire vers le Sagittaire), dessinée à part puis effacée sous la crête
@@ -2130,13 +2160,43 @@ function drawNightSky(ctx, W, H, u, pr, date) {
   ctx.setLineDash([3 * u, 5 * u]); ctx.strokeStyle = `rgba(255,220,160,${0.3 * k})`; ctx.beginPath();
   for (let i = 1; i < BV_SUMMER.length; i++) { const a = at.get(BV_SUMMER[i - 1]), b = at.get(BV_SUMMER[i]); if (a && b) { ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); } }
   ctx.stroke(); ctx.setLineDash([]);
-  // étoiles : taille selon l'éclat, nom des plus brillantes
-  ctx.textAlign = 'left'; ctx.font = `${10 * u}px system-ui,sans-serif`; ctx.lineWidth = 2.6 * u;
+  // étoiles : taille selon l'éclat
   for (const st of BV_STARS) {
     const pt = at.get(st[0]); if (!pt) continue;
     const r = Math.max(0.9, 2.9 - st[3] * 0.75) * u;
     ctx.fillStyle = `rgba(235,242,255,${0.5 + 0.5 * k})`; ctx.beginPath(); ctx.arc(pt[0], pt[1], r, 0, 7); ctx.fill(); S.skyDrawn++;
-    if (st[3] < 1.0 || st[0] === 'Étoile polaire') { ctx.strokeStyle = 'rgba(8,20,36,.7)'; ctx.strokeText(st[0], pt[0] + r + 4 * u, pt[1] + 3 * u); ctx.fillStyle = `rgba(200,215,240,${0.85 * k})`; ctx.fillText(st[0], pt[0] + r + 4 * u, pt[1] + 3 * u); }
+  }
+  // noms : constellations d'abord (au milieu de leurs étoiles visibles, au moins deux), puis étoiles de la plus brillante à la moins brillante, sans chevauchement
+  const sk = [], free = b => !sk.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]), cnt = {}; S.skyNames = [];
+  for (const n in BV_CONST) cnt[BV_CONST[n]] = (cnt[BV_CONST[n]] || 0) + 1;
+  for (const st of BV_STARS) { const pt = at.get(st[0]); if (pt) { const r = Math.max(0.9, 2.9 - st[3] * 0.75) * u + 2 * u; sk.push([pt[0] - r, pt[1] - r, pt[0] + r, pt[1] + r]); } }
+  ctx.lineJoin = 'round';
+  if (k > 0.3) {
+    const grp = {};
+    for (const [n, pt] of at) { const c = BV_CONST[n]; if (c && cnt[c] > 1) (grp[c] = grp[c] || []).push(pt); }
+    ctx.textAlign = 'center'; ctx.font = `italic 500 ${11 * u}px system-ui,sans-serif`;
+    for (const c in grp) {
+      const g = grp[c]; if (g.length < 2) continue;
+      const cx = g.reduce((a, q) => a + q[0], 0) / g.length, cy = g.reduce((a, q) => a + q[1], 0) / g.length, w = ctx.measureText(c).width / 2 + 3 * u;
+      const y0 = Math.min(...g.map(q => q[1])), y1 = Math.max(...g.map(q => q[1]));
+      let x, y, b = null; // au milieu, sinon au-dessus, en dessous ou à côté du groupe
+      for (const [px, py] of [[cx, cy + 20 * u], [cx, cy + 4 * u], [cx, cy - 12 * u], [cx, y1 + 22 * u], [cx, y0 - 12 * u], [cx - w - 14 * u, cy], [cx + w + 14 * u, cy]]) {
+        const q = [px - w, py - 10 * u, px + w, py + 4 * u]; if (q[0] < 4 * u || q[2] > W - 4 * u || q[1] < 4 * u || !free(q)) continue; x = px; y = py; b = q; break;
+      }
+      if (!b) continue; sk.push(b); S.skyNames.push(c);
+      ctx.strokeStyle = 'rgba(8,20,36,.65)'; ctx.lineWidth = 3 * u; ctx.strokeText(c, x, y); ctx.fillStyle = `rgba(150,190,255,${0.8 * k})`; ctx.fillText(c, x, y);
+    }
+  }
+  ctx.textAlign = 'left';
+  for (const st of BV_STARS) {
+    const pt = at.get(st[0]); if (!pt) continue;
+    const r = Math.max(0.9, 2.9 - st[3] * 0.75) * u, big = st[3] < 1.0 || st[0] === 'Étoile polaire', c = BV_CONST[st[0]];
+    const txt = st[0] + (c && cnt[c] === 1 ? ' · ' + c : ''), fs = (big ? 10 : 8.5) * u;
+    ctx.font = `${big ? 500 : 400} ${fs}px system-ui,sans-serif`;
+    const x = pt[0] + r + 4 * u, y = pt[1] + 3 * u, b = [x - 1, y - fs, x + ctx.measureText(txt).width + 1, y + 2 * u];
+    if (pt[0] < 0 || b[2] > W + 20 * u || !free(b)) continue; sk.push(b); S.skyNames.push(st[0]);
+    ctx.strokeStyle = 'rgba(8,20,36,.7)'; ctx.lineWidth = 2.6 * u; ctx.strokeText(txt, x, y);
+    ctx.fillStyle = `rgba(200,215,240,${(big ? 0.85 : 0.6) * k})`; ctx.fillText(txt, x, y);
   }
   // planètes : disque coloré et nom
   ctx.font = `600 ${11 * u}px system-ui,sans-serif`;
@@ -2777,7 +2837,7 @@ $('#fovVal').textContent = S.fov + '°';
 /* ---------- version et mises à jour (même principe que Mon Carnet de Salle) ---------- */
 // sw.js installe et télécharge tout seul la nouvelle version, mais continue de servir l'ancienne
 // tant que tu n'as pas touché « Installer » : aucune mise à jour ne s'installe d'elle-même.
-const APP_VERSION='0.7.19';
+const APP_VERSION='0.7.20';
 const runningVersion = APP_VERSION;
 const UPDATE_SEEN_KEY = 'bv.maj_vue', UPDATE_CHECK_MIN_MS = 30 * 60 * 1000;
 let activeVersion = null, updateState = null, lastUpdateCheck = 0, newsOpen = false, newsTimer = null;

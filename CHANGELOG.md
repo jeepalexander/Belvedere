@@ -4,6 +4,13 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.20] - 2026-12-15
+### Ciel de nuit (co-auteur : Claude)
+- Ciel de nuit : nom de chaque étoile (sans chevauchement, les plus brillantes d'abord) et des constellations au milieu de leurs étoiles visibles ; dix lignes de figures en plus (Gémeaux, Scorpion, Lion, Grand Chien, Petite Ourse…).
+- Planètes de jour : cercle à leur vraie place au-dessus de la crête (plus pâles à moins de 10° du soleil), avec le soleil affiché et « ciel de nuit » coché.
+
+---
+
 ## [0.7.19] - 2026-12-15
 ### Ajouté (co-auteur : Claude)
 - Jumelles : zoom de la vue caméra jusqu'à ×6, en pinçant à deux doigts, avec le bouton jumelles (×2 d'un toucher, retour à ×1 au toucher suivant) et les boutons + et −, ou la molette sur ordinateur. La crête, les sommets, leurs noms, le tracé GPX, le soleil et les étoiles restent posés au même endroit du paysage agrandi. Si la caméra sait zoomer (Chrome Android), l'image vient du zoom de la caméra, plus nette. Recalage auto plus précis quand on zoome ; flèches du cadenas plus fines ; cône de la boussole rétréci selon le zoom.
