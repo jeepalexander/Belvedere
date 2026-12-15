@@ -311,6 +311,18 @@ function computePoi() {
   }
   S.visPoi = out;
 }
+// étiquettes : une boîte touche une autre si elles sont à moins de BV_GAP (en unités d'écran) l'une de l'autre
+const BV_GAP = 4;
+function bvHit(boxes, box, u) { const m = BV_GAP * (u || 1); return boxes.some(b => box[0] < b[2] + m && box[2] > b[0] - m && box[1] < b[3] + m && box[3] > b[1] - m); }
+// première place libre parmi les décalages verticaux proposés : renvoie le décalage choisi (et réserve la boîte), sinon null
+function bvSpot(boxes, x, w, top, bot, dys, u, H) {
+  for (const dy of dys) {
+    const box = [x - w / 2, top + dy, x + w / 2, bot + dy];
+    if (box[1] < 50 * u || (H && box[3] > H - 10 * u)) continue;
+    if (!bvHit(boxes, box, u)) { boxes.push(box); return dy; }
+  }
+  return null;
+}
 function drawPoi(ctx, W, H, u, P, boxes, o) {
   ctx.save(); ctx.textAlign = 'center';
   let n = 0;
@@ -321,7 +333,7 @@ function drawPoi(ctx, W, H, u, P, boxes, o) {
     ctx.font = `italic 600 ${11 * u}px system-ui,sans-serif`;
     const l2 = `${kn === 'Lac' ? '' : fmtM(p.ele) + ' m · '}${km(p.d)}`, w = Math.max(ctx.measureText(p.name).width, ctx.measureText(l2).width) + 8 * u;
     const box = [x - w / 2, y + 7 * u, x + w / 2, y + 34 * u];
-    if (boxes.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+    if (bvHit(boxes, box, u)) continue;
     boxes.push(box); n++;
     // pictogramme : maison (refuge), selle (col), goutte (lac)
     ctx.fillStyle = col; ctx.strokeStyle = 'rgba(8,20,36,.85)'; ctx.lineWidth = 1.4 * u; ctx.beginPath();
@@ -360,7 +372,7 @@ function bvPoint(k) {
   return { id: m.id, name: m.name, lat: m.lat, lon: m.lon, ele: (isFinite(g) ? g : m.ele || 0) + 1.5 };
 }
 const mkDiff = m => { const r = Math.round(m.ele - (S.h0 - 1.7)); return Math.abs(r) < 5 ? 'même altitude' : (r > 0 ? '↑ ' : '↓ ') + fmtM(Math.abs(r)) + ' m'; };
-function drawMarks(ctx, W, H, u, pr, o) {
+function drawMarks(ctx, W, H, u, pr, o, boxes = []) {
   ctx.save(); ctx.textAlign = 'center';
   for (const m of S.markVis) {
     const pt = pr.P(m.az, m.ang); if (!pt || pt[0] < -30 * u || pt[0] > W + 30 * u || pt[1] < 60 * u || pt[1] > H + 30 * u) continue;
@@ -374,9 +386,14 @@ function drawMarks(ctx, W, H, u, pr, o) {
     ctx.fillStyle = m.hidden ? col : '#fff'; ctx.font = `700 ${12 * u}px system-ui,sans-serif`; ctx.fillText(sym, x, cy + 4.3 * u);
     ctx.globalAlpha = 1; ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(8,20,36,.75)';
     const l1 = m.name, l2 = `${km(m.d)} · ${mkDiff(m)}${m.hidden ? ' · derrière ' + (m.behind || 'le relief') : ''}`;
-    ctx.font = `700 ${12 * u}px system-ui,sans-serif`; ctx.strokeText(l1, x, cy - r - 18 * u); ctx.fillStyle = '#fff'; ctx.fillText(l1, x, cy - r - 18 * u);
-    ctx.font = `${10.5 * u}px system-ui,sans-serif`; ctx.strokeText(l2, x, cy - r - 5 * u); ctx.fillStyle = m.hidden ? '#ffe3a3' : '#dbe6f2'; ctx.fillText(l2, x, cy - r - 5 * u);
-    if (o.hits) o.hits.push({ box: [x - 40 * u, cy - r - 32 * u, x + 40 * u, y + 4 * u], p: m });
+    ctx.font = `700 ${12 * u}px system-ui,sans-serif`; let w = ctx.measureText(l1).width; ctx.font = `${10.5 * u}px system-ui,sans-serif`; w = Math.max(w, ctx.measureText(l2).width) + 8 * u;
+    boxes.push([x - r - 2 * u, cy - r - 2 * u, x + r + 2 * u, y]); // le rond et sa tige
+    const ly = cy - r - 5 * u, dy = bvSpot(boxes, x, w, ly - 26 * u, ly + 4 * u, [0, -38 * u, -76 * u], u);
+    if (o.hits) o.hits.push({ box: [x - 40 * u, cy - r - 32 * u + (dy || 0), x + 40 * u, y + 4 * u], p: m });
+    if (dy == null) continue; // pas de place libre : le rond reste, sans étiquette
+    if (dy) { ctx.strokeStyle = col; ctx.lineWidth = u; ctx.beginPath(); ctx.moveTo(x, cy - r); ctx.lineTo(x, ly + dy + 5 * u); ctx.stroke(); ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(8,20,36,.75)'; }
+    ctx.font = `700 ${12 * u}px system-ui,sans-serif`; ctx.strokeText(l1, x, ly + dy - 14 * u); ctx.fillStyle = '#fff'; ctx.fillText(l1, x, ly + dy - 14 * u);
+    ctx.font = `${10.5 * u}px system-ui,sans-serif`; ctx.strokeText(l2, x, ly + dy); ctx.fillStyle = m.hidden ? '#ffe3a3' : '#dbe6f2'; ctx.fillText(l2, x, ly + dy);
   }
   ctx.restore();
 }
@@ -583,10 +600,10 @@ function drawOverlay(ctx, W, H, o) {
       const x = Math.min(Math.max(pt[0], w / 2 + 4 * u), W - w / 2 - 4 * u);
       let spot = null;
       for (let lv = 0; lv < 5 && !spot; lv++) {
-        const yb = pt[1] - 22 * u - lv * 34 * u;
+        const yb = pt[1] - 22 * u - lv * 38 * u;
         if (yb - 28 * u < 56 * u) break;
         const box = [x - w / 2, yb - 28 * u, x + w / 2, yb + 4 * u];
-        if (!boxes.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) spot = { yb, box };
+        if (!bvHit(boxes, box, u)) spot = { yb, box };
       }
       if (!spot) continue;
       boxes.push(spot.box); placed++;
@@ -613,10 +630,10 @@ function drawOverlay(ctx, W, H, o) {
       const x = Math.min(Math.max(pt[0], w / 2 + 4 * u), W - w / 2 - 4 * u);
       let spot = null;
       for (let lv = 0; lv < 4 && !spot; lv++) {
-        const yb = pt[1] - 22 * u - lv * 34 * u;
+        const yb = pt[1] - 22 * u - lv * 38 * u;
         if (yb - 28 * u < 56 * u) break;
         const box = [x - w / 2, yb - 28 * u, x + w / 2, yb + 4 * u];
-        if (!boxes.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) spot = { yb, box };
+        if (!bvHit(boxes, box, u)) spot = { yb, box };
       }
       if (!spot) continue;
       boxes.push(spot.box); placed++;
@@ -643,7 +660,7 @@ function drawOverlay(ctx, W, H, o) {
       const w = Math.max(ctx.measureText(p.name).width, ctx.measureText(dist).width) + 8 * u;
       const x = Math.min(Math.max(pt[0], w / 2 + 4 * u), W - w / 2 - 4 * u), yb = pt[1] + 16 * u;
       const box = [x - w / 2, pt[1] + 4 * u, x + w / 2, yb + 15 * u];
-      if (boxes.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+      if (bvHit(boxes, box, u)) continue;
       boxes.push(box); placed++;
       ctx.fillStyle = o.mono ? '#fff' : '#ffd9a0'; ctx.strokeStyle = 'rgba(8,20,36,.7)'; ctx.lineWidth = 1.2 * u;
       ctx.fillRect(pt[0] - 3 * u, pt[1] - 3 * u, 6 * u, 6 * u); ctx.strokeRect(pt[0] - 3 * u, pt[1] - 3 * u, 6 * u, 6 * u);
@@ -653,9 +670,10 @@ function drawOverlay(ctx, W, H, o) {
     }
   }
   if (o.names !== false && S.showPoi && S.visPoi.length) drawPoi(ctx, W, H, u, P, boxes, o);
-  if (S.showSun && S.lat != null && o.sun !== false) drawSunMoon(ctx, W, H, u, pr);
-  if (S.markVis.length && S.lat != null) drawMarks(ctx, W, H, u, pr, o);
-  if (o.hits) drawTrack(ctx, W, H, u, pr, o);
+  if (S.markVis.length && S.lat != null) drawMarks(ctx, W, H, u, pr, o, boxes);
+  if (S.showSun && S.lat != null && o.sun !== false) drawSunMoon(ctx, W, H, u, pr, boxes);
+  if (o.hits) drawTrack(ctx, W, H, u, pr, o, boxes);
+  if (o.hits) S.labelBoxes = boxes; // pour les tests : aucune étiquette ne doit en chevaucher une autre
 }
 function selBox(ctx, b, u) {
   const r = 9 * u, x = b[0] - 5 * u, y = b[1] - 2 * u, w = b[2] - b[0] + 10 * u, h = b[3] - b[1] + 6 * u;
@@ -1785,7 +1803,7 @@ function trackTarget() {
   const b = bearing(q.lat, q.lon);
   return { key: k, name: q.name, ele: q.ele, az: b.az, d: b.d, ang: Math.atan2(q.ele - S.h0 - b.d * b.d / (2 * RE) * 0.87, b.d) / D2R };
 }
-function drawTrack(ctx, W, H, u, pr, o) {
+function drawTrack(ctx, W, H, u, pr, o, boxes = []) {
   const t = trackTarget(); S.trackInfo = null;
   if (!t) return;
   const d = pr.D(t.az, t.ang), off = Math.acos(Math.max(-1, Math.min(1, d[2]))) / D2R;
@@ -1796,7 +1814,8 @@ function drawTrack(ctx, W, H, u, pr, o) {
     S.trackInfo = { on: true, off, name: t.name };
     ctx.strokeStyle = acc; ctx.lineWidth = 2.4 * u; ctx.beginPath(); ctx.arc(pt[0], pt[1], 15 * u, 0, 7); ctx.stroke();
     ctx.font = `600 ${11 * u}px system-ui,sans-serif`; ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(8,20,36,.7)';
-    ctx.strokeText('Suivi : ' + t.name, pt[0], pt[1] + 32 * u); ctx.fillStyle = acc; ctx.fillText('Suivi : ' + t.name, pt[0], pt[1] + 32 * u);
+    const st = 'Suivi : ' + t.name, sw = ctx.measureText(st).width + 8 * u, sdy = bvSpot(boxes, pt[0], sw, pt[1] + 21 * u, pt[1] + 36 * u, [0, 16 * u, 32 * u, -66 * u], u, H) ?? 0;
+    ctx.strokeText(st, pt[0], pt[1] + 32 * u + sdy); ctx.fillStyle = acc; ctx.fillText(st, pt[0], pt[1] + 32 * u + sdy);
     o.hits.push({ box: [pt[0] - 22 * u, pt[1] - 22 * u, pt[0] + 22 * u, pt[1] + 22 * u], p: t });
     return;
   }
@@ -1810,9 +1829,13 @@ function drawTrack(ctx, W, H, u, pr, o) {
   ctx.fillStyle = acc; ctx.strokeStyle = 'rgba(8,20,36,.8)'; ctx.lineWidth = 2 * u;
   ctx.beginPath(); ctx.moveTo(16 * u, 0); ctx.lineTo(-10 * u, -13 * u); ctx.lineTo(-4 * u, 0); ctx.lineTo(-10 * u, 13 * u); ctx.closePath(); ctx.stroke(); ctx.fill();
   ctx.restore();
-  const lx = Math.min(Math.max(ax - dx * 40 * u, 60 * u), W - 60 * u), ly = ay - dy * 40 * u;
   ctx.font = `600 ${11.5 * u}px system-ui,sans-serif`; ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(8,20,36,.7)'; ctx.fillStyle = acc;
-  const txt = `${t.name} · ${Math.round(off)}°`;
+  const txt = `${t.name} · ${Math.round(off)}°`, tw = ctx.measureText(txt).width + 8 * u;
+  // le texte se range à côté de la flèche, jamais dessus
+  boxes.push([ax - 18 * u, ay - 18 * u, ax + 18 * u, ay + 18 * u]);
+  let lx = Math.min(Math.max(ax - dx * 40 * u, tw / 2 + 6 * u), W - tw / 2 - 6 * u), ly0 = ay - dy * 40 * u;
+  if (Math.abs(lx - ax) < tw / 2 + 22 * u && Math.abs(ly0 - ay) < 30 * u) { lx = ax + (ax < W / 2 ? 1 : -1) * (tw / 2 + 26 * u); ly0 = ay + 4 * u; }
+  const ly = ly0 + (bvSpot(boxes, lx, tw, ly0 - 12 * u, ly0 + 4 * u, [0, 20 * u, -20 * u, 40 * u, -40 * u], u, H) ?? 0);
   ctx.strokeText(txt, lx, ly); ctx.fillText(txt, lx, ly);
   const wd = ctx.measureText(txt).width;
   o.hits.push({ box: [lx - wd / 2 - 20 * u, ly - 24 * u, lx + wd / 2 + 20 * u, ly + 12 * u], p: t });
@@ -1894,7 +1917,7 @@ function sunPath(date) {
   sunPathCache = { key, prof: S.prof, pts, rise, set };
   return sunPathCache;
 }
-function drawSunPath(ctx, W, H, u, pr, date) {
+function drawSunPath(ctx, W, H, u, pr, date, boxes = []) {
   const sp = sunPath(date), out = W * 3, now = AS.sunPos(date, S.lat, S.lon), nowPt = now.alt > -3 ? pr.P(now.az, now.alt) : null;
   const ok = pt => pt && Math.abs(pt[0]) < out && Math.abs(pt[1]) < out;
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -1918,7 +1941,9 @@ function drawSunPath(ctx, W, H, u, pr, date) {
     ctx.fillStyle = q.vis ? '#ffd36b' : 'rgba(255,211,107,.6)'; ctx.strokeStyle = 'rgba(8,20,36,.7)'; ctx.lineWidth = 1.2 * u;
     ctx.beginPath(); ctx.arc(pt[0], pt[1], 2.6 * u, 0, 7); ctx.fill(); ctx.stroke();
     const txt = q.t.getHours() + ' h'; ctx.lineWidth = 3 * u;
-    ctx.strokeText(txt, pt[0], pt[1] - 7 * u); ctx.fillText(txt, pt[0], pt[1] - 7 * u);
+    const tw = ctx.measureText(txt).width + 4 * u, hdy = bvSpot(boxes, pt[0], tw, pt[1] - 17 * u, pt[1] - 5 * u, [0, 24 * u], u);
+    if (hdy == null) continue;
+    ctx.strokeText(txt, pt[0], pt[1] - 7 * u + hdy); ctx.fillText(txt, pt[0], pt[1] - 7 * u + hdy);
   }
   // lever et coucher réels, posés sur la crête
   for (const [e, name] of [[sp.rise, 'Lever'], [sp.set, 'Coucher']]) {
@@ -1928,20 +1953,36 @@ function drawSunPath(ctx, W, H, u, pr, date) {
     ctx.fillStyle = '#ff9d42'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * u;
     ctx.beginPath(); ctx.arc(pt[0], pt[1], r, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(pt[0] - r - 5 * u, pt[1]); ctx.lineTo(pt[0] + r + 5 * u, pt[1]); ctx.stroke();
-    const l1 = name + ' ' + hhmm(e.t), x = Math.min(Math.max(pt[0], 48 * u), W - 48 * u);
-    ctx.font = `700 ${12 * u}px system-ui,sans-serif`; ctx.lineWidth = 3.4 * u; ctx.strokeStyle = 'rgba(8,20,36,.8)';
-    ctx.strokeText(l1, x, pt[1] + 20 * u); ctx.fillStyle = '#ffb867'; ctx.fillText(l1, x, pt[1] + 20 * u);
-    ctx.font = `${10 * u}px system-ui,sans-serif`; const l2 = 'direction ' + Math.round(e.az) + '°';
-    ctx.strokeText(l2, x, pt[1] + 33 * u); ctx.fillStyle = '#ffe2b8'; ctx.fillText(l2, x, pt[1] + 33 * u);
+    const l1 = name + ' ' + hhmm(e.t), l2 = 'direction ' + Math.round(e.az) + '°', x = Math.min(Math.max(pt[0], 48 * u), W - 48 * u);
+    ctx.font = `${10 * u}px system-ui,sans-serif`; let w = ctx.measureText(l2).width; ctx.font = `700 ${12 * u}px system-ui,sans-serif`; w = Math.max(w, ctx.measureText(l1).width) + 8 * u;
+    // sous la crête d'abord, sinon au-dessus, sinon plus bas : jamais sur une autre étiquette
+    const dy = bvSpot(boxes, x, w, pt[1] + 9 * u, pt[1] + 37 * u, [0, -56 * u, 34 * u, -90 * u], u, H);
+    if (dy == null) continue;
+    ctx.lineWidth = 3.4 * u; ctx.strokeStyle = 'rgba(8,20,36,.8)';
+    ctx.strokeText(l1, x, pt[1] + 20 * u + dy); ctx.fillStyle = '#ffb867'; ctx.fillText(l1, x, pt[1] + 20 * u + dy);
+    ctx.font = `${10 * u}px system-ui,sans-serif`;
+    ctx.strokeText(l2, x, pt[1] + 34 * u + dy); ctx.fillStyle = '#ffe2b8'; ctx.fillText(l2, x, pt[1] + 34 * u + dy);
   }
   ctx.restore();
 }
 // le jour, le soleil et sa course ; la nuit (soleil couché), la lune
-function drawSunMoon(ctx, W, H, u, pr) {
+function drawSunMoon(ctx, W, H, u, pr, boxes = []) {
   const date = S.sunAt || new Date(), day = AS.sunPos(date, S.lat, S.lon).alt > -0.27;
-  if (day) drawSunPath(ctx, W, H, u, pr, date);
-  const kind = day ? 'sun' : 'moon', p = bodyAt(kind, date); if (p.alt < -3) return;
-  const pt = pr.P(p.az, p.alt); if (!pt || pt[0] < 0 || pt[0] > W || pt[1] < 40 * u || pt[1] > H) return;
+  const kind = day ? 'sun' : 'moon', p = bodyAt(kind, date), pt0 = p.alt < -3 ? null : pr.P(p.az, p.alt);
+  const pt = pt0 && pt0[0] >= 0 && pt0[0] <= W && pt0[1] >= 40 * u && pt0[1] <= H ? pt0 : null;
+  // l'étiquette du soleil (ou de la lune) est réservée en premier : le lever, le coucher et les heures se rangent autour
+  let txt, tx, ty;
+  if (pt) {
+    const hid0 = behindRidge(p), r0 = (kind === 'sun' ? 10 : 9) * u;
+    txt = (kind === 'sun' ? 'Soleil ' : 'Lune ') + hhmm(date) + (hid0 ? ' · derrière la crête' : '');
+    ctx.font = `600 ${11 * u}px system-ui,sans-serif`; const tw = ctx.measureText(txt).width + 8 * u;
+    tx = Math.min(Math.max(pt[0], tw / 2 + 4 * u), W - tw / 2 - 4 * u);
+    const yb = pt[1] + r0 + 24 * u, dy = bvSpot(boxes, tx, tw, yb - 12 * u, yb + 4 * u, [0, -(2 * r0 + 40 * u), 18 * u, -(2 * r0 + 58 * u)], u, H) ?? 0;
+    ty = yb + dy;
+    boxes.push([pt[0] - r0 - 4 * u, pt[1] - r0 - 4 * u, pt[0] + r0 + 4 * u, pt[1] + r0 + 4 * u]); // le disque lui-même
+  }
+  if (day) drawSunPath(ctx, W, H, u, pr, date, boxes);
+  if (!pt) return;
   const hid = behindRidge(p), r = (kind === 'sun' ? 10 : 9) * u, [x, y] = pt;
   ctx.save(); ctx.globalAlpha = hid ? 0.55 : 1;
   if (kind === 'sun') {
@@ -1973,8 +2014,7 @@ function drawSunMoon(ctx, W, H, u, pr) {
   }
   if (hid) { ctx.setLineDash([3 * u, 3 * u]); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2 * u; ctx.beginPath(); ctx.arc(x, y, r + 12 * u, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
   ctx.globalAlpha = 1; ctx.textAlign = 'center'; ctx.font = `600 ${11 * u}px system-ui,sans-serif`; ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(8,20,36,.7)';
-  const txt = (kind === 'sun' ? 'Soleil ' : 'Lune ') + hhmm(date) + (hid ? ' · derrière la crête' : '');
-  ctx.strokeText(txt, x, y + r + 24 * u); ctx.fillStyle = kind === 'sun' ? '#ffd36b' : '#eef2ff'; ctx.fillText(txt, x, y + r + 24 * u);
+  ctx.strokeText(txt, tx, ty); ctx.fillStyle = kind === 'sun' ? '#ffd36b' : '#eef2ff'; ctx.fillText(txt, tx, ty);
   ctx.restore();
 }
 

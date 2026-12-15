@@ -362,6 +362,15 @@ const srv = http.createServer((q, r) => {
     ok(await p.evaluate(() => __bv.showSun === true && document.querySelector('#sunPanel').hidden), 'soleil et lune affichés dans la vue');
     const spth = await p.evaluate(() => { const r = __bvx.sunPath(new Date(2026, 5, 21, 12)), e = __bvx.dayEvents('sun', new Date(2026, 5, 21)).filter(x => /crête/.test(x.text)); return { n: r.pts.length, rise: r.rise && r.rise.t.getHours() * 60 + r.rise.t.getMinutes(), set: r.set && r.set.t.getHours() * 60 + r.set.t.getMinutes(), riseAz: r.rise && r.rise.az, setAz: r.set && r.set.az, ev: e.map(x => x.at.getHours() * 60 + x.at.getMinutes()) }; });
     ok(spth.n > 300 && spth.rise != null && spth.set != null && spth.rise < spth.set && spth.riseAz < 180 && spth.setAz > 180 && spth.ev.some(m => Math.abs(m - spth.rise) <= 2) && spth.ev.some(m => Math.abs(m - spth.set) <= 2), `course du soleil : lever réel ${spth.rise} min, coucher réel ${spth.set} min, d'accord avec le panneau`);
+    // étiquettes du lever, du soleil et des heures quand le soleil vient de se lever : aucune ne se chevauche
+    const lab = await p.evaluate(async () => {
+      const S = __bv, h0 = S.demoHeading, p0 = S.demoPitch, d = new Date(2026, 11, 15), r = __bvx.sunPath(new Date(2026, 11, 15, 12)).rise;
+      S.sunAt = new Date(r.t.getTime() + 8 * 60000); S.demoHeading = r.az; S.demoPitch = r.alt; S.manYaw = 0; await new Promise(q => setTimeout(q, 600));
+      const b = S.labelBoxes || [], bad = [];
+      for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) { const A = b[i], B = b[j]; if (A[0] < B[2] && A[2] > B[0] && A[1] < B[3] && A[3] > B[1]) bad.push(i + '/' + j); }
+      S.demoHeading = h0; S.demoPitch = p0; return { n: b.length, bad };
+    });
+    ok(lab.n >= 3 && !lab.bad.length, `étiquettes espacées au lever du soleil : ${lab.n} étiquettes, chevauchements ${lab.bad.join(' ') || 'aucun'}`);
     await p.evaluate(() => { __bv.showSun = false; __bv.sunAt = null; });
 
     // ---------- mode guide
