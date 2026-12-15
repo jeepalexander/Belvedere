@@ -130,6 +130,7 @@ progress{width:100%;max-width:420px}
 #guideList{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0;border-top:1px solid rgba(255,255,255,.12)}
 #guideFoot{width:100%;max-width:420px;margin:0!important;padding-top:10px;border-top:1px solid rgba(255,255,255,.18)}
 #guideFoot .btn{flex:1}
+#gpsNow{font-size:14px;margin:12px 0 0;font-variant-numeric:tabular-nums}
 .legal{font-size:12px;opacity:.7;margin:6px 0}.legal a{color:inherit}
 .rb.has-update{position:relative}.rb.has-update::after{content:"";position:absolute;top:2px;right:2px;width:11px;height:11px;border-radius:50%;background:var(--warn);border:2px solid #0c1624}
 #news ul{text-align:left;max-width:420px;margin:0 0 8px;padding-left:22px;font-size:15px;line-height:1.5}
@@ -387,7 +388,8 @@ progress{width:100%;max-width:420px}
     <button class="btn pri" id="dlHere">Mettre à jour ici (60 km)</button>
   </div>
   <p id="dataMsg" style="color:#ffe3a3"></p>
-  <div class="row"><button class="btn sel" id="optHidden" aria-pressed="true">Sommets cachés</button><button class="btn sel" id="optPoi" aria-pressed="true">Cols, lacs, refuges</button><button class="btn" id="optEco" aria-pressed="false">Mode sobre (batterie)</button></div>
+  <div class="row"><button class="btn sel" id="optHidden" aria-pressed="true">Sommets cachés</button><button class="btn" id="optEco" aria-pressed="false">Mode sobre (batterie)</button></div>
+  <p id="gpsNow" aria-live="polite"></p>
   <div class="updrow"><b id="verLbl">Version …</b><button class="btn" id="updBtn">Vérifier</button></div>
   <p id="updStatus" style="font-size:13px;opacity:.85">La vérification d'une nouvelle version se fait à chaque lancement de l'application. Tu peux néanmoins toucher « Vérifier ». Aucune mise à jour ne s'installe d'elle-même.</p>
   <p class="legal"><a href="conditions.html" target="_blank" rel="noopener">Conditions</a> · <a href="confidentialite.html" target="_blank" rel="noopener">Confidentialité</a> · <a href="credits.html" target="_blank" rel="noopener">Crédits</a></p>

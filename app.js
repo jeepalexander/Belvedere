@@ -22,7 +22,7 @@ const S = {
   autoYaw: 0, autoPitch: 0, autoOk: false, autoAt: 0,
   fov: +(lsGet('bv.fov') || 65), fovOther: +(lsGet('bv.fovFront') || 75), front: false,
   locked: true, showGpx: false, gpx: null, gpxPts: null, gpxName: '', gpxProf: null, showProf: lsGet('bv.gpxProf') !== '0', sel: null,
-  hid: [], huts: new Map(), cols: new Map(), lakes: new Map(), visPoi: [], showPoi: lsGet('bv.poi') !== '0', track: null, hits: [], trackInfo: null, showHidden: lsGet('bv.hidden') !== '0', eco: lsGet('bv.eco') === '1', showSun: lsGet('bv.sun') !== '0', showSky: lsGet('bv.sky') !== '0', sunAt: null, gpsAcc: null, compassAcc: null,
+  hid: [], huts: new Map(), cols: new Map(), lakes: new Map(), visPoi: [], showPoi: true, track: null, hits: [], trackInfo: null, showHidden: lsGet('bv.hidden') !== '0', eco: lsGet('bv.eco') === '1', showSun: lsGet('bv.sun') !== '0', showSky: lsGet('bv.sky') !== '0', sunAt: null, gpsAcc: null, compassAcc: null,
   prof: null, peaks: new Map(), vis: [], places: new Map(), visPlaces: [], nearPlace: null, frozen: false, dataOk: false,
   demoHeading: 0, demoPitch: 2, demoTrueYaw: 2.5, demoTruePitch: -1.2
 };
@@ -814,6 +814,7 @@ function startGps() {
     S.gpsAlt = altitude; S.gpsAcc = accuracy;
     const first = S.lat == null, prov = S.provisional;
     S.lat = latitude; S.lon = longitude; S.provisional = false;
+    if (!$('#dataPanel').hidden) showGpsNow();
     if (first || prov || (S.moved && approxDist(S.moved, S) > 150)) onPosition(first);
   }, err => { $('#msg').textContent = 'GPS : ' + err.message; }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
 }
@@ -1297,7 +1298,18 @@ $('#dlHere').onclick = () => {
   if (S.lat == null) { $('#dataMsg').textContent = 'Position GPS pas encore disponible.'; return; }
   runDownload(tileRange(S.lat, S.lon, 60), () => fetchPeaks(S.lat, S.lon, 60));
 };
-function openData() { $('#dataPanel').hidden = false; $('#dataMsg').textContent = ''; refreshDataPanel(); }
+function openData() { $('#dataPanel').hidden = false; $('#dataMsg').textContent = ''; refreshDataPanel(); showGpsNow(); }
+// position GPS du moment, en bas du panneau (mise à jour tant qu'il est ouvert)
+function showGpsNow() {
+  const el = $('#gpsNow'), f = (v, p, n) => Math.abs(v).toFixed(5).replace('.', ',') + '° ' + (v >= 0 ? p : n);
+  if (S.lat == null) { el.textContent = 'Position GPS : en attente…'; return; }
+  let t = (S.demo ? 'Position (démo) : ' : S.provisional ? 'Dernière position connue : ' : 'Position GPS : ') + f(S.lat, 'N', 'S') + ', ' + f(S.lon, 'E', 'O');
+  if (!S.demo && !S.provisional) {
+    if (S.gpsAlt != null) t += ' · altitude ' + Math.round(S.gpsAlt).toLocaleString('fr-FR') + ' m';
+    if (S.gpsAcc != null) t += ' · précision ± ' + Math.round(S.gpsAcc) + ' m';
+  }
+  el.textContent = t;
+}
 function refreshDataPanel() {
   const t = DEM.tiles.size;
   $('#dataInfo').textContent = S.demo ? 'Mode démo : relief et sommets fictifs.' :
@@ -2523,9 +2535,8 @@ for (const [id, k] of BV_GUIDE_BTNS) $(id).onclick = () => { if (guideSort === k
 
 /* ---------- options d'affichage et mode sobre ---------- */
 function syncOpts() {
-  for (const [id, on] of [['#optHidden', S.showHidden], ['#optPoi', S.showPoi], ['#optEco', S.eco]]) { $(id).classList.toggle('sel', on); $(id).setAttribute('aria-pressed', String(on)); }
+  for (const [id, on] of [['#optHidden', S.showHidden], ['#optEco', S.eco]]) { $(id).classList.toggle('sel', on); $(id).setAttribute('aria-pressed', String(on)); }
 }
-$('#optPoi').onclick = () => { S.showPoi = !S.showPoi; lsSet('bv.poi', S.showPoi ? '1' : '0'); syncOpts(); };
 $('#optHidden').onclick = () => { S.showHidden = !S.showHidden; lsSet('bv.hidden', S.showHidden ? '1' : '0'); syncOpts(); };
 $('#optEco').onclick = async () => {
   S.eco = !S.eco; lsSet('bv.eco', S.eco ? '1' : '0'); syncOpts();
