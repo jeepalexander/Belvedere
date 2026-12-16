@@ -391,7 +391,7 @@ const srv = http.createServer((q, r) => {
     ok(await p.evaluate(() => __bv.trackInfo && __bv.trackInfo.on === false && __bv.trackInfo.off > 60), 'flèche de suivi quand le sommet est hors champ');
     await p.screenshot({ path: (process.env.BV_SHOTS || os.tmpdir()) + '/track.png' });
     await p.evaluate(() => { const t = __bvx.trackTarget(); __bv.demoHeading = t.az; __bv.manYaw = 0; }); await p.waitForTimeout(600);
-    ok(await p.evaluate(() => __bv.trackInfo && __bv.trackInfo.on === true), 'cercle de suivi quand le sommet est dans la vue');
+    ok(await p.evaluate(() => __bv.trackInfo && __bv.trackInfo.on === true && __bv.trackInfo.arrow === true), 'cercle de suivi quand le sommet est dans la vue, et la flèche reste affichée au-dessus');
     await p.evaluate(() => { __bv.track = null; });
     await p.evaluate(() => { __bvx.openPeak(__bv.vis.find(v => v.name === 'Aiguille Rouge')); });
     ok(await p.evaluate(() => /Refuge de l'Aube/.test(document.querySelector('#pkInfo').textContent)), 'refuge proche indiqué sur la fiche');
