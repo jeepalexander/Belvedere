@@ -253,6 +253,9 @@ progress{width:100%;max-width:420px}
 #markName{width:100%;max-width:420px;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.08);color:#fff;font-size:16px}
 #markList li{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 #markList .mkDel{margin-left:auto;padding:6px 12px;font-size:13px}
+#markList .mkGo{flex:1;min-width:0;text-align:left;background:none;border:0;color:inherit;font:inherit;padding:4px 2px;cursor:pointer;border-radius:8px}
+#markList .mkGo.on{color:#ffd98a}
+#markList .mkGo .mkOn{margin-left:8px;padding:1px 8px;border-radius:10px;background:#ffd98a;color:#1a1a1a;font-size:12px;font-weight:700}
 #tvPlace{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 136px);max-width:420px;margin:0 auto;border-radius:16px;padding:8px 10px;display:flex;align-items:center;gap:8px;font-size:13px}
 #tvPlace[hidden]{display:none}
 #tvPlace span{flex:1}
@@ -444,8 +447,8 @@ progress{width:100%;max-width:420px}
   <div class="row"><button class="btn pri" id="pkTrack">Suivre ce sommet</button><button class="btn" id="pkSeen">D'où le voit-on ?</button></div>
   <div class="row"><button class="btn" id="pkShare">Montrer au groupe</button><button class="btn" id="pkSay">Écouter</button><button class="btn" id="pkClose">Fermer</button></div>
 </div>
-<div id="markPanel" class="sheet" style="z-index:8" role="dialog" aria-label="Repères à retrouver" hidden>
-  <h2>Repères à retrouver</h2>
+<div id="markPanel" class="sheet" style="z-index:8" role="dialog" aria-label="Enregistrer un repère" hidden>
+  <h2>Enregistrer un repère</h2>
   <p id="markWhere" style="max-width:420px;font-size:14px;text-align:center;margin:0 0 4px"></p>
   <div class="row" id="markKinds"></div>
   <div class="row"><input type="text" id="markName" maxlength="40" aria-label="Nom du repère"></div>
