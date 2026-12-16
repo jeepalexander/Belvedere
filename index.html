@@ -95,6 +95,16 @@ button{font:inherit;color:inherit;cursor:pointer}
 #start h1{margin:0;font-size:34px;letter-spacing:.02em}
 #start p{margin:0;max-width:330px;font-size:15px;line-height:1.45;opacity:.92}
 #start .btn{min-width:240px}
+@media (orientation:portrait){#start{justify-content:flex-end;padding-bottom:calc(env(safe-area-inset-bottom) + 9vh)}}
+#startCard{position:relative;display:flex;flex-direction:column;align-items:center;gap:12px;width:min(254px,100%);box-sizing:border-box;padding:22px 20px 20px;border-radius:30px;box-shadow:0 12px 34px rgba(4,10,20,.32);text-shadow:0 1px 4px rgba(0,0,0,.35)}
+#startCard>*{position:relative}
+#startCard::before{content:"";position:absolute;inset:0;border-radius:inherit;box-sizing:border-box;background:linear-gradient(160deg,rgba(255,255,255,.26),rgba(255,255,255,.08) 55%,rgba(255,255,255,.14));border:1px solid rgba(255,255,255,.38);box-shadow:inset 0 1px 0 rgba(255,255,255,.45);backdrop-filter:blur(16px) saturate(1.25);-webkit-backdrop-filter:blur(16px) saturate(1.25);--trou:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='214' height='38'%3E%3Crect width='212' height='38' rx='14'/%3E%3C/svg%3E");-webkit-mask:linear-gradient(#000 0 0),var(--trou) center bottom 20px/214px 38px no-repeat;-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) exclude,var(--trou) center bottom 20px/214px 38px no-repeat}
+#startCard h1 img{display:block;width:214px;height:auto;filter:drop-shadow(0 1px 4px rgba(0,0,0,.35))}
+#start #startCard p{font-size:13px;line-height:1.4;max-width:214px}
+#startBtns{display:flex;flex-direction:column;gap:10px;width:100%;margin-top:4px}
+#start #startBtns .btn{min-width:0;width:100%}
+#start #quitBtn{box-sizing:border-box;width:100%;height:38px;min-height:38px;margin-top:2px;background:transparent}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){#startCard::before{background:rgba(20,34,54,.72)}}
 #start .btn.ghost{min-width:0;padding:8px 22px;min-height:38px;background:rgba(8,14,24,.35);border-color:rgba(255,255,255,.45);font-size:14px}
 #msg{min-height:20px;font-size:13px;color:#ffe3a3;max-width:330px}
 #dataPanel p,#gpxPanel p{max-width:420px;font-size:14px;line-height:1.45}
@@ -234,9 +244,9 @@ progress{width:100%;max-width:420px}
 #guidePanel .row{grid-column:2}
 #guideList{grid-column:2;grid-row:3;align-self:stretch;max-width:none}
 #guideFoot{grid-column:2;grid-row:4;max-width:none}
-#start{display:grid;grid-template-columns:auto auto;justify-content:center;align-content:end;gap:10px 14px;padding-bottom:calc(env(safe-area-inset-bottom) + 14px);background:linear-gradient(to top,rgba(8,14,24,.8),rgba(8,14,24,0) 62%),url(accueil.webp) 75% 0/cover no-repeat,linear-gradient(#10233d,#2f5a88 55%,#d7a27c);background-color:#10233d}
+#start{align-items:flex-start;justify-content:center;gap:10px;padding:12px calc(env(safe-area-inset-right) + 24px) calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 28px);background:url(accueil.webp) 75% 0/cover no-repeat,linear-gradient(#10233d,#2f5a88 55%,#d7a27c);background-color:#10233d}
 #start>*{grid-column:1/-1;justify-self:center}
-#start .btn{grid-column:auto;min-width:220px}#goBtn{justify-self:end!important}#demoBtn{justify-self:start!important}#start #msg:empty{display:none}#start #startUpd,#start #quitBtn{grid-column:1/-1;justify-self:center!important}
+#start #msg:empty{display:none}#start>#shareNote,#start>#msg,#start>#startUpd{width:254px;max-width:254px;box-sizing:border-box}#start #ver{position:absolute;right:calc(env(safe-area-inset-right) + 14px);bottom:calc(env(safe-area-inset-bottom) + 10px)}
 #topView .tvSc{bottom:calc(env(safe-area-inset-bottom) + 12px)}
 #tvBack{left:auto;transform:none;right:calc(env(safe-area-inset-right) + 70px);bottom:calc(env(safe-area-inset-bottom) + 12px)}
 #topView #tvSeenInfo{bottom:calc(env(safe-area-inset-bottom) + 14px);left:150px;transform:none;max-width:calc(100% - 430px)}
@@ -246,6 +256,7 @@ progress{width:100%;max-width:420px}
 #topView .tvN{top:calc(env(safe-area-inset-top) + 12px);left:calc(env(safe-area-inset-left) + 12px)}
 #start p{max-width:560px}
 }
+@media (orientation:landscape) and (max-height:370px){#start{padding-top:4px;padding-bottom:4px}#startCard{gap:8px;padding-top:14px}#startBtns{gap:8px;margin-top:2px}}
 </style>
 </head>
 <body>
@@ -461,14 +472,18 @@ progress{width:100%;max-width:420px}
 </div>
 
 <div id="start">
-  <h1>Belvédère</h1>
-  <p>Lève ton téléphone vers les montagnes : la ligne de crête et le nom des sommets s'affichent sur l'image de la caméra.</p>
+  <div id="startCard">
+    <h1><img src="logo-accueil.svg" alt="CimeAvue" width="250" height="60"></h1>
+    <p>Lève ton téléphone vers les montagnes : la ligne de crête et le nom des sommets s'affichent sur l'image de la caméra.</p>
+    <div id="startBtns">
+      <button class="btn pri" id="goBtn">Commencer</button>
+      <button class="btn" id="demoBtn">Démonstration</button>
+    </div>
+    <button class="btn ghost" id="quitBtn">Quitter</button>
+  </div>
   <div id="shareNote" class="glass" hidden></div>
-  <button class="btn pri" id="goBtn">Commencer</button>
-  <button class="btn" id="demoBtn">Voir la démo (sans caméra)</button>
   <button class="btn" id="startUpd" hidden></button>
   <div id="msg" role="status"></div>
-  <button class="btn ghost" id="quitBtn">Quitter</button>
   <div id="ver"></div>
 </div>
 

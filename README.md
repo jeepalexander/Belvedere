@@ -13,7 +13,7 @@ Le navigateur n'autorise caméra, GPS et boussole que sur une page en **HTTPS**.
 - Test rapide : lancer `npx serve` dans le dossier puis l'exposer en HTTPS (par exemple avec `cloudflared tunnel --url http://localhost:3000`).
 
 Ouvrir ensuite l'adresse sur le téléphone, appuyer sur « Commencer », puis « Ajouter à l'écran d'accueil » pour l'installer et l'utiliser hors ligne.
-`?demo=1` ou le bouton « Voir la démo » lance un relief fictif sans caméra, utile pour voir le principe sur un ordinateur.
+`?demo=1` ou le bouton « Démonstration » lance un relief fictif sans caméra, utile pour voir le principe sur un ordinateur.
 
 ## Ce qui est en place
 
