@@ -206,8 +206,10 @@ progress{width:100%;max-width:420px}
 #guidePanel{overflow:hidden;background:#060a12} /* fond plein : l'image de la caméra ne se voit plus derrière la boussole */
 #guidePanel>*{flex:none}
 #guidePanel h2{margin:0 0 6px}
-#guideInfo{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:0 0 8px}
-#guideInfo .chip{border:0;color:inherit;font:inherit;font-size:13px}
+/* boussole : cap en grand dans son axe, état du gyroscope dessous */
+#guideDial{display:flex;flex-direction:column;align-items:center;width:100%;max-width:420px}
+#chipPos{font:700 30px system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.5px;margin:0 0 4px;text-align:center}
+#guideDial #chipAuto{border:0;color:inherit;font:inherit;font-size:13px;margin:6px 0 2px}
 #loadNote[hidden]{display:none}
 #guidePlan{max-width:min(420px,44vh)}
 #guidePanel .row{margin:6px 0}
@@ -305,13 +307,14 @@ progress{width:100%;max-width:420px}
 #gpxProf{left:calc(env(safe-area-inset-left) + 12px);right:var(--side);bottom:calc(env(safe-area-inset-bottom) + 32px)}
 #coupe{max-height:calc(100% - 10px);overflow-y:auto}
 .sheet{padding-left:calc(env(safe-area-inset-left) + 16px);padding-right:calc(env(safe-area-inset-right) + 16px)}
-#guidePanel:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto;gap:0 18px;align-items:start;justify-items:center}
+#guidePanel:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;gap:0 18px;align-items:start;justify-items:center}
 #guidePanel h2{grid-column:2;grid-row:1}
-#guidePlan{grid-column:1;grid-row:1/-1;align-self:center;width:auto;height:min(420px,calc(100vh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));max-width:none}
+#guideDial{grid-column:1;grid-row:1/-1;align-self:center;width:auto;max-width:none}
+#guidePlan{width:auto;height:min(420px,calc(100vh - 120px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));max-width:none}
+#chipPos{font-size:24px;margin:0}
 #guidePanel .row{grid-column:2}
-#guideInfo{grid-column:2;grid-row:2}
-#guideList{grid-column:2;grid-row:4;align-self:stretch;max-width:none}
-#guideFoot{grid-column:2;grid-row:5;max-width:none}
+#guideList{grid-column:2;grid-row:3;align-self:stretch;max-width:none}
+#guideFoot{grid-column:2;grid-row:4;max-width:none}
 #start{align-items:flex-start;justify-content:center;gap:10px;padding:12px calc(env(safe-area-inset-right) + 24px) calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 28px);background:url(accueil.webp) 75% 0/cover no-repeat,linear-gradient(#10233d,#2f5a88 55%,#d7a27c);background-color:#10233d}
 #start>*{grid-column:1/-1;justify-self:center}
 #start #msg:empty{display:none}#start>#shareNote,#start>#msg,#start>#startUpd{width:254px;max-width:254px;box-sizing:border-box}#start #ver{position:absolute;right:calc(env(safe-area-inset-right) + 14px);bottom:calc(env(safe-area-inset-bottom) + 10px)}
@@ -488,12 +491,12 @@ progress{width:100%;max-width:420px}
 </div>
 <div id="guidePanel" class="sheet" hidden>
   <h2>Mode guide</h2>
-  <div id="guideInfo">
+  <div id="guideDial">
+    <div id="chipPos" aria-live="off">—</div>
+    <canvas id="guidePlan" width="720" height="720"></canvas>
     <button class="chip glass" id="chipAuto" aria-label="Fiabilité de la crête"><span class="dot" id="dotAuto"></span><span id="txtAuto">Recalage auto</span></button>
-    <div class="chip glass" id="chipPos">—</div>
   </div>
-  <canvas id="guidePlan" width="720" height="720"></canvas>
-  <div class="row"><button class="btn sel" id="gSortD">Distance ↑</button><button class="btn" id="gSortA">Altitude ↓</button></div>
+  <div class="row"><button class="btn sel" id="gSort" aria-label="Trier les sommets : le plus proche d'abord">Plus proche</button></div>
   <ul id="guideList"></ul>
   <div class="row" id="guideFoot"><button class="btn" id="guideMark">Repères</button><button class="btn" id="closeGuide">Fermer</button></div>
 </div>

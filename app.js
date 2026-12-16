@@ -799,7 +799,7 @@ setInterval(() => {
   if (!S.locked) { const d = S.manYaw + S.autoYaw, f = x => (x >= 0 ? '+' : '−') + Math.abs(x).toLocaleString('fr-FR', { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + '°'; $('#offVal').textContent = `Décalage du cap ${f(d)}`; }
   const h = Math.round(((Math.atan2(S.basis.f[0], S.basis.f[1]) / D2R + (S.manYaw + S.autoYaw + S.iosYaw) + (S.front ? 180 : 0)) + 720) % 360);
   const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
-  $('#chipPos').textContent = S.lat == null ? 'Recherche GPS…' : `Cap ${h}° ${dirs[Math.round(h / 45) % 8]} · ${Math.round(S.h0 || 0).toLocaleString('fr-FR')} m`;
+  $('#chipPos').textContent = S.lat == null ? 'Recherche GPS…' : `Cap ${h}° ${dirs[Math.round(h / 45) % 8]}`;
 }, 250);
 
 /* ---------- capteurs ---------- */
@@ -853,7 +853,7 @@ async function onPosition(first) {
 }
 function hasNearbyPeaks() { for (const p of S.peaks.values()) if (approxDist(p, S) < 30000) return true; return false; }
 // messages de chargement : la pastille de cap est dans la page boussole, une note les montre sur la vue le temps du chargement
-function setChip(t) { $('#chipPos').textContent = t; const n = $('#loadNote'); n.textContent = t; n.hidden = false; clearTimeout(setChip.t); setChip.t = setTimeout(() => { n.hidden = true; }, 4000); }
+function setChip(t) { const n = $('#loadNote'); n.textContent = t; n.hidden = false; clearTimeout(setChip.t); setChip.t = setTimeout(() => { n.hidden = true; }, 4000); }
 
 /* ---------- cadenas, recalage manuel ---------- */
 let bvLockCloseT = 0;
@@ -2695,8 +2695,8 @@ bvSetTgl($('#sunShow'), S.showSun);
 $('#sunShow').onclick = () => { S.showSun = !S.showSun; lsSet('bv.sun', S.showSun ? '1' : '0'); bvSetTgl($('#sunShow'), S.showSun); S.sunAt = S.showSun ? sunDateTime() : null; };
 
 /* ---------- mode guide ---------- */
-let guideSort = 'd', guideSel = null;
-const BV_GUIDE_ASC = { d: true, a: false }; // sens de chaque tri : true = du plus petit au plus grand
+let guideSort = 'd', guideSel = null; // un seul bouton : le plus proche (distance) ou le plus haut (altitude)
+const BV_GUIDE_ASC = { d: true, a: false };
 // numéros fixes (ordre des distances) : changer de tri ne fait que réordonner la liste
 function guideItems() {
   const base = S.vis.slice(0, 40).concat(S.hid, S.markVis).sort((a, b) => a.d - b.d);
@@ -2766,6 +2766,11 @@ function drawGuidePlan(items) {
       c.restore();
     }
   }
+  { // petite flèche rouge vers le nord, au bord de la boussole
+    const t = -h * D2R, ux = Math.sin(t), uy = -Math.cos(t), px = -uy, py = ux, r1 = C - 52, r0 = C - 82;
+    c.fillStyle = '#ff3b30'; c.strokeStyle = 'rgba(8,20,36,.8)'; c.lineWidth = 3; c.beginPath();
+    c.moveTo(C + ux * r1, C + uy * r1); c.lineTo(C + ux * r0 + px * 13, C + uy * r0 + py * 13); c.lineTo(C + ux * (r0 + 7), C + uy * (r0 + 7)); c.lineTo(C + ux * r0 - px * 13, C + uy * r0 - py * 13); c.closePath(); c.stroke(); c.fill();
+  }
   c.fillStyle = '#fff'; c.beginPath(); c.arc(C, C, 6, 0, 7); c.fill();
   const sel = items.find(p => p.key === guideSel);
   for (const p of items.filter(p => p !== sel).concat(sel ? [sel] : [])) { // le point choisi est dessiné en dernier, par-dessus
@@ -2792,11 +2797,8 @@ function openGuide() {
     ul.append(li);
   });
   $('#guidePanel').hidden = false;
-  for (const [id, k, t] of BV_GUIDE_BTNS) {
-    const on = guideSort === k; $(id).classList.toggle('sel', on);
-    $(id).textContent = t + ' ' + (BV_GUIDE_ASC[k] ? '↑' : '↓');
-    $(id).setAttribute('aria-label', `Trier par ${t.toLowerCase()}, ${BV_GUIDE_ASC[k] ? 'du plus petit au plus grand' : 'du plus grand au plus petit'}`);
-  }
+  $('#gSort').textContent = guideSort === 'd' ? 'Plus proche' : 'Plus haut';
+  $('#gSort').setAttribute('aria-label', guideSort === 'd' ? 'Trier les sommets : le plus proche d\'abord' : 'Trier les sommets : le plus haut d\'abord');
 }
 // panneau des repères : poser (ta position, ou le centre de la vue de haut), nommer, retirer
 let markAt = null, markKind = 'car';
@@ -2836,9 +2838,8 @@ $('#guideMark').onclick = () => openMarks();
 $('#tvMark').onclick = () => { TV.place = !TV.place; $('#tvPlace').hidden = !TV.place; drawTop(); };
 $('#tvPlaceNo').onclick = () => { TV.place = false; $('#tvPlace').hidden = true; drawTop(); };
 $('#tvPlaceOk').onclick = () => { const [la, lo] = tvLL(TV.cx, TV.cy); TV.place = false; $('#tvPlace').hidden = true; openMarks({ lat: la, lon: lo }); };
-const BV_GUIDE_BTNS = [['#gSortD', 'd', 'Distance'], ['#gSortA', 'a', 'Altitude']];
 $('#guideBtn').onclick = () => { guideSel = null; openGuide(); }; $('#closeGuide').onclick = () => { $('#guidePanel').hidden = true; };
-for (const [id, k] of BV_GUIDE_BTNS) $(id).onclick = () => { if (guideSort === k) BV_GUIDE_ASC[k] = !BV_GUIDE_ASC[k]; else guideSort = k; openGuide(); }; // retoucher le tri choisi inverse le sens
+$('#gSort').onclick = () => { guideSort = guideSort === 'd' ? 'a' : 'd'; openGuide(); }; // bascule : le plus proche ↔ le plus haut
 
 /* ---------- options d'affichage et mode sobre ---------- */
 function syncOpts() {
