@@ -1296,6 +1296,7 @@ function parseGpx(txt) {
 function setGpx(txt, save) {
   const pts = parseGpx(txt);
   if (pts.length < 2) throw new Error('Aucun point de tracé trouvé dans ce fichier');
+  if (save) b3Free(); // un seul tracé : la vue 3D du précédent est oubliée (son cache est remplacé au téléchargement)
   S.gpxPts = pts; S.gpxName = pts.name || ''; S.gpxLog = []; S.showGpx = true; $('#gpxBtn').classList.add('on');
   if (save) { lsSet('bv.gpx', txt); lsSet('bv.gpxOn', '1'); }
   if (S.prof) computeGpx();
@@ -1332,7 +1333,7 @@ $('#gpxIn').onchange = async e => {
   try { setGpx(await f.text(), true); } catch (err) { $('#gpxMsg').textContent = err.message; return; }
   gpxOffline();
 };
-$('#clrGpx').onclick = () => { $('#gpxMsg').textContent = ''; $('#topView').hidden = true; S.gpxPts = null; S.gpxProj = null; S.gpxProf = null; S.gpxLog = []; S.gpxBelv = null; BV_BELV.key = ''; S.showGpx = false; lsSet('bv.gpx', ''); refreshGpxPanel(); };
+$('#clrGpx').onclick = () => { $('#gpxMsg').textContent = ''; $('#topView').hidden = true; closeB3(); b3Forget(); S.gpxPts = null; S.gpxProj = null; S.gpxProf = null; S.gpxLog = []; S.gpxBelv = null; BV_BELV.key = ''; S.showGpx = false; lsSet('bv.gpx', ''); refreshGpxPanel(); };
 function gpxBox() {
   let a = 90, b = -90, c = 180, d = -180;
   for (const p of S.gpxPts) { a = Math.min(a, p.lat); b = Math.max(b, p.lat); c = Math.min(c, p.lon); d = Math.max(d, p.lon); }
@@ -1353,6 +1354,8 @@ async function gpxOffline() {
     if (km < 150) await fetchPeaks(cl, (bx.c + bx.d) / 2, km);
   }, { prog: $('#gprog'), msg: $('#gpxMsg') });
   $('#dlGpx').hidden = ok || !S.gpxPts;
+  // vue 3D : photo aérienne et relief fin, téléchargés une fois avec le reste
+  if (ok && S.gpxPts) await b3Download({ prog: $('#gprog'), msg: $('#gpxMsg') });
 }
 async function runDownload(r, peaksJob, ui) {
   ui = ui || { prog: $('#prog'), msg: $('#dataMsg') };
@@ -1593,7 +1596,7 @@ function drawTop() {
 function openTop(seenPeak) {
   TV.seen = null;
   if (!S.gpxPts && !seenPeak) return;
-  $('#gpxPanel').hidden = true; $('#topView').hidden = false;
+  $('#gpxPanel').hidden = true; $('#topView').hidden = false; if (typeof closeB3 === 'function') closeB3();
   const p = S.gpxPts ? S.gpxPts[0] : seenPeak; TV.ref = { lat: p.lat, lon: p.lon };
   if (seenPeak) setSeen(seenPeak); TV.imgAt = null; TV.th = TV.rot && S.started ? planHeading() : 0;
   tvFit(); drawTop();
@@ -1658,7 +1661,7 @@ function drawSeen(c, W, H) {
 }
 $('#tvSeenX').onclick = () => { TV.seen = null; if (!S.gpxPts) closeTop(); else drawTop(); };
 $('#pkSeen').onclick = () => { const q = sheetPeak && bvPoint(sheetPeak.key); if (!q) return; $('#peakSheet').hidden = true; closeCoupe(); openTop(q); };
-$('#gpTop').onclick = () => openTop(); $('#gpxTopBtn').onclick = () => openTop(); $('#tvBack').onclick = closeTop;
+$('#gpTop').onclick = () => openTop(); $('#tvBack').onclick = closeTop;
 const tvZoom = (f, sx, sy) => { // zoom autour d'un point de l'écran (le centre par défaut)
   const [W, H] = tvSize(); if (sx == null) { sx = W / 2; sy = H / 2; }
   const [vx, vy] = tvVec(sx - W / 2, sy - H / 2), x = TV.cx + vx, y = TV.cy + vy;
@@ -2953,7 +2956,7 @@ $('#goBtn').onclick = () => begin(false);
 // CloseWatcher (Chrome 120+) reçoit la touche retour sans ajouter d'entrée à l'historique : c'est important, car Chrome ne laisse
 // window.close() fermer l'app que si son historique n'a qu'une entrée (0.7.11 : « Quitter » ne marchait plus après un aller-retour).
 // Sans CloseWatcher (Safari, Firefox), on garde une entrée d'historique pour la vue.
-const BV_PANELS = ['#news', '#qrPanel', '#markPanel', '#peakSheet', '#coupe', '#sheet', '#album', '#sunDay', '#sunPanel', '#guidePanel', '#relPanel', '#dataPanel', '#gpxPanel', '#topView'];
+const BV_PANELS = ['#news', '#qrPanel', '#markPanel', '#peakSheet', '#coupe', '#sheet', '#album', '#sunDay', '#sunPanel', '#guidePanel', '#relPanel', '#dataPanel', '#gpxPanel', '#b3Opts', '#b3View', '#topView'];
 let bvWatch = null;
 function bvPushView() {
   if (typeof CloseWatcher === 'function') {
@@ -3113,6 +3116,432 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   });
 }
 if (qs.get('demo') === '1') begin(true);
-window.__bv = S; window.__bvx = { setZoom, showGpsBar, AS, sunPath, basisFromOri, screenBasis, projector, bodyAt, dayEvents, reliability, guideItems, planHeading, openPeak, trackTarget, overpassQuery, setGpx, sunState, gpxSun, drawGpxProf, seesPeak, belvAhead, seenAt, setSeen, computePoi, addPeaks, sayText, aimedPeak, computeMarks, openMarks, planetRaDec, nightEvents, solsticeAt, sunDayStats, bvMoonPhase, skyDark, galEq, QR, bvShareUrl, openShare, refreshGpxPanel, TV, openTop, elev: (a, b) => DEM.get(a, b) }; window.__bvCompute = computeSkyline;
+/* ---------- tracé en 3D : bloc de relief incliné, photo aérienne IGN, tracé en pointillés, socle découpé ---------- */
+// Un seul tracé : à l'import, on télécharge une fois la photo aérienne (IGN, Licence Ouverte) et un relief plus fin autour de lui,
+// rangés dans le cache « belvedere-trace3d » (vidé quand le tracé change ou est supprimé). Rien n'est envoyé ailleurs.
+// Le bloc est un carré Web Mercator autour du tracé (u, v de 0 à 1 sur le monde) : c'est la grille des tuiles, donc la photo tombe juste.
+const B3 = { gl: null, open: false, built: null, az: 200, el: 40, dist: 3.4, tx: 0, tz: 0, ptr: new Map(), pinch: null, need: false, job: 0, drawAt: 0, belvKey: '' };
+const B3_CACHE = 'belvedere-trace3d', B3_TEX = 4096, B3_N = 241, B3_EQ = 40075016.7;
+const B3_OPT_DEF = { views: true, marks: true, me: true, time: true, night: true, peaks: true };
+B3.opt = (() => { try { return Object.assign({}, B3_OPT_DEF, JSON.parse(lsGet('bv.b3opt') || '{}')); } catch (e) { return Object.assign({}, B3_OPT_DEF); } })();
+const b3U = lon => (lon + 180) / 360;
+const b3V = lat => { const s = Math.sin(lat * D2R); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
+const b3Lat = v => Math.atan(Math.sinh(Math.PI * (1 - 2 * v))) / D2R;
+const b3Lon = u => u * 360 - 180;
+const b3Ortho = (z, x, y) => `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&TILEMATRIXSET=PM&TILEMATRIX=${z}&TILEROW=${y}&TILECOL=${x}&FORMAT=image/jpeg`;
+const b3Dem = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+// cadrage du bloc : carré autour du tracé (marge 30 %, au moins 1,5 km de côté), zoom de la photo choisi pour tenir dans 4096 px
+function b3Frame() {
+  const pts = S.gpxPts; let u0 = 1, u1 = 0, v0 = 1, v1 = 0;
+  for (const p of pts) { const u = b3U(p.lon), v = b3V(p.lat); u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+  const lat = b3Lat((v0 + v1) / 2), mpu = B3_EQ * Math.cos(lat * D2R); // mètres au sol par unité u ou v
+  const side = Math.max((u1 - u0) * 1.3, (v1 - v0) * 1.3, 1500 / mpu), cu = (u0 + u1) / 2, cv = (v0 + v1) / 2;
+  const zo = Math.max(10, Math.min(17, Math.floor(Math.log2(B3_TEX / (256 * side))))), zd = Math.max(8, Math.min(14, Math.floor(Math.log2(600 / (256 * side)))));
+  const key = [pts.length, pts[0].lat.toFixed(5), pts[0].lon.toFixed(5), pts[pts.length - 1].lat.toFixed(5), pts[pts.length - 1].lon.toFixed(5)].join('|');
+  return { u0: cu - side / 2, v0: cv - side / 2, side, lat, mpu, zo, zd, key };
+}
+function b3Tiles(f, z) {
+  const n = 2 ** z, out = [];
+  for (let x = Math.floor(f.u0 * n); x <= Math.floor((f.u0 + f.side) * n); x++) for (let y = Math.floor(f.v0 * n); y <= Math.floor((f.v0 + f.side) * n); y++) out.push([x, y]);
+  return out;
+}
+async function b3Get(c, url, net) {
+  if (c) { const m = await c.match(url); if (m) return m.blob(); }
+  if (!net) return null;
+  const r = await fetch(url, { mode: 'cors' });
+  if (!r.ok) return null;
+  if (c) { try { await c.put(url, r.clone()); } catch (e) {} }
+  return r.blob();
+}
+// téléchargement unique, à l'import du tracé (et à l'ouverture de la vue 3D s'il manque quelque chose)
+async function b3Download(ui) {
+  if (S.demo || !S.gpxPts) return false;
+  const f = b3Frame(), meta = b3Meta();
+  if (meta && meta.key === f.key && !meta.fail) return true;
+  let c = null;
+  try { if (!meta || meta.key !== f.key) await caches.delete(B3_CACHE); c = await caches.open(B3_CACHE); } catch (e) { c = null; }
+  const jobs = [...b3Tiles(f, f.zo).map(([x, y]) => b3Ortho(f.zo, x, y)), ...b3Tiles(f, f.zd).map(([x, y]) => b3Dem(f.zd, x, y))];
+  let done = 0, fail = 0, bytes = 0;
+  if (ui) { ui.prog.hidden = false; ui.prog.max = jobs.length; ui.prog.value = 0; ui.msg.textContent = 'Photo aérienne et relief fin pour la vue 3D…'; }
+  const todo = jobs.slice();
+  const worker = async () => {
+    while (todo.length) {
+      const u = todo.pop();
+      try { const b = await b3Get(c, u, true); if (b) bytes += b.size; else fail++; } catch (e) { fail++; }
+      done++; if (ui) ui.prog.value = done;
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+  lsSet('bv.b3', JSON.stringify({ key: f.key, n: jobs.length, fail, mo: Math.round(bytes / 1e5) / 10 }));
+  if (ui) { ui.prog.hidden = true; ui.msg.textContent = fail ? `Vue 3D : ${fail} image(s) manquante(s) (hors France ou réseau) ; le relief ombré les remplace.` : `Données et vue 3D prêtes pour le mode hors ligne (photo aérienne : ${(Math.round(bytes / 1e5) / 10).toString().replace('.', ',')} Mo).`; }
+  return !fail;
+}
+function b3Meta() { try { return JSON.parse(lsGet('bv.b3') || 'null'); } catch (e) { return null; } }
+async function b3Forget() { lsSet('bv.b3', ''); try { await caches.delete(B3_CACHE); } catch (e) {} b3Free(); }
+
+/* construction : relief fin (ou relief en mémoire, ou relief de la démo), photo (ou teinte d'altitude ombrée si elle manque) */
+async function b3Build() {
+  const f = b3Frame(), N = B3_N, net = navigator.onLine !== false;
+  let c = null; try { c = await caches.open(B3_CACHE); } catch (e) {}
+  // relief : tuiles Terrarium décodées à leur taille (jamais redimensionnées avant décodage : les canaux mélangés font des marches)
+  const H = new Float32Array(N * N), nd = 2 ** f.zd, tl = b3Tiles(f, f.zd), dem = new Map();
+  if (!S.demo) await Promise.all(tl.map(async ([x, y]) => {
+    try {
+      const b = await b3Get(c, b3Dem(f.zd, x, y), net); if (!b) return;
+      const bm = await createImageBitmap(b), cv = document.createElement('canvas'); cv.width = cv.height = 256;
+      const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(bm, 0, 0);
+      const d = g.getImageData(0, 0, 256, 256).data, a = new Float32Array(65536);
+      for (let i = 0; i < 65536; i++) a[i] = d[4 * i] * 256 + d[4 * i + 1] + d[4 * i + 2] / 256 - 32768;
+      dem.set(x * 65536 + y, a);
+    } catch (e) {}
+  }));
+  const px = (gx, gy) => { const t = dem.get((gx >> 8) * 65536 + (gy >> 8)); return t ? t[(gy & 255) * 256 + (gx & 255)] : NaN; };
+  let lo = Infinity, hi = -Infinity, miss = 0;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const u = f.u0 + f.side * i / (N - 1), v = f.v0 + f.side * j / (N - 1);
+    let h;
+    if (S.demo) h = demoElev(b3Lat(v), b3Lon(u));
+    else {
+      const X = u * nd * 256 - 0.5, Y = v * nd * 256 - 0.5, x0 = Math.floor(X), y0 = Math.floor(Y), fx = X - x0, fy = Y - y0;
+      h = (px(x0, y0) * (1 - fx) + px(x0 + 1, y0) * fx) * (1 - fy) + (px(x0, y0 + 1) * (1 - fx) + px(x0 + 1, y0 + 1) * fx) * fy;
+      if (!isFinite(h)) { h = DEM.get(b3Lat(v), b3Lon(u)); if (!isFinite(h)) { h = NaN; miss++; } }
+    }
+    H[j * N + i] = h; if (isFinite(h)) { lo = Math.min(lo, h); hi = Math.max(hi, h); }
+  }
+  if (!isFinite(lo) || miss > N * N * 0.3) return { err: 'Relief pas encore téléchargé pour ce tracé : connecte-toi une fois pour préparer la vue 3D.' };
+  for (let i = 0; i < N * N; i++) if (!isFinite(H[i])) H[i] = lo;
+  // photo : fond = teinte d'altitude ombrée (là où la photo manque : hors France, démo, hors ligne), puis les tuiles IGN par-dessus
+  const sh = document.createElement('canvas'); sh.width = sh.height = N;
+  const sg = sh.getContext('2d'), im = sg.createImageData(N, N), cell = f.side * f.mpu / (N - 1);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const k = j * N + i, dx = (H[j * N + Math.min(N - 1, i + 1)] - H[j * N + Math.max(0, i - 1)]) / (2 * cell), dy = (H[Math.min(N - 1, j + 1) * N + i] - H[Math.max(0, j - 1) * N + i]) / (2 * cell);
+    const sl = Math.max(0.35, Math.min(1.25, 0.85 + (-dx * 0.7 - dy * 0.7) * 0.9)), t = tvTint(H[k]);
+    im.data[4 * k] = t[0] * sl; im.data[4 * k + 1] = t[1] * sl; im.data[4 * k + 2] = t[2] * sl; im.data[4 * k + 3] = 255;
+  }
+  sg.putImageData(im, 0, 0);
+  const no = 2 ** f.zo, T = Math.min(B3_TEX, Math.ceil(f.side * no * 256 / 256) * 256 || 1024), base = document.createElement('canvas');
+  base.width = base.height = T; const bg = base.getContext('2d'); bg.imageSmoothingEnabled = true; bg.drawImage(sh, 0, 0, T, T);
+  let photo = 0;
+  if (!S.demo) await Promise.all(b3Tiles(f, f.zo).map(async ([x, y]) => {
+    try {
+      const b = await b3Get(c, b3Ortho(f.zo, x, y), net); if (!b) return;
+      const bm = await createImageBitmap(b), s = T / (f.side * no);
+      bg.drawImage(bm, (x - f.u0 * no) * s, (y - f.v0 * no) * s, s + 0.6, s + 0.6); photo++;
+    } catch (e) {}
+  }));
+  // profil du tracé sur ce relief : distance, altitude, temps de marche (méthode des guides)
+  const hAt = (lat, lon) => { const i = (b3U(lon) - f.u0) / f.side * (N - 1), j = (b3V(lat) - f.v0) / f.side * (N - 1), a = Math.max(0, Math.min(N - 2, Math.floor(i))), b = Math.max(0, Math.min(N - 2, Math.floor(j))), fu = Math.min(1, Math.max(0, i - a)), fv = Math.min(1, Math.max(0, j - b)); return (H[b * N + a] * (1 - fu) + H[b * N + a + 1] * fu) * (1 - fv) + (H[(b + 1) * N + a] * (1 - fu) + H[(b + 1) * N + a + 1] * fu) * fv; };
+  const pts = S.gpxPts, n = pts.length, d = new Float64Array(n), e = new Float32Array(n), t = new Float64Array(n);
+  let up = 0, dn = 0, ref = null;
+  for (let i = 0; i < n; i++) {
+    e[i] = hAt(pts[i].lat, pts[i].lon);
+    if (i) { d[i] = d[i - 1] + approxDist(pts[i], pts[i - 1]); const dv = e[i] - e[i - 1]; t[i] = t[i - 1] + walkSec(d[i] - d[i - 1], Math.max(dv, 0), Math.max(-dv, 0)); }
+    if (ref == null) ref = e[i]; else if (e[i] - ref > 5) { up += e[i] - ref; ref = e[i]; } else if (ref - e[i] > 5) { dn += ref - e[i]; ref = e[i]; }
+  }
+  return { f, N, H, lo, hi, base, T, photo, tiles: b3Tiles(f, f.zo).length, hAt, prof: { d, e, t, up, dn } };
+}
+
+/* rendu WebGL : bloc texturé éclairé, parois du socle, ombre douce dessous */
+const B3_VS = `#version 300 es
+in vec3 p; in vec3 nm; in vec2 uv; uniform mat4 M; out vec2 vUv; out vec3 vN; out vec3 vP;
+void main(){ vUv = uv; vN = nm; vP = p; gl_Position = M * vec4(p, 1.0); }`;
+const B3_FS = `#version 300 es
+precision highp float; in vec2 vUv; in vec3 vN; in vec3 vP; uniform sampler2D T; uniform float top; out vec4 o;
+void main(){
+  vec3 L = normalize(vec3(-0.55, 0.75, -0.35)), N = normalize(vN);
+  if (vUv.x < -1.5) { float r = length(vP.xz) / 1.75; o = vec4(0.0, 0.0, 0.0, 0.5 * (1.0 - smoothstep(0.55, 1.0, r))); return; }
+  if (vUv.x < -0.5) { float k = clamp(vP.y / top, 0.0, 1.0); vec3 c = mix(vec3(0.10, 0.12, 0.15), vec3(0.27, 0.30, 0.34), k); o = vec4(c * (0.75 + 0.35 * abs(dot(N, normalize(vec3(-0.6, 0.0, 0.8))))), 1.0); return; }
+  vec3 c = texture(T, vUv).rgb; float l = 0.62 + 0.55 * max(dot(N, L), 0.0) + 0.1 * N.y;
+  o = vec4(c * l, 1.0);
+}`;
+function b3Mat(a, b) { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; }
+function b3Persp(fov, asp, n, f) { const t = 1 / Math.tan(fov / 2); return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]); }
+function b3Look(e, c) {
+  const z = [e[0] - c[0], e[1] - c[1], e[2] - c[2]], zl = Math.hypot(...z); z.forEach((v, i) => { z[i] = v / zl; });
+  const x = [z[2], 0, -z[0]], xl = Math.hypot(...x) || 1; x.forEach((v, i) => { x[i] = v / xl; });
+  const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+  return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -(x[0] * e[0] + x[1] * e[1] + x[2] * e[2]), -(y[0] * e[0] + y[1] * e[1] + y[2] * e[2]), -(z[0] * e[0] + z[1] * e[1] + z[2] * e[2]), 1]);
+}
+function b3Gl() {
+  if (B3.gl) return B3.gl;
+  const cv = $('#b3Gl'), gl = cv.getContext('webgl2', { antialias: true, alpha: true, preserveDrawingBuffer: true });
+  if (!gl) return null;
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
+  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, B3_VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, B3_FS)); gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
+  B3.gl = gl; B3.pr = pr; return gl;
+}
+// maillage : dessus (N × N), quatre parois du socle, ombre au sol ; y = altitude exagérée, x vers l'est, z vers le sud (bloc de -1 à 1)
+function b3Mesh(B) {
+  const gl = B3.gl, N = B.N, ex = 1.35, S1 = 2 / (B.f.side * B.f.mpu), base = B.lo - (B.hi - B.lo) * 0.18 - 40;
+  const Y = h => (h - base) * S1 * ex; B.Y = Y; B.ex = ex; B.S1 = S1; B.hbase = base;
+  const P = [], Nm = [], U = [], I = [];
+  const at = (i, j) => [i / (N - 1) * 2 - 1, Y(B.H[j * N + i]), j / (N - 1) * 2 - 1];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const p = at(i, j); P.push(...p); U.push(i / (N - 1), j / (N - 1));
+    const l = at(Math.max(0, i - 1), j), r = at(Math.min(N - 1, i + 1), j), u = at(i, Math.max(0, j - 1)), d = at(i, Math.min(N - 1, j + 1));
+    const ax = [r[0] - l[0], r[1] - l[1], 0], az = [0, d[1] - u[1], d[2] - u[2]], n = [ax[1] * az[2] - ax[2] * az[1], ax[2] * az[0] - ax[0] * az[2], ax[0] * az[1] - ax[1] * az[0]], nl = Math.hypot(...n);
+    Nm.push(-n[0] / nl, -n[1] / nl, -n[2] / nl);
+  }
+  for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) { const a = j * N + i; I.push(a, a + N, a + 1, a + 1, a + N, a + N + 1); }
+  B.top = Y(B.hi);
+  const W = [], WN = [], WU = [], WI = [];
+  const wall = (sel, nx, nz) => { const s = W.length / 3; for (let k = 0; k < N; k++) { const p = at(...sel(k)); W.push(p[0], p[1], p[2], p[0], 0, p[2]); WN.push(nx, 0, nz, nx, 0, nz); WU.push(-1, 0, -1, 0); if (k) { const a = s + (k - 1) * 2; WI.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } } };
+  wall(k => [k, 0], 0, -1); wall(k => [k, N - 1], 0, 1); wall(k => [0, k], -1, 0); wall(k => [N - 1, k], 1, 0);
+  const g0 = W.length / 3; W.push(-1.9, -0.002, -1.9, 1.9, -0.002, -1.9, -1.9, -0.002, 1.9, 1.9, -0.002, 1.9); WN.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0); WU.push(-2, 0, -2, 0, -2, 0, -2, 0); WI.push(g0, g0 + 2, g0 + 1, g0 + 1, g0 + 2, g0 + 3);
+  const vao = (p, nm, uv, idx) => {
+    const v = gl.createVertexArray(); gl.bindVertexArray(v);
+    const buf = (data, name, n) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW); const l = gl.getAttribLocation(B3.pr, name); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 0, 0); return b; };
+    const bs = [buf(p, 'p', 3), buf(nm, 'nm', 3), buf(uv, 'uv', 2)], ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(idx), gl.STATIC_DRAW);
+    gl.bindVertexArray(null); return { v, n: idx.length, bs: [...bs, ib] };
+  };
+  B.top3 = vao(P, Nm, U, I); B.wall3 = vao(W, WN, WU, WI); B.gnd = WI.length - 6;
+  B.tex = gl.createTexture();
+}
+// la photo et le tracé (pointillés blancs ombrés ; de nuit en violet) peints dans la texture
+function b3Paint(B) {
+  const gl = B3.gl, T = B.T, cv = B.paint || (B.paint = document.createElement('canvas')); cv.width = cv.height = T;
+  const g = cv.getContext('2d'); g.drawImage(B.base, 0, 0);
+  const xy = p => [(b3U(p.lon) - B.f.u0) / B.f.side * T, (b3V(p.lat) - B.f.v0) / B.f.side * T];
+  const pts = S.gpxPts.map(xy), lw = Math.max(5, T / 180);
+  g.lineJoin = g.lineCap = 'round';
+  const path = (a, b) => { g.beginPath(); for (let i = a; i <= b; i++) i === a ? g.moveTo(...pts[i]) : g.lineTo(...pts[i]); };
+  path(0, pts.length - 1); g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = lw * 1.9; g.stroke();
+  g.setLineDash([lw * 2.2, lw * 1.6]); g.strokeStyle = '#fff'; g.lineWidth = lw; g.stroke();
+  const ti = B.times;
+  if (B3.opt.night && ti) for (const [a, b] of ti.nightRuns) { path(a, b); g.strokeStyle = '#b3a6ff'; g.stroke(); }
+  g.setLineDash([]);
+  gl.bindTexture(gl.TEXTURE_2D, B.tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const an = gl.getExtension('EXT_texture_filter_anisotropic'); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+  B3.paintKey = b3PaintKey();
+}
+const b3PaintKey = () => [B3.opt.night, B3.built && B3.built.times && B3.built.times.key].join('|');
+// heures de passage et nuit : départ choisi dans le panneau du tracé (ou maintenant), rythme choisi (ou mesuré sur le terrain)
+function b3Times(B) {
+  const { d, t } = B.prof, n = d.length, dep = S.gpxDep || new Date(), meas = S.gpxProf && gpxMeasured(), fac = meas || BV_PACE[S.gpxPace] || 1;
+  const key = [Math.floor(dep / 60000), fac, n].join('|');
+  if (B.times && B.times.key === key) return B.times;
+  const at = i => new Date(dep.valueOf() + t[i] * fac * 1000), total = t[n - 1] * fac;
+  const night = new Uint8Array(n), stepT = total > 5400 ? 3600 : 1800, ticks = [];
+  let nextT = Math.ceil(dep / (stepT * 1000)) * stepT * 1000;
+  for (let i = 0; i < n; i++) {
+    const a = at(i); night[i] = AS.sunPos(a, S.gpxPts[i].lat, S.gpxPts[i].lon).alt < -0.27 ? 1 : 0;
+    if (a.valueOf() >= nextT && i > 0 && i < n - 1) { if (d[n - 1] - d[i] > d[n - 1] * 0.04 && d[i] > d[n - 1] * 0.04) ticks.push({ i, at: new Date(nextT) }); nextT += stepT * 1000; while (nextT <= a.valueOf()) nextT += stepT * 1000; }
+  }
+  const nightRuns = [], changes = []; let s = -1;
+  for (let i = 0; i < n; i++) {
+    if (night[i] && s < 0) s = i;
+    if (!night[i] && s >= 0) { nightRuns.push([Math.max(0, s - 1), i]); s = -1; }
+    if (i && night[i] !== night[i - 1]) changes.push({ i, night: !!night[i], at: at(i) });
+  }
+  if (s >= 0) nightRuns.push([Math.max(0, s - 1), n - 1]);
+  return (B.times = { key, dep, arr: at(n - 1), ticks, nightRuns, changes, night0: !!night[0], meas: !!meas });
+}
+function b3Free() {
+  const B = B3.built, gl = B3.gl; B3.built = null;
+  if (!B || !gl || !B.tex) return;
+  gl.deleteTexture(B.tex);
+  for (const m of [B.top3, B.wall3]) { gl.deleteVertexArray(m.v); m.bs.forEach(b => gl.deleteBuffer(b)); }
+}
+function b3Cam() {
+  const B = B3.built, cv = $('#b3Gl'), W = cv.clientWidth, H = cv.clientHeight;
+  const a = B3.az * D2R, e = B3.el * D2R, ty = B.top * 0.45, c = [B3.tx, ty, B3.tz];
+  const eye = [c[0] + Math.sin(a) * Math.cos(e) * B3.dist, c[1] + Math.sin(e) * B3.dist, c[2] - Math.cos(a) * Math.cos(e) * B3.dist];
+  // portrait : un peu plus de champ pour que le bloc tienne en largeur
+  const fov = (W < H ? 46 : 32) * D2R;
+  return { M: b3Mat(b3Persp(fov, W / H, 0.02, 60), b3Look(eye, c)), W, H, eye };
+}
+function b3Proj(C, x, y, z) {
+  const m = C.M, X = m[0] * x + m[4] * y + m[8] * z + m[12], Y = m[1] * x + m[5] * y + m[9] * z + m[13], Wc = m[3] * x + m[7] * y + m[11] * z + m[15];
+  if (Wc <= 0) return null;
+  return [(X / Wc * 0.5 + 0.5) * C.W, (0.5 - Y / Wc * 0.5) * C.H];
+}
+// un point du bloc est-il caché par le relief, vu de la caméra ?
+function b3Hidden(B, C, x, y, z) {
+  const N = B.N, [ex, ey, ez] = C.eye;
+  for (let k = 1; k < 40; k++) {
+    const s = k / 40, px = x + (ex - x) * s, py = y + (ey - y) * s, pz = z + (ez - z) * s;
+    if (px < -1 || px > 1 || pz < -1 || pz > 1) break;
+    const i = Math.round((px + 1) / 2 * (N - 1)), j = Math.round((pz + 1) / 2 * (N - 1));
+    if (B.Y(B.H[j * N + i]) > py + 0.004) return true;
+  }
+  return false;
+}
+function b3Draw() {
+  B3.need = false;
+  const B = B3.built, gl = B3.gl; if (!B || !gl || !B3.open) return;
+  const cv = $('#b3Gl'), dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  if (b3PaintKey() !== B3.paintKey) b3Paint(B);
+  const C = b3Cam();
+  gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.useProgram(B3.pr); gl.uniformMatrix4fv(gl.getUniformLocation(B3.pr, 'M'), false, C.M); gl.uniform1f(gl.getUniformLocation(B3.pr, 'top'), B.top);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, B.tex); gl.uniform1i(gl.getUniformLocation(B3.pr, 'T'), 0);
+  // ombre au sol d'abord (transparente, sans profondeur), puis le bloc
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
+  gl.bindVertexArray(B.wall3.v); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_INT, B.gnd * 4);
+  gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+  gl.drawElements(gl.TRIANGLES, B.gnd, gl.UNSIGNED_INT, 0);
+  gl.bindVertexArray(B.top3.v); gl.drawElements(gl.TRIANGLES, B.top3.n, gl.UNSIGNED_INT, 0);
+  gl.bindVertexArray(null);
+  b3Overlay(B, C, dpr);
+}
+// au-dessus du bloc : pastilles, heures, points de vue, repères, ta position, sommets (en 2D, toujours nets)
+function b3Overlay(B, C, dpr) {
+  const cv = $('#b3Ov'); cv.width = Math.round(C.W * dpr); cv.height = Math.round(C.H * dpr);
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, C.W, C.H);
+  const P3 = (lat, lon, lift) => { const x = (b3U(lon) - B.f.u0) / B.f.side * 2 - 1, z = (b3V(lat) - B.f.v0) / B.f.side * 2 - 1; if (x < -1 || x > 1 || z < -1 || z > 1) return null; const y = B.Y(B.hAt(lat, lon)) + (lift || 0); const s = b3Proj(C, x, y, z); return s && { s, hid: b3Hidden(B, C, x, y, z) }; };
+  const boxes = [], free = (x0, y0, x1, y1) => !boxes.some(b => x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1]);
+  const label = (txt, x, y, col, sub, alpha) => {
+    g.font = '600 14px system-ui,sans-serif'; const w = Math.max(g.measureText(txt).width, sub ? (g.font = '500 12px system-ui,sans-serif', g.measureText(sub).width) : 0);
+    for (const [ox, oy] of [[10, -4], [10, 14], [-w - 10, -4], [-w - 10, 14]]) {
+      const x0 = x + ox, y0 = y + oy - 14, y1 = y0 + (sub ? 32 : 18);
+      if (!free(x0 - 2, y0, x0 + w + 2, y1)) continue;
+      boxes.push([x0 - 2, y0, x0 + w + 2, y1]);
+      g.save(); g.globalAlpha = alpha || 1; g.shadowColor = 'rgba(0,0,0,.9)'; g.shadowBlur = 5; g.fillStyle = col || '#fff';
+      g.font = '600 14px system-ui,sans-serif'; g.fillText(txt, x0, y0 + 14);
+      if (sub) { g.font = '500 12px system-ui,sans-serif'; g.fillStyle = 'rgba(255,255,255,.9)'; g.fillText(sub, x0, y0 + 29); }
+      g.restore(); return true;
+    }
+    return false;
+  };
+  const drop = (x, y, col, r) => { g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 6; g.fillStyle = col; g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x - r * 0.2, y - r, x - r, y - r * 1.5, x - r, y - r * 2.5); g.arc(x, y - r * 2.5, r, Math.PI, 0); g.bezierCurveTo(x + r, y - r * 1.5, x + r * 0.2, y - r, x, y); g.fill(); g.shadowBlur = 0; g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y - r * 2.5, r * 0.38, 0, 7); g.fill(); g.restore(); boxes.push([x - r, y - r * 3.5, x + r, y]); };
+  const pts = S.gpxPts, n = pts.length, ti = (B3.opt.time || B3.opt.night) ? b3Times(B) : null, info = [];
+  // ta position
+  if (B3.opt.me && S.lat != null) {
+    const q = P3(S.lat, S.lon, 0.004);
+    if (q) { const [x, y] = q.s; g.save(); g.fillStyle = 'rgba(47,140,240,.25)'; g.beginPath(); g.arc(x, y, 16, 0, 7); g.fill(); g.fillStyle = '#2f8cf0'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); g.stroke(); g.restore(); boxes.push([x - 16, y - 16, x + 16, y + 16]); label('Toi', x + 4, y, '#9fd0ff'); }
+    else info.push('Tu es hors du bloc (' + km(approxDist(S, pts[0])) + ' du départ).');
+  }
+  // départ et arrivée (une seule pastille si la boucle revient au départ)
+  const loop = approxDist(pts[0], pts[n - 1]) < 120;
+  const a = P3(pts[0].lat, pts[0].lon), z = P3(pts[n - 1].lat, pts[n - 1].lon);
+  if (z && !loop) { drop(...z.s, '#3fbf4a', 11); label('Arrivée', z.s[0] + 4, z.s[1] - 26, '#fff', ti && B3.opt.time ? 'vers ' + hhmmF(ti.arr) : ''); }
+  if (a) { drop(...a.s, '#e0483e', 11); label(loop ? 'Départ et arrivée' : 'Départ', a.s[0] + 4, a.s[1] - 26, '#fff', ti && B3.opt.time ? hhmmF(ti.dep) + (loop ? ' → ' + hhmmF(ti.arr) : '') : ''); }
+  // heures de passage : un rond blanc sur le tracé à chaque heure (ou demi-heure)
+  if (ti && B3.opt.time) for (const k of ti.ticks) {
+    const q = P3(pts[k.i].lat, pts[k.i].lon, 0.003); if (!q || q.hid) continue;
+    const [x, y] = q.s; g.save(); g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.stroke(); g.fill(); g.restore();
+    label(hhmmF(k.at), x, y, '#ffe9a8');
+  }
+  // nuit : où elle tombe (ou se lève) sur le parcours
+  if (ti && B3.opt.night) {
+    for (const c of ti.changes) {
+      const q = P3(pts[c.i].lat, pts[c.i].lon, 0.003); if (!q) continue;
+      const [x, y] = q.s; b3Moon(g, x, y, c.night);
+      label(c.night ? 'Nuit dès ' + hhmmF(c.at) : 'Jour dès ' + hhmmF(c.at), x + 6, y, c.night ? '#c9bfff' : '#ffd98a', '', q.hid ? 0.55 : 1);
+    }
+    if (!ti.changes.length && ti.night0) info.push('Tout le parcours de nuit (violet).');
+  }
+  // points de vue : les belvédères du tracé (le plus de sommets visibles)
+  if (B3.opt.views && S.gpxBelv && S.gpxBelv.tops) for (const t of S.gpxBelv.tops) {
+    const p = pts[t.i]; if (!p) continue; const q = P3(p.lat, p.lon, 0.004); if (!q) continue;
+    const [x, y] = q.s; b3Eye(g, x, y - 16); boxes.push([x - 13, y - 30, x + 13, y]);
+    label(`${t.vis.length} sommets en vue`, x + 8, y - 16, '#ffd98a', '', q.hid ? 0.55 : 1);
+  }
+  else if (B3.opt.views && S.gpxPts && !S.gpxBelv && S.peaks.size) info.push('Points de vue : calcul en cours…');
+  // repères enregistrés
+  if (B3.opt.marks) for (const m of S.marks) {
+    const q = P3(m.lat, m.lon, 0.004); if (!q) continue;
+    const [x, y] = q.s; drawMkPin(g, m.kind, x, y - 14, 12, q.hid); boxes.push([x - 13, y - 27, x + 13, y]);
+    if (m.name) label(m.name, x + 6, y - 14, '#fff', '', q.hid ? 0.6 : 1);
+  }
+  // sommets : les plus hauts du bloc, nom et altitude
+  if (B3.opt.peaks) {
+    const pk = [...S.peaks.values()].filter(p => p.name && isFinite(p.ele)).map(p => ({ p, q: P3(p.lat, p.lon, 0.002) })).filter(o => o.q && !o.q.hid).sort((a, b) => b.p.ele - a.p.ele).slice(0, 12);
+    for (const { p, q } of pk) {
+      const [x, y] = q.s; if (!free(x - 6, y - 10, x + 6, y)) continue;
+      g.save(); g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 4; g.beginPath(); g.moveTo(x - 6, y); g.lineTo(x, y - 10); g.lineTo(x + 6, y); g.closePath(); g.fill(); g.restore();
+      label(p.name.split(' / ')[0], x + 2, y - 4, '#fff', p.ele.toLocaleString('fr-FR') + ' m');
+    }
+  }
+  $('#b3Note').textContent = info.join(' '); $('#b3Note').hidden = !info.length;
+}
+function b3Eye(g, x, y) {
+  g.save(); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 6; g.fillStyle = '#e8a320'; g.beginPath(); g.arc(x, y, 13, 0, 7); g.fill(); g.shadowBlur = 0;
+  g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke();
+  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - 8, y); g.quadraticCurveTo(x, y - 8, x + 8, y); g.quadraticCurveTo(x, y + 8, x - 8, y); g.fill();
+  g.fillStyle = '#e8a320'; g.beginPath(); g.arc(x, y, 3.2, 0, 7); g.fill(); g.restore();
+}
+function b3Moon(g, x, y, night) {
+  g.save(); g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 5; g.fillStyle = night ? '#3b2f7a' : '#c98a14'; g.beginPath(); g.arc(x, y, 11, 0, 7); g.fill(); g.shadowBlur = 0; g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke();
+  g.fillStyle = night ? '#e6e0ff' : '#ffe08a';
+  if (night) { g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); g.fillStyle = '#3b2f7a'; g.beginPath(); g.arc(x + 3, y - 2, 5.2, 0, 7); g.fill(); }
+  else { g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.fill(); }
+  g.restore();
+}
+function b3Ask() { if (!B3.need) { B3.need = true; requestAnimationFrame(b3Draw); } }
+function b3Head() {
+  const B = B3.built, P = B && B.prof; if (!P) return;
+  $('#b3Name').textContent = S.gpxName || 'Ton tracé';
+  $('#b3Info').textContent = `${km(P.d[P.d.length - 1])} · ↗ ${Math.round(P.up).toLocaleString('fr-FR')} m · ↘ ${Math.round(P.dn).toLocaleString('fr-FR')} m`;
+}
+function b3Reset() { B3.az = 200; B3.el = 40; B3.tx = 0; B3.tz = 0; const cv = $('#b3Gl'); B3.dist = cv.clientWidth < cv.clientHeight ? 6.4 : 3.9; b3Ask(); }
+async function openB3() {
+  if (!S.gpxPts) return;
+  $('#gpxPanel').hidden = true; $('#topView').hidden = true; $('#b3View').hidden = false; B3.open = true;
+  const msg = $('#b3Msg'); msg.hidden = false; msg.textContent = 'Préparation du relief en 3D…';
+  if (!b3Gl()) { msg.textContent = 'Ce téléphone ne sait pas afficher la 3D (WebGL 2). La carte à plat reste disponible.'; return; }
+  const job = ++B3.job, f = b3Frame();
+  if (!B3.built || B3.built.f.key !== f.key) {
+    b3Free();
+    const meta = b3Meta();
+    if (!S.demo && navigator.onLine !== false && (!meta || meta.key !== f.key || meta.fail)) { msg.textContent = 'Téléchargement de la photo aérienne…'; await b3Download(null); }
+    if (job !== B3.job) return;
+    let B; try { B = await b3Build(); } catch (e) { B = { err: 'Échec de la préparation : ' + e.message }; }
+    if (job !== B3.job || !B3.open) return;
+    if (B.err) { msg.textContent = B.err; return; }
+    b3Mesh(B); B3.built = B; B3.paintKey = '';
+    b3Reset();
+  }
+  // points de vue : calculés depuis le profil du tracé (la vue caméra le fait aussi ; ici, sans attendre la position)
+  if (!S.gpxProf && B3.built) S.gpxProf = { d: B3.built.prof.d, e: B3.built.prof.e, t: B3.built.prof.t };
+  if (!S.demo && S.gpxPts) { const bx = gpxBox(), r = { a: bx.a - 0.6, b: bx.b + 0.6, c: bx.c - 0.8, d: bx.d + 0.8 }; const [x0, y0] = DEM.xy(r.b, r.c), [x1, y1] = DEM.xy(r.a, r.d); await ensureTiles({ x0: Math.max(0, Math.floor(x0)), x1: Math.min(1023, Math.floor(x1)), y0: Math.max(0, Math.floor(y0)), y1: Math.min(1023, Math.floor(y1)) }, false); }
+  belvMaybe();
+  msg.hidden = true; b3Head(); b3Opts(); bvPushView(); b3Ask();
+}
+function closeB3() { $('#b3View').hidden = true; $('#b3Opts').hidden = true; B3.open = false; }
+function b3Opts() { for (const k in B3_OPT_DEF) { const b = $('#b3o_' + k); if (b) b.setAttribute('aria-checked', String(!!B3.opt[k])); } }
+for (const k in B3_OPT_DEF) $('#b3o_' + k).onclick = () => { B3.opt[k] = !B3.opt[k]; lsSet('bv.b3opt', JSON.stringify(B3.opt)); b3Opts(); b3Ask(); };
+$('#b3Layers').onclick = () => { $('#b3Opts').hidden = !$('#b3Opts').hidden; };
+$('#b3OptsOk').onclick = () => { $('#b3Opts').hidden = true; };
+$('#b3Flat').onclick = () => { closeB3(); openTop(); };
+$('#b3Home').onclick = b3Reset;
+$('#b3Back').onclick = closeB3;
+$('#gpxTopBtn').onclick = () => openB3(); $('#tv3d').onclick = () => { closeTop(); openB3(); };
+// tourner d'un doigt (glisser), zoomer et déplacer à deux doigts, molette ; double toucher : vue de départ
+(() => {
+  const cv = $('#b3Ov'); let lastTap = 0;
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); B3.ptr.set(e.pointerId, [e.clientX, e.clientY]); B3.pinch = null; if (B3.ptr.size === 1) { const t = performance.now(); if (t - lastTap < 300) b3Reset(); lastTap = t; } });
+  cv.addEventListener('pointermove', e => {
+    if (!B3.ptr.has(e.pointerId) || !B3.built) return;
+    const [ox, oy] = B3.ptr.get(e.pointerId); B3.ptr.set(e.pointerId, [e.clientX, e.clientY]);
+    if (B3.ptr.size === 1) { B3.az = (B3.az - (e.clientX - ox) * 0.35 + 360) % 360; B3.el = Math.max(14, Math.min(85, B3.el + (e.clientY - oy) * 0.25)); b3Ask(); return; }
+    const [p, q] = [...B3.ptr.values()], dd = Math.hypot(p[0] - q[0], p[1] - q[1]), mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2;
+    if (B3.pinch) {
+      B3.dist = Math.max(1.2, Math.min(9, B3.dist * B3.pinch.d / Math.max(dd, 1)));
+      const k = B3.dist / ($('#b3Gl').clientHeight || 600) * 1.1, a = B3.az * D2R, sx = mx - B3.pinch.x, sy = my - B3.pinch.y;
+      B3.tx = Math.max(-1, Math.min(1, B3.tx - (Math.cos(a) * sx + Math.sin(a) * sy) * k)); B3.tz = Math.max(-1, Math.min(1, B3.tz - (Math.sin(a) * sx - Math.cos(a) * sy) * k));
+      b3Ask();
+    }
+    B3.pinch = { d: dd, x: mx, y: my };
+  });
+  const up = e => { B3.ptr.delete(e.pointerId); B3.pinch = null; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', e => { e.preventDefault(); B3.dist = Math.max(1.2, Math.min(9, B3.dist * Math.exp(e.deltaY * 0.0015))); b3Ask(); }, { passive: false });
+  addEventListener('resize', () => { if (B3.open) b3Ask(); });
+})();
+// ta position et les points de vue qui arrivent : rafraîchis une fois par seconde quand la vue est ouverte
+setInterval(() => {
+  if (!B3.open || !B3.built) return;
+  const k = [S.lat, S.lon, S.gpxBelv && S.gpxBelv.tops && S.gpxBelv.tops.length, S.marks.length, S.peaks.size, Math.floor(Date.now() / 60000)].join('|');
+  if (k !== B3.belvKey) { B3.belvKey = k; b3Ask(); }
+}, 1000);
+
+window.__bv = S; window.__bvx = { setZoom, showGpsBar, AS, sunPath, basisFromOri, screenBasis, projector, bodyAt, dayEvents, reliability, guideItems, planHeading, openPeak, trackTarget, overpassQuery, setGpx, sunState, gpxSun, drawGpxProf, seesPeak, belvAhead, seenAt, setSeen, computePoi, addPeaks, sayText, aimedPeak, computeMarks, openMarks, planetRaDec, nightEvents, solsticeAt, sunDayStats, bvMoonPhase, skyDark, galEq, QR, bvShareUrl, openShare, refreshGpxPanel, TV, openTop, openB3, B3, b3Frame, elev: (a, b) => DEM.get(a, b) }; window.__bvCompute = computeSkyline;
 requestAnimationFrame(frame);
 })();
