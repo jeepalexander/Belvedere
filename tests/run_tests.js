@@ -1,4 +1,4 @@
-// Tests Chromium de Belvédère (mode démo) : node tests/run_tests.js   (nécessite : npm i playwright)
+// Tests Chromium de CimeAvue (ex-Belvédère) (mode démo) : node tests/run_tests.js   (nécessite : npm i playwright)
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
 const SRC = path.resolve(__dirname, '..');
@@ -29,6 +29,9 @@ const srv = http.createServer((q, r) => {
     await p.waitForFunction(() => window.__bv && window.__bv.prof, null, { timeout: 20000 });
     await p.waitForTimeout(2500);
     ok(await p.evaluate(() => __bv.vis.length) >= 3, 'sommets visibles en démo (≥ 3)');
+    // nouveau nom et icônes (CimeAvue)
+    const brand = await p.evaluate(async () => { const im = document.querySelector('#startCard h1 img'); if (im && !im.complete) await new Promise(r => { im.onload = im.onerror = r; }); const m = await (await fetch('manifest.webmanifest')).json(); return { t: document.title, alt: im && im.alt, w: im ? im.naturalWidth : 0, n: m.name, sn: m.short_name, ic: m.icons.map(i => i.src), at: document.querySelector('link[rel=apple-touch-icon]').getAttribute('href') }; });
+    ok(brand.t === 'CimeAvue' && brand.alt === 'CimeAvue' && brand.w > 0 && brand.n === 'CimeAvue' && brand.sn === 'CimeAvue' && brand.ic.includes('icon-512.png') && brand.at === 'icon-180.png', `nom CimeAvue, logo de l'accueil et icônes (${brand.t}, icônes ${brand.ic.join(', ')}, ${brand.at})`);
     ok(await p.evaluate(() => !!__bv.nearPlace), 'ville la plus proche trouvée');
     // horizon plat (rien pour se repérer de gauche à droite) : le recalage auto ne doit pas faire glisser les points
     const flat = await p.evaluate(async () => {

@@ -4,6 +4,14 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.22] - 2026-12-16
+### Changé (co-auteur : Claude)
+- L'application s'appelle maintenant CimeAvue : titre, appli installée, pages Conditions, Confidentialité et Crédits, titre des partages et des cartes postales.
+- Nouvelle icône (sommet en deux facettes de roche) : icon.svg, icônes PNG 180, 192 et 512 px dans le manifeste et le service worker, icône Apple en PNG.
+- Les caches de données, IndexedDB et les réglages enregistrés ne changent pas.
+
+---
+
 ## [0.7.21] - 2026-12-16
 ### Accueil en verre givré (co-auteur : Claude)
 - Le titre, le texte et les boutons de l'accueil sont réunis dans un bloc arrondi en verre givré (flou d'arrière-plan, liseré clair), avec le logo CimeAvue.

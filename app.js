@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Jean-Philippe Alexander. SPDX-License-Identifier: PolyForm-Strict-1.0.0 (voir LICENSE et NOTICE)
-// Code de l'application Belvédère, sorti tel quel de index.html (co-auteur : Claude) : la CSP de la page n'autorise plus
+// Code de l'application CimeAvue (ex-Belvédère), sorti tel quel de index.html (co-auteur : Claude) : la CSP de la page n'autorise plus
 // aucun script écrit dans la page ('unsafe-inline' absent de script-src). APP_VERSION est mis à jour ici par tools/release.py.
 (() => {
 'use strict';
@@ -1724,7 +1724,7 @@ function composePano(cv, sn) {
   }
   c.restore();
   c.strokeStyle = ink; c.lineWidth = 2; c.strokeRect(pad, pad, Wp, Hp);
-  const place = $('#placeIn').value.trim() || (sn.near ? 'Près de ' + sn.near : 'Belvédère');
+  const place = $('#placeIn').value.trim() || (sn.near ? 'Près de ' + sn.near : 'CimeAvue');
   const date = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
   c.fillStyle = '#222'; c.textBaseline = 'alphabetic';
   c.font = '600 44px system-ui,sans-serif'; c.textAlign = 'left'; c.fillText(place, pad + 6, Hp + pad + 78);
@@ -1746,7 +1746,7 @@ function composeCard(cv) {
   const c = cv.getContext('2d');
   c.fillStyle = '#fafaf8'; c.fillRect(0, 0, cv.width, cv.height);
   c.drawImage(img, pad, pad);
-  const place = $('#placeIn').value.trim() || (sn.near ? 'Près de ' + sn.near : sn.lat == null ? 'Belvédère' : `${Math.abs(sn.lat).toFixed(3)}° ${sn.lat >= 0 ? 'N' : 'S'} · ${Math.abs(sn.lon).toFixed(3)}° ${sn.lon >= 0 ? 'E' : 'O'}`);
+  const place = $('#placeIn').value.trim() || (sn.near ? 'Près de ' + sn.near : sn.lat == null ? 'CimeAvue' : `${Math.abs(sn.lat).toFixed(3)}° ${sn.lat >= 0 ? 'N' : 'S'} · ${Math.abs(sn.lon).toFixed(3)}° ${sn.lon >= 0 ? 'E' : 'O'}`);
   const date = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
   c.fillStyle = '#222'; c.textBaseline = 'alphabetic';
   c.font = '600 44px system-ui,sans-serif'; c.textAlign = 'left'; c.fillText(place, pad + 6, Hi + pad + 78);
@@ -1774,11 +1774,11 @@ $('#placeIn').oninput = () => refreshCard();
 $('#closeSheet').onclick = () => { $('#sheet').hidden = true; card.snap = null; S.frozen = false; if (!S.demo) { try { $('#cam').play(); } catch (e) {} } };
 async function shareBlob(b, name) {
   const f = new File([b], name, { type: 'image/jpeg' });
-  if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: 'Belvédère' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: 'CimeAvue' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
-$('#shareBtn').onclick = () => { if (card.blob) shareBlob(card.blob, 'belvedere-' + Date.now() + '.jpg'); };
+$('#shareBtn').onclick = () => { if (card.blob) shareBlob(card.blob, 'cimeavue-' + Date.now() + '.jpg'); };
 $('#saveBtn').onclick = async () => {
   if (!card.blob) return;
   try { await idbPut({ blob: card.blob, ts: Date.now(), place: $('#placeIn').value.trim() }); $('#sheetMsg').textContent = 'Ajoutée à l\'album.'; } catch (e) { $('#sheetMsg').textContent = 'Album indisponible : ' + e.message; }
@@ -1802,7 +1802,7 @@ async function openAlbum() {
     const fig = document.createElement('figure'), im = new Image(), row = document.createElement('div');
     im.src = URL.createObjectURL(it.blob); im.alt = 'Carte postale ' + new Date(it.ts).toLocaleDateString('fr-FR');
     row.className = 'row';
-    const sh = document.createElement('button'); sh.className = 'btn'; sh.textContent = 'Partager'; sh.onclick = () => shareBlob(it.blob, 'belvedere-' + it.ts + '.jpg');
+    const sh = document.createElement('button'); sh.className = 'btn'; sh.textContent = 'Partager'; sh.onclick = () => shareBlob(it.blob, 'cimeavue-' + it.ts + '.jpg');
     const de = document.createElement('button'); de.className = 'btn'; de.textContent = 'Supprimer'; de.onclick = async () => { await idbDel(it.id); openAlbum(); };
     row.append(sh, de); fig.append(im, row); g.append(fig);
   }
@@ -2498,7 +2498,7 @@ const QR = {
   }
 };
 
-/* ---------- montrer un sommet au groupe : le code QR ouvre Belvédère qui entoure ce sommet ---------- */
+/* ---------- montrer un sommet au groupe : le code QR ouvre CimeAvue qui entoure ce sommet ---------- */
 const bvShareUrl = p => location.origin + location.pathname + '?voir=' + [p.lat.toFixed(5), p.lon.toFixed(5), Math.round(p.ele || 0)].join(',') + ',' + encodeURIComponent(p.name.split(' / ')[0].slice(0, 40));
 function openShare(p) {
   const url = bvShareUrl(p); S.shareUrl = url; S.shareName = p.name.split(' / ')[0];
@@ -2526,7 +2526,7 @@ function bvApplyShared() {
 $('#pkShare').onclick = () => { const q = sheetPeak && bvPoint(sheetPeak.key); if (!q) return; $('#peakSheet').hidden = true; openShare(q); };
 $('#qrClose').onclick = () => { $('#qrPanel').hidden = true; };
 $('#qrSend').onclick = async () => {
-  try { if (navigator.share) { await navigator.share({ title: 'Belvédère', text: 'Regarde ' + S.shareName + ' :', url: S.shareUrl }); return; } } catch (e) { return; }
+  try { if (navigator.share) { await navigator.share({ title: 'CimeAvue', text: 'Regarde ' + S.shareName + ' :', url: S.shareUrl }); return; } } catch (e) { return; }
   try { await navigator.clipboard.writeText(S.shareUrl); $('#qrMsg').textContent = 'Lien copié.'; } catch (e) { $('#qrMsg').textContent = S.shareUrl; }
 };
 
@@ -2828,7 +2828,7 @@ $('#quitBtn').onclick = () => {
     if (document.hidden) return;
     const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
     $('#msg').textContent = 'Caméra, GPS et boussole sont arrêtés. ' + (standalone
-      ? 'Ferme Belvédère avec la touche retour, ou depuis la liste des apps ouvertes.'
+      ? 'Ferme CimeAvue avec la touche retour, ou depuis la liste des apps ouvertes.'
       : 'Tu peux fermer cet onglet.');
   }, 300);
 };
@@ -2837,7 +2837,7 @@ $('#fovVal').textContent = S.fov + '°';
 /* ---------- version et mises à jour (même principe que Mon Carnet de Salle) ---------- */
 // sw.js installe et télécharge tout seul la nouvelle version, mais continue de servir l'ancienne
 // tant que tu n'as pas touché « Installer » : aucune mise à jour ne s'installe d'elle-même.
-const APP_VERSION='0.7.21';
+const APP_VERSION='0.7.22';
 const runningVersion = APP_VERSION;
 const UPDATE_SEEN_KEY = 'bv.maj_vue', UPDATE_CHECK_MIN_MS = 30 * 60 * 1000;
 let activeVersion = null, updateState = null, lastUpdateCheck = 0, newsOpen = false, newsTimer = null;

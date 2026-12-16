@@ -1,7 +1,7 @@
-# Belvédère (prototype)
+# CimeAvue (prototype, anciennement Belvédère)
 
 [![Licence](https://img.shields.io/badge/licence-PolyForm%20Strict%201.0.0-lightgrey)](LICENSE)
-![version](https://img.shields.io/badge/version-0.7.21-blue)
+![version](https://img.shields.io/badge/version-0.7.22-blue)
 
 Application web (PWA) : la caméra du téléphone s'ouvre, la ligne de crête calculée à partir du relief est tracée par-dessus, et les sommets visibles sont nommés avec leur altitude et leur distance.
 
@@ -56,7 +56,7 @@ Même principe que Mon Carnet de Salle : rien ne s'installe sans ton accord.
 
 Copyright (c) 2026 Jean-Philippe Alexander. Code publié sous la licence **[PolyForm Strict 1.0.0](LICENSE)** : lecture, étude et usage personnel non commercial autorisés ; redistribution, modification, version dérivée et usage commercial interdits sans accord écrit.
 
-- Le nom « Belvédère » et l'icône ne sont concédés sous aucune licence.
+- Le nom « CimeAvue », le logo et l'icône ne sont concédés sous aucune licence.
 - Les données de relief (Terrarium / SRTM) et de sommets (© contributeurs d'OpenStreetMap, ODbL) viennent de sources tierces et restent sous leur licence : voir [NOTICE](NOTICE) et [Crédits](credits.html).
 - L'application n'a ni compte, ni publicité, ni statistiques : voir [Conditions](conditions.html) et [Confidentialité](confidentialite.html).
 - La documentation du projet (cahier des charges, état, journal) est dans un dépôt privé.
