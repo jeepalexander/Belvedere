@@ -3414,7 +3414,7 @@ function b3Overlay(B, C, dpr) {
   // ta position
   if (B3.opt.me && S.lat != null) {
     const q = P3(S.lat, S.lon, 0.004);
-    if (q) { const [x, y] = q.s; g.save(); g.fillStyle = 'rgba(47,140,240,.25)'; g.beginPath(); g.arc(x, y, 16, 0, 7); g.fill(); g.fillStyle = '#2f8cf0'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); g.stroke(); g.restore(); boxes.push([x - 16, y - 16, x + 16, y + 16]); label('Toi', x + 4, y, '#9fd0ff'); }
+    if (q) { const [x, y] = q.s; g.save(); g.fillStyle = 'rgba(47,140,240,.25)'; g.beginPath(); g.arc(x, y, 16, 0, 7); g.fill(); g.fillStyle = '#2f8cf0'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); g.stroke(); g.restore(); boxes.push([x - 16, y - 16, x + 16, y + 16]); label('Toi', x + 8, y, '#9fd0ff'); }
     else info.push('Tu es hors du bloc (' + km(approxDist(S, pts[0])) + ' du départ).');
   }
   // départ et arrivée (une seule pastille si la boucle revient au départ)
@@ -3422,6 +3422,15 @@ function b3Overlay(B, C, dpr) {
   const a = P3(pts[0].lat, pts[0].lon), z = P3(pts[n - 1].lat, pts[n - 1].lon);
   if (z && !loop) { drop(...z.s, '#3fbf4a', 11); label('Arrivée', z.s[0] + 4, z.s[1] - 26, '#fff', ti && B3.opt.time ? 'vers ' + hhmmF(ti.arr) : ''); }
   if (a) { drop(...a.s, '#e0483e', 11); label(loop ? 'Départ et arrivée' : 'Départ', a.s[0] + 4, a.s[1] - 26, '#fff', ti && B3.opt.time ? hhmmF(ti.dep) + (loop ? ' → ' + hhmmF(ti.arr) : '') : ''); }
+  // nuit : où elle tombe (ou se lève) sur le parcours
+  if (ti && B3.opt.night) {
+    for (const c of ti.changes) {
+      const q = P3(pts[c.i].lat, pts[c.i].lon, 0.003); if (!q) continue;
+      const [x, y] = q.s; b3Moon(g, x, y, c.night); boxes.push([x - 12, y - 12, x + 12, y + 12]);
+      label(c.night ? 'Nuit dès ' + hhmmF(c.at) : 'Jour dès ' + hhmmF(c.at), x + 6, y, c.night ? '#c9bfff' : '#ffd98a', '', q.hid ? 0.55 : 1);
+    }
+    if (!ti.changes.length && ti.night0) info.push('Tout le parcours de nuit (violet).');
+  }
   // points de vue : les belvédères du tracé (le plus de sommets visibles)
   if (B3.opt.views && S.gpxBelv && S.gpxBelv.tops) for (const t of S.gpxBelv.tops) {
     const p = pts[t.i]; if (!p || (!loop && approxDist(p, pts[n - 1]) < 250) || approxDist(p, pts[0]) < 250) continue; // au départ ou à l'arrivée : leur pastille suffit
@@ -3441,15 +3450,6 @@ function b3Overlay(B, C, dpr) {
     const q = P3(pts[k.i].lat, pts[k.i].lon, 0.003); if (!q || q.hid) continue;
     const [x, y] = q.s; g.save(); g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.stroke(); g.fill(); g.restore(); boxes.push([x - 5, y - 5, x + 5, y + 5]);
     label(hhmmF(k.at), x, y, '#ffe9a8');
-  }
-  // nuit : où elle tombe (ou se lève) sur le parcours
-  if (ti && B3.opt.night) {
-    for (const c of ti.changes) {
-      const q = P3(pts[c.i].lat, pts[c.i].lon, 0.003); if (!q) continue;
-      const [x, y] = q.s; b3Moon(g, x, y, c.night); boxes.push([x - 12, y - 12, x + 12, y + 12]);
-      label(c.night ? 'Nuit dès ' + hhmmF(c.at) : 'Jour dès ' + hhmmF(c.at), x + 6, y, c.night ? '#c9bfff' : '#ffd98a', '', q.hid ? 0.55 : 1);
-    }
-    if (!ti.changes.length && ti.night0) info.push('Tout le parcours de nuit (violet).');
   }
   // sommets : les plus hauts du bloc, nom et altitude
   if (B3.opt.peaks) {
