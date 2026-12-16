@@ -48,6 +48,8 @@ const srv = http.createServer((q, r) => {
     // disposition des boutons : lumière et boussole à gauche de la photo, caméra à sa droite, cadenas en bas à droite, données et GPX en haut à droite
     const lay = await p.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(); return { sh: r('shutter'), sun: r('sunBtn'), gd: r('guideBtn'), fl: r('flipBtn'), lk: r('lock'), da: r('dataBtn'), gp: r('gpxBtn'), W: innerWidth, H: innerHeight }; });
     ok(lay.sun.right < lay.sh.left && lay.gd.right < lay.sh.left && lay.fl.left > lay.sh.right && lay.lk.left > lay.fl.right && lay.lk.bottom > lay.H - 120 && Math.abs((lay.lk.top + lay.lk.bottom) / 2 - (lay.sh.top + lay.sh.bottom) / 2) < 4, 'barre du bas : lumière, boussole, photo, caméra, cadenas');
+    const blk = await p.evaluate(() => { const b = document.getElementById('bar'), cs = getComputedStyle(b, '::before'), br = b.getBoundingClientRect(), h = parseFloat(cs.height), bot = br.bottom - parseFloat(cs.bottom), r = id => document.getElementById(id).getBoundingClientRect(); return { top: bot - h, bot, blur: cs.backdropFilter || cs.webkitBackdropFilter, sh: r('shutter'), lk: r('lock'), sun: r('sunBtn') }; });
+    ok(/blur/.test(blk.blur) && blk.sh.top < blk.top && blk.sh.bottom > blk.bot && blk.lk.top > blk.top && blk.lk.bottom < blk.bot && blk.sun.top > blk.top && blk.sun.bottom < blk.bot, `bloc givré du bas : boutons et cadenas dedans, bouton photo qui dépasse (${blk.top.toFixed(0)}–${blk.bot.toFixed(0)}, photo ${blk.sh.top.toFixed(0)}–${blk.sh.bottom.toFixed(0)}, cadenas ${blk.lk.top.toFixed(0)}–${blk.lk.bottom.toFixed(0)})`);
     ok(lay.da.right > lay.W - 20 && lay.da.top < 80 && lay.gp.right <= lay.da.left && lay.gp.top < 80, 'en haut à droite : tracé GPX puis données');
     // tracé GPX parti de ta position : il commence à tes pieds (sous l'horizon), même si ses altitudes sont décalées
     const gx = await p.evaluate(() => {
@@ -521,9 +523,9 @@ const srv = http.createServer((q, r) => {
         const k = c('lock'), ar = ['aUp', 'aDown', 'aLeft', 'aRight'].map(c), cx = (ar[2].x + ar[3].x) / 2, cy = (ar[0].y + ar[1].y) / 2;
         let clear = Infinity; for (let d = 0; d <= L; d += 2) { const q = pt(d); for (const a of ar) clear = Math.min(clear, Math.hypot(q.x - a.x, q.y - a.y)); }
         const s = pt(0), e = pt(L);
-        return { end: Math.hypot(e.x - cx, e.y - cy), start: Math.hypot(s.x - k.x, s.y - k.y), clear };
+        return { end: Math.hypot(e.x - cx, e.y - cy), start: Math.hypot(s.x - k.x, s.y - k.y), r: document.getElementById('lock').getBoundingClientRect().width / 2, clear };
       });
-      ok(ln.end < 3 && ln.start > 33 && ln.start < 40 && ln.clear > 34, `cadenas ouvert : trait coudé du bord du cadenas au centre des flèches, sans passer sous une flèche (${JSON.stringify(ln)})`);
+      ok(ln.end < 3 && ln.start > ln.r && ln.start < ln.r + 8 && ln.clear > 34, `cadenas ouvert : trait coudé du bord du cadenas au centre des flèches, sans passer sous une flèche (${JSON.stringify(ln)})`);
       ok(tu.l < 20 && tu.r <= Math.min(...ar.map(a => a.l)) && tu.b > 600, 'cadenas ouvert : réglage du champ à la verticale, à gauche des flèches');
       // fermeture : animation inverse, puis flèches et trait cachés
       await p.click('#lock');
