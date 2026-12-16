@@ -149,7 +149,7 @@ progress{width:100%;max-width:420px}
 #bar .bl{display:flex;align-items:center;padding-left:18px}
 #bar .bl #guideBtn{margin:0 auto}
 #bar .br{display:flex;align-items:center;padding-right:18px}
-#bar .br #zoomVal{margin:0 auto}
+#bar .br .zoomSpot{margin:0 auto}
 /* bascule caméra avant/arrière : au-dessus du bouton photo, hors du bloc givré */
 #bar #flipBtn{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 123px);margin-left:-22px}
 #zoomVal{font:600 15px system-ui,sans-serif;color:var(--warn)}
@@ -272,7 +272,9 @@ progress{width:100%;max-width:420px}
 #tvBack{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 22px);display:flex;align-items:center;gap:8px;white-space:nowrap}
 #tvBack svg{width:20px;height:20px}
 /* jumelles : sous les boutons du haut à droite, dans le ciel ; valeur du zoom (toucher : jumelles ×2 ou retour à ×1), rapprocher (+), éloigner (−) */
-#zoomWrap{position:fixed;right:calc(env(safe-area-inset-right) + 8px);top:calc(env(safe-area-inset-top) + 66px);display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px;border-radius:26px;z-index:2}
+/* + et − du zoom : juste au-dessus du bouton lunette (à sa gauche en paysage) */
+.zoomSpot{position:relative;display:flex}
+#zoomWrap{position:absolute;left:50%;bottom:calc(100% + 16px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px;border-radius:26px;z-index:2}
 #zoomWrap button{width:44px;height:44px;border-radius:50%;border:0;background:none;padding:0;display:flex;align-items:center;justify-content:center;color:#fff}
 #zoomWrap button svg{width:22px;height:22px}
 #zoomWrap button:disabled{opacity:.35}
@@ -286,7 +288,7 @@ progress{width:100%;max-width:420px}
 #top{right:var(--side);padding-left:calc(env(safe-area-inset-left) + 12px)}
 #bar{left:auto;top:0;width:var(--side);padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 18px) calc(env(safe-area-inset-bottom) + 12px) 18px;grid-template-columns:none;grid-template-rows:1fr auto 1fr;justify-items:center}
 #bar::before{left:22px;right:auto;width:56px;height:auto;top:calc(env(safe-area-inset-top) + 6px);bottom:calc(env(safe-area-inset-bottom) + 16px);border-radius:28px;--trou:radial-gradient(circle at 50% calc(50% + 5px),transparent 36.5px,#000 37.5px)}
-#bar .bl #guideBtn,#bar .br #zoomVal{margin:0}
+#bar .bl #guideBtn,#bar .br .zoomSpot{margin:0}
 #bar #flipBtn{left:auto;right:calc(100% - 6px);bottom:auto;top:50%;margin:-22px 0 0}
 #bar .bl{padding-left:0;gap:10px}#bar .br{padding-right:0;gap:20px}
 #bar .lockSpot{width:44px;height:44px}
@@ -299,7 +301,7 @@ progress{width:100%;max-width:420px}
 #tune{left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 34px)}
 #hint{left:calc(env(safe-area-inset-left) + 180px);right:calc(var(--side) + 210px);top:auto;bottom:calc(env(safe-area-inset-bottom) + 34px)}
 #lockLine .bvP{display:none}#lockLine .bvL{display:inline}
-#zoomWrap{right:calc(var(--side) + 8px)}
+#zoomWrap{left:auto;bottom:auto;top:50%;right:calc(100% + 30px);transform:translateY(-50%);flex-direction:row}
 #gpxProf{left:calc(env(safe-area-inset-left) + 12px);right:var(--side);bottom:calc(env(safe-area-inset-bottom) + 32px)}
 #coupe{max-height:calc(100% - 10px);overflow-y:auto}
 .sheet{padding-left:calc(env(safe-area-inset-left) + 16px);padding-right:calc(env(safe-area-inset-right) + 16px)}
@@ -370,10 +372,6 @@ progress{width:100%;max-width:420px}
 <div id="sayToast" class="glass" role="status" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span></span></div>
 <div id="hint" class="glass" hidden>Cadenas ouvert : fais glisser le profil sur le paysage (ou utilise les flèches), puis referme le cadenas.</div>
 
-<div id="zoomWrap" class="glass">
-  <button id="zoomIn" aria-label="Rapprocher davantage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button>
-  <button id="zoomOut" aria-label="Éloigner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg></button>
-</div>
 
 <div id="tune" class="glass" hidden>
   <div class="row"><span>Champ</span><button id="fovMinus" aria-label="Réduire le champ de vision">−</button><b id="fovVal">65°</b><button id="fovPlus" aria-label="Augmenter le champ de vision">+</button></div>
@@ -409,7 +407,13 @@ progress{width:100%;max-width:420px}
   <button id="shutter" aria-label="Créer une carte postale"><span></span></button>
     <button class="rb" id="flipBtn" aria-label="Basculer entre la caméra arrière et la caméra avant" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M20 8V6a2 2 0 0 0-2-2h-2"/><path d="M4 16v2a2 2 0 0 0 2 2h2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><circle cx="12" cy="10" r="2.2"/><path d="M8 17c.7-2 2.2-3 4-3s3.3 1 4 3"/></svg></button>
   <div class="br">
-    <button class="rb photo" id="zoomVal" aria-label="Lunette : rapprocher le paysage"><img src="icones/jumelles.webp" alt=""></button>
+    <span class="zoomSpot">
+      <button class="rb photo" id="zoomVal" aria-label="Lunette : rapprocher le paysage"><img src="icones/jumelles.webp" alt=""></button>
+      <div id="zoomWrap" class="glass">
+        <button id="zoomIn" aria-label="Rapprocher davantage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button>
+        <button id="zoomOut" aria-label="Éloigner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg></button>
+      </div>
+    </span>
     <span class="lockSpot" aria-hidden="true"></span>
   </div>
 </div>
