@@ -1977,11 +1977,16 @@ function drawTrack(ctx, W, H, u, pr, o, boxes = []) {
   const acc = '#ffc857';
   ctx.textAlign = 'center'; ctx.lineJoin = 'round';
   if (pt && pt[0] > 20 * u && pt[0] < W - 20 * u && pt[1] > 70 * u && pt[1] < H - 60 * u) {
-    S.trackInfo = { on: true, off, name: t.name };
+    S.trackInfo = { on: true, off, name: t.name, arrow: true };
     ctx.strokeStyle = acc; ctx.lineWidth = 2.4 * u; ctx.beginPath(); ctx.arc(pt[0], pt[1], 15 * u, 0, 7); ctx.stroke();
+    // la flèche reste affichée même quand l'objet suivi est dans la vue : elle pointe sur lui depuis le dessous du cercle (le nom du sommet reste lisible au-dessus)
+    ctx.save(); ctx.translate(pt[0], pt[1] + 36 * u); ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = acc; ctx.strokeStyle = 'rgba(8,20,36,.8)'; ctx.lineWidth = 2 * u;
+    ctx.beginPath(); ctx.moveTo(16 * u, 0); ctx.lineTo(-10 * u, -13 * u); ctx.lineTo(-4 * u, 0); ctx.lineTo(-10 * u, 13 * u); ctx.closePath(); ctx.stroke(); ctx.fill();
+    ctx.restore(); boxes.push([pt[0] - 14 * u, pt[1] + 18 * u, pt[0] + 14 * u, pt[1] + 48 * u]);
     ctx.font = `600 ${11 * u}px system-ui,sans-serif`; ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(8,20,36,.7)';
-    const st = 'Suivi : ' + t.name, sw = ctx.measureText(st).width + 8 * u, sdy = bvSpot(boxes, pt[0], sw, pt[1] + 21 * u, pt[1] + 36 * u, [0, 16 * u, 32 * u, -66 * u], u, H) ?? 0;
-    ctx.strokeText(st, pt[0], pt[1] + 32 * u + sdy); ctx.fillStyle = acc; ctx.fillText(st, pt[0], pt[1] + 32 * u + sdy);
+    const st = 'Suivi : ' + t.name, sw = ctx.measureText(st).width + 8 * u, sdy = bvSpot(boxes, pt[0], sw, pt[1] + 53 * u, pt[1] + 68 * u, [0, 16 * u, 32 * u], u, H) ?? 0;
+    ctx.strokeText(st, pt[0], pt[1] + 64 * u + sdy); ctx.fillStyle = acc; ctx.fillText(st, pt[0], pt[1] + 64 * u + sdy);
     o.hits.push({ box: [pt[0] - 22 * u, pt[1] - 22 * u, pt[0] + 22 * u, pt[1] + 22 * u], p: t });
     return;
   }
