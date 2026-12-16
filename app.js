@@ -3121,7 +3121,7 @@ if (qs.get('demo') === '1') begin(true);
 // rangés dans le cache « belvedere-trace3d » (vidé quand le tracé change ou est supprimé). Rien n'est envoyé ailleurs.
 // Le bloc est un carré Web Mercator autour du tracé (u, v de 0 à 1 sur le monde) : c'est la grille des tuiles, donc la photo tombe juste.
 const B3 = { gl: null, open: false, built: null, az: 200, el: 40, dist: 3.4, tx: 0, tz: 0, ptr: new Map(), pinch: null, need: false, job: 0, drawAt: 0, belvKey: '' };
-const B3_CACHE = 'belvedere-trace3d', B3_TEX = 4096, B3_N = 241, B3_EQ = 40075016.7;
+const B3_CACHE = 'belvedere-trace3d', B3_TEX = 2048, B3_N = 241, B3_EQ = 40075016.7;
 const B3_OPT_DEF = { views: true, marks: true, me: true, time: true, night: true, peaks: true };
 B3.opt = (() => { try { return Object.assign({}, B3_OPT_DEF, JSON.parse(lsGet('bv.b3opt') || '{}')); } catch (e) { return Object.assign({}, B3_OPT_DEF); } })();
 const b3U = lon => (lon + 180) / 360;
@@ -3137,7 +3137,7 @@ function b3Frame() {
   const lat = b3Lat((v0 + v1) / 2), mpu = B3_EQ * Math.cos(lat * D2R); // mètres au sol par unité u ou v
   const side = Math.max((u1 - u0) * 1.3, (v1 - v0) * 1.3, 1500 / mpu), cu = (u0 + u1) / 2, cv = (v0 + v1) / 2;
   const zo = Math.max(10, Math.min(17, Math.floor(Math.log2(B3_TEX / (256 * side))))), zd = Math.max(8, Math.min(14, Math.floor(Math.log2(600 / (256 * side)))));
-  const key = [pts.length, pts[0].lat.toFixed(5), pts[0].lon.toFixed(5), pts[pts.length - 1].lat.toFixed(5), pts[pts.length - 1].lon.toFixed(5)].join('|');
+  const key = [zo, pts.length, pts[0].lat.toFixed(5), pts[0].lon.toFixed(5), pts[pts.length - 1].lat.toFixed(5), pts[pts.length - 1].lon.toFixed(5)].join('|');
   return { u0: cu - side / 2, v0: cv - side / 2, side, lat, mpu, zo, zd, key };
 }
 function b3Tiles(f, z) {
@@ -3439,7 +3439,8 @@ function b3Overlay(B, C, dpr) {
   }
   // points de vue : les belvédères du tracé (le plus de sommets visibles)
   if (B3.opt.views && S.gpxBelv && S.gpxBelv.tops) for (const t of S.gpxBelv.tops) {
-    const p = pts[t.i]; if (!p) continue; const q = P3(p.lat, p.lon, 0.004); if (!q) continue;
+    const p = pts[t.i]; if (!p || (!loop && approxDist(p, pts[n - 1]) < 250) || approxDist(p, pts[0]) < 250) continue; // au départ ou à l'arrivée : leur pastille suffit
+    const q = P3(p.lat, p.lon, 0.004); if (!q) continue;
     const [x, y] = q.s; b3Eye(g, x, y - 16); boxes.push([x - 13, y - 30, x + 13, y]);
     label(`${t.vis.length} sommets en vue`, x + 8, y - 16, '#ffd98a', '', q.hid ? 0.55 : 1);
   }
@@ -3480,7 +3481,7 @@ function b3Head() {
   $('#b3Name').textContent = S.gpxName || 'Ton tracé';
   $('#b3Info').textContent = `${km(P.d[P.d.length - 1])} · ↗ ${Math.round(P.up).toLocaleString('fr-FR')} m · ↘ ${Math.round(P.dn).toLocaleString('fr-FR')} m`;
 }
-function b3Reset() { B3.az = 200; B3.el = 40; B3.tx = 0; B3.tz = 0; const cv = $('#b3Gl'); B3.dist = cv.clientWidth < cv.clientHeight ? 6.4 : 3.9; b3Ask(); }
+function b3Reset() { B3.az = 200; B3.el = 40; B3.tx = 0; B3.tz = 0; const cv = $('#b3Gl'); B3.dist = cv.clientWidth < cv.clientHeight ? 5.7 : 3.9; b3Ask(); }
 async function openB3() {
   if (!S.gpxPts) return;
   $('#gpxPanel').hidden = true; $('#topView').hidden = true; $('#b3View').hidden = false; B3.open = true;
