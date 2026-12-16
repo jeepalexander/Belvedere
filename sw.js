@@ -7,7 +7,7 @@ const PREFIX = 'belvedere-shell-';
 const CACHE_NAME = PREFIX + APP_VERSION;
 const ETAT_CACHE = 'belvedere-etat';
 const ACCEPTEE = './__acceptee__';
-const ASSETS = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-180.png', 'accueil.webp', 'logo-accueil.svg', 'astres/soleil.webp', 'astres/lune.webp', 'astres/mercure.webp', 'astres/venus.webp', 'astres/mars.webp', 'astres/jupiter.webp', 'astres/saturne.webp', 'astres/voie-lactee.webp', 'icones/boussole.webp', 'icones/cadenas.webp', 'icones/cadenas-ouvert.webp', 'nouveautes.json','conditions.html','confidentialite.html','credits.html'];
+const ASSETS = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-180.png', 'accueil.webp', 'logo-accueil.svg', 'astres/soleil.webp', 'astres/lune.webp', 'astres/mercure.webp', 'astres/venus.webp', 'astres/mars.webp', 'astres/jupiter.webp', 'astres/saturne.webp', 'astres/voie-lactee.webp', 'icones/soleil-nuit.webp', 'icones/boussole.webp', 'icones/cadenas.webp', 'icones/cadenas-ouvert.webp', 'nouveautes.json','conditions.html','confidentialite.html','credits.html'];
 
 // Comme dans Mon Carnet de Salle : la nouvelle version s'installe et se télécharge toute seule, mais
 // l'ancienne reste servie tant que l'usager n'a pas touché « Installer » (message ACCEPTER) — même après
