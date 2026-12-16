@@ -3422,21 +3422,6 @@ function b3Overlay(B, C, dpr) {
   const a = P3(pts[0].lat, pts[0].lon), z = P3(pts[n - 1].lat, pts[n - 1].lon);
   if (z && !loop) { drop(...z.s, '#3fbf4a', 11); label('Arrivée', z.s[0] + 4, z.s[1] - 26, '#fff', ti && B3.opt.time ? 'vers ' + hhmmF(ti.arr) : ''); }
   if (a) { drop(...a.s, '#e0483e', 11); label(loop ? 'Départ et arrivée' : 'Départ', a.s[0] + 4, a.s[1] - 26, '#fff', ti && B3.opt.time ? hhmmF(ti.dep) + (loop ? ' → ' + hhmmF(ti.arr) : '') : ''); }
-  // heures de passage : un rond blanc sur le tracé à chaque heure (ou demi-heure)
-  if (ti && B3.opt.time) for (const k of ti.ticks) {
-    const q = P3(pts[k.i].lat, pts[k.i].lon, 0.003); if (!q || q.hid) continue;
-    const [x, y] = q.s; g.save(); g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.stroke(); g.fill(); g.restore();
-    label(hhmmF(k.at), x, y, '#ffe9a8');
-  }
-  // nuit : où elle tombe (ou se lève) sur le parcours
-  if (ti && B3.opt.night) {
-    for (const c of ti.changes) {
-      const q = P3(pts[c.i].lat, pts[c.i].lon, 0.003); if (!q) continue;
-      const [x, y] = q.s; b3Moon(g, x, y, c.night);
-      label(c.night ? 'Nuit dès ' + hhmmF(c.at) : 'Jour dès ' + hhmmF(c.at), x + 6, y, c.night ? '#c9bfff' : '#ffd98a', '', q.hid ? 0.55 : 1);
-    }
-    if (!ti.changes.length && ti.night0) info.push('Tout le parcours de nuit (violet).');
-  }
   // points de vue : les belvédères du tracé (le plus de sommets visibles)
   if (B3.opt.views && S.gpxBelv && S.gpxBelv.tops) for (const t of S.gpxBelv.tops) {
     const p = pts[t.i]; if (!p || (!loop && approxDist(p, pts[n - 1]) < 250) || approxDist(p, pts[0]) < 250) continue; // au départ ou à l'arrivée : leur pastille suffit
@@ -3451,13 +3436,28 @@ function b3Overlay(B, C, dpr) {
     const [x, y] = q.s; drawMkPin(g, m.kind, x, y - 14, 12, q.hid); boxes.push([x - 13, y - 27, x + 13, y]);
     if (m.name) label(m.name, x + 6, y - 14, '#fff', '', q.hid ? 0.6 : 1);
   }
+  // heures de passage : un rond blanc sur le tracé à chaque heure (ou demi-heure)
+  if (ti && B3.opt.time) for (const k of ti.ticks) {
+    const q = P3(pts[k.i].lat, pts[k.i].lon, 0.003); if (!q || q.hid) continue;
+    const [x, y] = q.s; g.save(); g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.stroke(); g.fill(); g.restore(); boxes.push([x - 5, y - 5, x + 5, y + 5]);
+    label(hhmmF(k.at), x, y, '#ffe9a8');
+  }
+  // nuit : où elle tombe (ou se lève) sur le parcours
+  if (ti && B3.opt.night) {
+    for (const c of ti.changes) {
+      const q = P3(pts[c.i].lat, pts[c.i].lon, 0.003); if (!q) continue;
+      const [x, y] = q.s; b3Moon(g, x, y, c.night); boxes.push([x - 12, y - 12, x + 12, y + 12]);
+      label(c.night ? 'Nuit dès ' + hhmmF(c.at) : 'Jour dès ' + hhmmF(c.at), x + 6, y, c.night ? '#c9bfff' : '#ffd98a', '', q.hid ? 0.55 : 1);
+    }
+    if (!ti.changes.length && ti.night0) info.push('Tout le parcours de nuit (violet).');
+  }
   // sommets : les plus hauts du bloc, nom et altitude
   if (B3.opt.peaks) {
     const pk = [...S.peaks.values()].filter(p => p.name && isFinite(p.ele)).map(p => ({ p, q: P3(p.lat, p.lon, 0.002) })).filter(o => o.q && !o.q.hid).sort((a, b) => b.p.ele - a.p.ele).slice(0, 12);
     for (const { p, q } of pk) {
       const [x, y] = q.s; if (!free(x - 6, y - 10, x + 6, y)) continue;
-      g.save(); g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 4; g.beginPath(); g.moveTo(x - 6, y); g.lineTo(x, y - 10); g.lineTo(x + 6, y); g.closePath(); g.fill(); g.restore();
-      label(p.name.split(' / ')[0], x + 2, y - 4, '#fff', p.ele.toLocaleString('fr-FR') + ' m');
+      if (!label(p.name.split(' / ')[0], x + 2, y - 4, '#fff', p.ele.toLocaleString('fr-FR') + ' m')) continue; // pas de place pour le nom : pas de triangle seul
+      g.save(); g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 4; g.beginPath(); g.moveTo(x - 6, y); g.lineTo(x, y - 10); g.lineTo(x + 6, y); g.closePath(); g.fill(); g.restore(); boxes.push([x - 6, y - 10, x + 6, y]);
     }
   }
   $('#b3Note').textContent = info.join(' '); $('#b3Note').hidden = !info.length;
