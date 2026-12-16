@@ -349,7 +349,41 @@ function drawPoi(ctx, W, H, u, P, boxes, o) {
   ctx.restore();
 }
 /* ---------- repères enregistrés (voiture, refuge, source…) : vus dans la caméra même cachés ---------- */
-const BV_MK = { car: ['Voiture', '#4aa3ff', 'P'], hut: ['Refuge', '#d9803f', 'R'], water: ['Source', '#3fc1d9', 'S'], tent: ['Bivouac', '#6fcf7a', 'B'], other: ['Repère', '#ff7b54', '★'] };
+const BV_MK = { car: ['Voiture', '#2f8cf0', 'P'], hut: ['Refuge', '#d4702a', 'R'], water: ['Source', '#1aa6c4', 'S'], tent: ['Bivouac', '#3aa24a', 'B'], other: ['Repère', '#f0603a', '★'] };
+// pictos des repères (carré de 64) : [tracé SVG, 1 = blanc, 0 = découpe de la couleur du repère]
+const mkO = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
+const BV_MKPIC = {
+  car: [['M8 42v-8c0-3 2-5 5-6l5-1 6-8c1-2 3-3 5-3h11c2 0 4 1 5 3l5 8 2 0c3 1 4 3 4 6v9z', 1], ['M23 27l4.5-6.5h5.5v6.5zM36 20.5h4.5l4 6.5H36z', 0], [mkO(19, 43, 7) + mkO(45, 43, 7), 0], [mkO(19, 43, 5) + mkO(45, 43, 5), 1]],
+  hut: [['M32 8L4 32l4 4 24-20 24 20 4-4z', 1], ['M13 32l19-15 19 15v22H13z', 1], ['M27 40h10v14H27z', 0]],
+  water: [['M32 5S13 28 13 40a19 19 0 0 0 38 0C51 28 32 5 32 5z', 1], ['M23 41c0-5 3-10 6-14', 0, 4]],
+  tent: [['M32 8L4 54h56z', 1], ['M32 28L21 54h22z', 0]],
+  other: [['M17.5 6a2.5 2.5 0 0 1 2.5 2.5v47a2.5 2.5 0 0 1-5 0v-47A2.5 2.5 0 0 1 17.5 6zM20 8h30l-7 10 7 10H20z', 1]]
+};
+const mkPaths = {};
+// pastille d'un repère : rond plein de sa couleur, picto blanc, liseré blanc (pointillés s'il est caché), ombre sombre, lisible sur une vraie photo
+function drawMkPin(ctx, kind, x, y, r, hidden) {
+  const k = BV_MK[kind] ? kind : 'other', col = BV_MK[k][1];
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = r * 0.35; ctx.shadowOffsetY = r * 0.1;
+  ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.arc(x, y, r + r * 0.08, 0, 7); ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = r * 0.14; if (hidden) ctx.setLineDash([r * 0.32, r * 0.24]);
+  ctx.beginPath(); ctx.arc(x, y, r - ctx.lineWidth / 2, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+  const s = r * 1.25 / 64; ctx.translate(x - 32 * s, y - 32 * s); ctx.scale(s, s);
+  for (const [d, w, lw] of BV_MKPIC[k]) {
+    const p = mkPaths[d] || (mkPaths[d] = new Path2D(d));
+    if (lw) { ctx.strokeStyle = w ? '#fff' : col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.stroke(p); }
+    else { ctx.fillStyle = w ? '#fff' : col; ctx.fill(p); }
+  }
+  ctx.restore();
+}
+// la même pastille en image, pour les boutons et les listes
+function mkPinURL(kind) {
+  const k = BV_MK[kind] ? kind : 'other', col = BV_MK[k][1];
+  const pic = BV_MKPIC[k].map(([d, w, lw]) => lw ? `<path d="${d}" stroke="${w ? '#fff' : col}" stroke-width="${lw}" stroke-linecap="round" fill="none"/>` : `<path d="${d}" fill="${w ? '#fff' : col}"/>`).join('');
+  return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="${col}" stroke="#fff" stroke-width="3.5"/><g transform="translate(32 32) scale(.62) translate(-32 -32)">${pic}</g></svg>`);
+}
 S.marks = (() => { try { const a = JSON.parse(lsGet('bv.marks') || '[]'); return Array.isArray(a) ? a.filter(m => m && isFinite(m.lat) && isFinite(m.lon)) : []; } catch (e) { return []; } })();
 S.markVis = [];
 function saveMarks() { lsSet('bv.marks', JSON.stringify(S.marks)); if (S.prof) computeMarks(); }
@@ -376,22 +410,21 @@ function drawMarks(ctx, W, H, u, pr, o, boxes = []) {
   ctx.save(); ctx.textAlign = 'center';
   for (const m of S.markVis) {
     const pt = pr.P(m.az, m.ang); if (!pt || pt[0] < -30 * u || pt[0] > W + 30 * u || pt[1] < 60 * u || pt[1] > H + 30 * u) continue;
-    const [, col, sym] = BV_MK[m.kind] || BV_MK.other, [x, y] = pt, r = 11 * u, cy = y - 26 * u;
-    ctx.globalAlpha = m.hidden ? 0.75 : 1;
-    ctx.strokeStyle = col; ctx.lineWidth = 2 * u; ctx.setLineDash(m.hidden ? [3 * u, 3 * u] : []);
-    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, cy + r); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = m.hidden ? 'rgba(8,20,36,.75)' : col; ctx.strokeStyle = m.hidden ? col : '#fff'; ctx.lineWidth = 2.2 * u;
-    if (m.hidden) ctx.setLineDash([3 * u, 2.5 * u]);
-    ctx.beginPath(); ctx.arc(x, cy, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = m.hidden ? col : '#fff'; ctx.font = `700 ${12 * u}px system-ui,sans-serif`; ctx.fillText(sym, x, cy + 4.3 * u);
-    ctx.globalAlpha = 1; ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(8,20,36,.75)';
+    const [, col] = BV_MK[m.kind] || BV_MK.other, [x, y] = pt, r = 16 * u, cy = y - 30 * u;
+    // tige : liseré sombre puis couleur du repère (pointillés s'il est caché)
+    ctx.lineCap = 'butt'; ctx.setLineDash(m.hidden ? [3 * u, 3 * u] : []);
+    ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.lineWidth = 4.5 * u; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, cy + r); ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = 2.5 * u; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, cy + r); ctx.stroke(); ctx.setLineDash([]);
+    drawMkPin(ctx, m.kind, x, cy, r, m.hidden);
+    ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(8,20,36,.75)';
     const l1 = m.name, l2 = `${km(m.d)} · ${mkDiff(m)}${m.hidden ? ' · derrière ' + (m.behind || 'le relief') : ''}`;
     ctx.font = `700 ${12 * u}px system-ui,sans-serif`; let w = ctx.measureText(l1).width; ctx.font = `${10.5 * u}px system-ui,sans-serif`; w = Math.max(w, ctx.measureText(l2).width) + 8 * u;
+    // l'étiquette cherche sa place avant que le rond soit réservé : sinon elle se heurtait à son propre rond et le nom n'était jamais écrit
+    const ly = cy - r - 5 * u, dy = bvSpot(boxes, x, w, ly - 26 * u, ly + 2 * u, [0, -38 * u, -76 * u, y + 30 * u - ly], u, H); // en dernier recours : sous le pied de la tige
     boxes.push([x - r - 2 * u, cy - r - 2 * u, x + r + 2 * u, y]); // le rond et sa tige
-    const ly = cy - r - 5 * u, dy = bvSpot(boxes, x, w, ly - 26 * u, ly + 4 * u, [0, -38 * u, -76 * u], u);
-    if (o.hits) o.hits.push({ box: [x - 40 * u, cy - r - 32 * u + (dy || 0), x + 40 * u, y + 4 * u], p: m });
+    if (o.hits) o.hits.push({ box: [x - 40 * u, Math.min(cy - r - 2 * u, ly + (dy || 0) - 26 * u), x + 40 * u, Math.max(y + 4 * u, ly + (dy || 0) + 4 * u)], p: m });
     if (dy == null) continue; // pas de place libre : le rond reste, sans étiquette
-    if (dy) { ctx.strokeStyle = col; ctx.lineWidth = u; ctx.beginPath(); ctx.moveTo(x, cy - r); ctx.lineTo(x, ly + dy + 5 * u); ctx.stroke(); ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(8,20,36,.75)'; }
+    if (dy < 0) { ctx.strokeStyle = col; ctx.lineWidth = u; ctx.beginPath(); ctx.moveTo(x, cy - r); ctx.lineTo(x, ly + dy + 5 * u); ctx.stroke(); ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(8,20,36,.75)'; }
     ctx.font = `700 ${12 * u}px system-ui,sans-serif`; ctx.strokeText(l1, x, ly + dy - 14 * u); ctx.fillStyle = '#fff'; ctx.fillText(l1, x, ly + dy - 14 * u);
     ctx.font = `${10.5 * u}px system-ui,sans-serif`; ctx.strokeText(l2, x, ly + dy); ctx.fillStyle = m.hidden ? '#ffe3a3' : '#dbe6f2'; ctx.fillText(l2, x, ly + dy);
   }
@@ -649,6 +682,8 @@ function drawOverlay(ctx, W, H, o) {
       ctx.globalAlpha = 1;
     }
   }
+  // tes repères passent avant les villages, cols, lacs et refuges : leur nom trouve plus souvent une place
+  if (S.markVis.length && S.lat != null) drawMarks(ctx, W, H, u, pr, o, boxes);
   if (o.names !== false && S.visPlaces.length) {
     let placed = 0;
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
@@ -671,7 +706,6 @@ function drawOverlay(ctx, W, H, o) {
     }
   }
   if (o.names !== false && S.showPoi && S.visPoi.length) drawPoi(ctx, W, H, u, P, boxes, o);
-  if (S.markVis.length && S.lat != null) drawMarks(ctx, W, H, u, pr, o, boxes);
   if (S.showSun && S.lat != null && o.sun !== false) drawSunMoon(ctx, W, H, u, pr, boxes);
   if (o.hits) drawTrack(ctx, W, H, u, pr, o, boxes);
   if (o.hits) S.labelBoxes = boxes; // pour les tests : aucune étiquette ne doit en chevaucher une autre
@@ -1515,11 +1549,10 @@ function drawTop() {
   // repères
   for (const m of S.marks) {
     const [x, y] = tvScr(...tvXY(m.lat, m.lon)); if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
-    const [, col, sym] = BV_MK[m.kind] || BV_MK.other;
-    c.fillStyle = col; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(x, y - 14, 10, 0, 7); c.fill(); c.stroke();
-    c.beginPath(); c.moveTo(x - 5, y - 6); c.lineTo(x, y); c.lineTo(x + 5, y - 6); c.fill();
-    c.fillStyle = '#fff'; c.font = '700 11px system-ui,sans-serif'; c.textAlign = 'center'; c.fillText(sym, x, y - 10);
-    c.font = '600 11.5px system-ui,sans-serif'; c.textAlign = 'left'; c.lineWidth = 3.5; c.strokeStyle = 'rgba(12,22,36,.8)'; c.strokeText(m.name, x + 13, y - 10); c.fillText(m.name, x + 13, y - 10);
+    const [, col] = BV_MK[m.kind] || BV_MK.other;
+    c.fillStyle = '#fff'; c.beginPath(); c.moveTo(x - 6, y - 8); c.lineTo(x, y); c.lineTo(x + 6, y - 8); c.fill();
+    drawMkPin(c, m.kind, x, y - 17, 13, false);
+    c.fillStyle = '#fff'; c.textAlign = 'left'; c.lineWidth = 3.5; c.strokeStyle = 'rgba(12,22,36,.8)'; c.strokeText(m.name, x + 16, y - 13); c.fillText(m.name, x + 16, y - 13);
   }
   if (TV.place) { const x = W / 2, y = H / 2; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 14, 0, 7); c.moveTo(x - 24, y); c.lineTo(x - 6, y); c.moveTo(x + 6, y); c.lineTo(x + 24, y); c.moveTo(x, y - 24); c.lineTo(x, y - 6); c.moveTo(x, y + 6); c.lineTo(x, y + 24); c.stroke(); }
   // ta position : précision du GPS, direction du téléphone, point bleu
@@ -2817,7 +2850,8 @@ function refreshMarks() {
     const li = document.createElement('li'), go = document.createElement('button'), b = document.createElement('b'), on = S.track === m.key;
     go.className = 'mkGo' + (on ? ' on' : ''); go.setAttribute('aria-pressed', String(on));
     go.setAttribute('aria-label', (on ? 'Ne plus suivre ' : 'Suivre ') + m.name);
-    b.textContent = m.name; go.append(b);
+    const pin = new Image(); pin.src = mkPinURL(m.kind || (m.mark && m.mark.kind)); pin.alt = ''; pin.className = 'mkPin';
+    b.textContent = m.name; go.append(pin, b);
     if (m.d != null) go.append(` · ${km(m.d)} · ${mkDiff(m)}${m.hidden ? ' · caché' : ''}`);
     if (on) { const t = document.createElement('span'); t.className = 'mkOn'; t.textContent = 'Suivi'; go.append(t); }
     // toucher un repère = le suivre (flèche dans la vue caméra), comme « Suivre ce point » de la fiche ; retoucher = ne plus le suivre
@@ -2833,7 +2867,7 @@ function refreshMarks() {
   }
   if (!S.marks.length) { const li = document.createElement('li'); li.textContent = 'Aucun repère pour l’instant. Pose-en un en arrivant au parking : tu le verras de partout, même caché.'; ul.append(li); }
 }
-for (const k in BV_MK) { const b = document.createElement('button'); b.className = 'btn'; b.dataset.k = k; b.textContent = BV_MK[k][0]; b.onclick = () => setMarkKind(k); $('#markKinds').append(b); }
+for (const k in BV_MK) { const b = document.createElement('button'); b.className = 'btn'; b.dataset.k = k; const im = new Image(); im.src = mkPinURL(k); im.alt = ''; b.append(im, k === 'other' ? 'Autre' : BV_MK[k][0]); b.onclick = () => setMarkKind(k); $('#markKinds').append(b); }
 $('#markOk').onclick = () => {
   if (!markAt) return;
   const g = DEM.get(markAt.lat, markAt.lon), name = ($('#markName').value || '').trim().slice(0, 40) || BV_MK[markKind][0];
