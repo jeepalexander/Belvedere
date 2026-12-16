@@ -4,6 +4,14 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.21] - 2026-12-16
+### Accueil en verre givré (co-auteur : Claude)
+- Le titre, le texte et les boutons de l'accueil sont réunis dans un bloc arrondi en verre givré (flou d'arrière-plan, liseré clair), avec le logo CimeAvue.
+- Boutons « Commencer », « Démonstration » et « Quitter » dans le bloc ; Quitter est creusé dans le verre (photo nette derrière).
+- En paysage, le même bloc est calé à gauche pour laisser la photo et ses étiquettes visibles.
+
+---
+
 ## [0.7.20] - 2026-12-15
 ### Ciel de nuit (co-auteur : Claude)
 - Ciel de nuit : nom de chaque étoile (sans chevauchement, les plus brillantes d'abord) et des constellations au milieu de leurs étoiles visibles ; dix lignes de figures en plus (Gémeaux, Scorpion, Lion, Grand Chien, Petite Ourse…).
