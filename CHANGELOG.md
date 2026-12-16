@@ -4,6 +4,16 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.26] - 2026-12-16
+### Modifié (co-auteur : Claude)
+- Zoom : boutons + et − juste au-dessus du bouton lunette (à sa gauche en paysage).
+- Page boussole : petite flèche rouge vers le nord, cap en grand centré dans l'axe de la boussole, état du gyroscope sous la boussole, tri par un interrupteur illustré à deux images (Plus proche / Plus haut).
+- Coupe du relief : interrupteur illustré « Suivre ce sommet » au-dessus de « Fiche du sommet ».
+- Interrupteurs : plus d'anneaux autour du rond, l'image se lit mieux.
+- Repères : pastilles illustrées lisibles sur la photo, panneau « Enregistrer un repère », toucher un repère de la liste pour le suivre, nom du repère affiché dans la vue caméra.
+
+---
+
 ## [0.7.25] - 2026-12-16
 ### Modifié (co-auteur : Claude)
 - Icône du zoom : lunette monoculaire verte en 3D (objectif enfoncé dans son bord, bosse et molette couchée), à la place des jumelles.
