@@ -2530,48 +2530,167 @@ $('#qrSend').onclick = async () => {
   try { await navigator.clipboard.writeText(S.shareUrl); $('#qrMsg').textContent = 'Lien copié.'; } catch (e) { $('#qrMsg').textContent = S.shareUrl; }
 };
 
-/* ---------- soleil et lune : panneau ---------- */
+/* ---------- soleil, lune et planètes : panneau en blocs, sous-page date et solstices ---------- */
 const pad2 = n => String(n).padStart(2, '0');
+const BV_ASTRO_IMG = { Soleil: 'astres/soleil.webp', Lune: 'astres/lune.webp', Mercure: 'astres/mercure.webp', Vénus: 'astres/venus.webp', Mars: 'astres/mars.webp', Jupiter: 'astres/jupiter.webp', Saturne: 'astres/saturne.webp', 'Cœur de la Voie lactée': 'astres/voie-lactee.webp' };
+const BV_DIR8 = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'];
+const bvDir8 = az => BV_DIR8[Math.round(az / 45) % 8];
+const bvDur = min => { min = Math.round(min); const h = Math.floor(min / 60), m = min % 60; return h ? `${h} h ${pad2(m)}` : `${m} min`; };
+const bvF1 = n => n.toFixed(1).replace('.', ',');
 function sunDateTime() {
   const [y, m, d] = ($('#sunDate').value || '').split('-').map(Number), mn = +$('#sunT').value;
   const dt = isFinite(y) && y ? new Date(y, m - 1, d, Math.floor(mn / 60), mn % 60) : new Date();
   return dt;
 }
+// une journée de soleil : durée entre lever et coucher (horizon plat), temps au-dessus de ta crête, plus haute hauteur
+function sunDayStats(day) {
+  let flat = 0, vis = 0, first = null, last = null, top = null, rise = null, set = null, prevUp = null;
+  for (let i = 0; i <= 720; i++) {
+    const t = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, i * 2), p = AS.sunPos(t, S.lat, S.lon);
+    const up = p.alt > -0.27, v = up && !behindRidge(p);
+    if (i < 720) { if (up) flat += 2; if (v) vis += 2; }
+    if (v) { if (!first) first = t; last = t; }
+    if (!top || p.alt > top.alt) top = { t, alt: p.alt, az: p.az };
+    if (prevUp === false && up) rise = p.az;
+    if (prevUp === true && !up) set = p.az;
+    prevUp = up;
+  }
+  return { flat, vis, first, last, top, rise, set };
+}
+// instant du solstice : longitude écliptique du soleil à 90° (juin) ou 270° (décembre)
+function solsticeAt(year, june) {
+  // longitude apparente du soleil (Meeus, précise à 0,01°), plus fine que AS.sun pour dater le solstice
+  const lam = d => { const T = d / 36525, M = D2R * (357.52911 + 35999.05029 * T), C = (1.914602 - 0.004817 * T) * Math.sin(M) + 0.019993 * Math.sin(2 * M) + 0.000289 * Math.sin(3 * M); return 280.46646 + 36000.76983 * T + C - 0.00569 - 0.00478 * Math.sin(D2R * (125.04 - 1934.136 * T)); };
+  const goal = june ? 90 : 270;
+  let d = AS.days(new Date(Date.UTC(year, june ? 5 : 11, 21, 12)));
+  for (let k = 0; k < 6; k++) { const e = ((lam(d) - goal) % 360 + 540) % 360 - 180; d -= e / 0.9856; }
+  return new Date((d + 10957.5) * 86400000);
+}
+function bvMoonPhase(f) {
+  const k = f.frac;
+  if (k < 0.03) return 'Nouvelle lune';
+  if (k > 0.97) return 'Pleine lune';
+  if (Math.abs(k - 0.5) < 0.06) return f.waxing ? 'Premier quartier' : 'Dernier quartier';
+  return k < 0.5 ? (f.waxing ? 'Premier croissant' : 'Dernier croissant') : (f.waxing ? 'Gibbeuse croissante' : 'Gibbeuse décroissante');
+}
+// icône de la lune avec sa vraie phase : l'image de la pleine lune, assombrie du côté non éclairé
+const bvMoonImg = new Image(); bvMoonImg.src = BV_ASTRO_IMG.Lune;
+function bvMoonIcon(f) {
+  const cv = document.createElement('canvas'), n = 112; cv.width = cv.height = n; cv.setAttribute('aria-hidden', 'true');
+  const paint = () => {
+    const c = cv.getContext('2d'); c.drawImage(bvMoonImg, 0, 0, n, n);
+    let im; try { im = c.getImageData(0, 0, n, n); } catch (e) { return; }
+    const ci = 2 * f.frac - 1, si = Math.sqrt(Math.max(0, 1 - ci * ci)) * (f.waxing ? 1 : -1) * (S.lat < 0 ? -1 : 1), r = n / 2 * 0.96, d = im.data;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const u = (x + 0.5 - n / 2) / r, v = (y + 0.5 - n / 2) / r, q = 1 - u * u - v * v; if (q <= 0) continue;
+      const l = u * si + Math.sqrt(q) * ci, s = 0.1 + 0.9 * Math.min(1, Math.max(0, (l + 0.04) / 0.08)), o = (y * n + x) * 4;
+      d[o] *= s; d[o + 1] *= s; d[o + 2] *= s * 1.04;
+    }
+    c.putImageData(im, 0, 0);
+  };
+  if (bvMoonImg.complete && bvMoonImg.naturalWidth) paint(); else bvMoonImg.addEventListener('load', paint, { once: true });
+  return cv;
+}
+function bvEl(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function bvImg(name) { const i = document.createElement('img'); i.src = BV_ASTRO_IMG[name]; i.alt = ''; i.decoding = 'async'; return i; }
+function bvCard(icon, title, sub) {
+  const card = bvEl('section', 'astro'), h = bvEl('header'), tx = bvEl('div');
+  h.append(typeof icon === 'string' ? bvImg(icon) : icon); tx.append(bvEl('b', '', title)); if (sub) tx.append(bvEl('small', '', sub)); h.append(tx);
+  const ul = bvEl('ul'); card.append(h, ul); return { card, ul };
+}
+function bvRow(ul, cls, time, text) { const li = bvEl('li', cls); if (time) li.append(bvEl('time', '', time)); li.append(bvEl('span', 'pn', text)); ul.append(li); return li; }
 function refreshSun() {
-  if (S.lat == null) { $('#sunNow').textContent = 'Position pas encore trouvée.'; $('#sunEv').textContent = ''; return; }
+  if (S.lat == null) { $('#sunNow').textContent = 'Position pas encore trouvée.'; $('#sunEv').textContent = ''; $('#sunWhen').textContent = 'Position pas encore trouvée.'; return; }
   const dt = sunDateTime(); $('#sunTv').textContent = hhmm(dt);
   if (S.showSun) S.sunAt = dt;
   const sp = bodyAt('sun', dt), mp = bodyAt('moon', dt), mf = AS.moonFrac(dt);
-  const f1 = n => n.toFixed(1).replace('.', ',');
   const state = p => p.alt < -0.27 ? 'sous l\'horizon' : behindRidge(p) ? 'derrière ta crête' : 'visible au-dessus de ta crête';
-  $('#sunNow').innerHTML = '';
-  const l1 = document.createElement('div'), l2 = document.createElement('div');
-  l1.textContent = `Soleil à ${hhmm(dt)} : direction ${Math.round(sp.az)}°, hauteur ${f1(sp.alt)}° (${state(sp)})`;
-  l2.textContent = `Lune : ${Math.round(mf.frac * 100)} % éclairée, direction ${Math.round(mp.az)}°, hauteur ${f1(mp.alt)}° (${state(mp)})`;
-  $('#sunNow').append(l1, l2);
-  const day = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()), ul = $('#sunEv'); ul.textContent = '';
-  for (const kind of ['sun', 'moon']) {
-    const ev = dayEvents(kind, day);
-    const h = document.createElement('li'); h.className = 'nfo'; h.innerHTML = ''; const b = document.createElement('b'); b.textContent = kind === 'sun' ? 'Soleil' : 'Lune'; h.append(b); ul.append(h);
-    if (!ev.length) { const li = document.createElement('li'); li.className = 'nfo'; li.textContent = 'aucun passage ce jour-là'; ul.append(li); }
-    for (const e of ev.slice(0, 8)) { const li = document.createElement('li'); li.className = e.cls; li.textContent = `${e.t} · ${e.text}`; ul.append(li); }
+  // sous-page : position du soleil et de la lune à l'heure choisie
+  $('#sunNow').textContent = '';
+  $('#sunNow').append(bvEl('div', '', `Soleil à ${hhmm(dt)} : direction ${Math.round(sp.az)}° (${bvDir8(sp.az)}), hauteur ${bvF1(sp.alt)}° (${state(sp)})`),
+    bvEl('div', '', `Lune : ${Math.round(mf.frac * 100)} % éclairée, direction ${Math.round(mp.az)}° (${bvDir8(mp.az)}), hauteur ${bvF1(mp.alt)}° (${state(mp)})`));
+  // page principale : le jour choisi, puis un bloc par astre
+  const now = new Date(), day = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()), today = day.toDateString() === now.toDateString();
+  const dayTxt = dt.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: day.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
+  const w = $('#sunWhen'); w.textContent = '';
+  if (today) w.append(`Aujourd'hui, ${dayTxt} · ${hhmm(dt)}`);
+  else { w.append(bvEl('b', '', dayTxt.charAt(0).toUpperCase() + dayTxt.slice(1) + ' · ' + hhmm(dt))); w.append(' (choisi avec le calendrier)'); }
+  const box = $('#sunEv'); box.textContent = '';
+  const st = sunDayStats(day);
+  const sun = bvCard('Soleil', 'Soleil', st.vis ? `${bvDur(st.vis)} au-dessus de ta crête · plus haut à ${bvF1(st.top.alt)}°` : 'Caché par ta crête toute la journée');
+  const sev = dayEvents('sun', day);
+  if (!sev.length) bvRow(sun.ul, 'nfo', '', 'Aucun lever ni coucher ce jour-là');
+  for (const e of sev.slice(0, 8)) bvRow(sun.ul, e.cls, e.t, e.text);
+  if (st.top && st.top.alt > 0) bvRow(sun.ul, 'nfo', hhmm(st.top.t), `Au plus haut, plein ${bvDir8(st.top.az)}`);
+  sun.ul.append(...[...sun.ul.children].sort((a, b) => (a.querySelector('time') || { textContent: '' }).textContent.localeCompare((b.querySelector('time') || { textContent: '' }).textContent)));
+  box.append(sun.card);
+  const md = AS.moonFrac(new Date(day.getFullYear(), day.getMonth(), day.getDate(), 22));
+  const moon = bvCard(bvMoonIcon(mf), 'Lune', `${bvMoonPhase(md)} · ${Math.round(md.frac * 100)} % éclairée ce soir`);
+  const mev = dayEvents('moon', day);
+  if (!mev.length) bvRow(moon.ul, 'nfo', '', 'Ni lever ni coucher ce jour-là');
+  for (const e of mev.slice(0, 8)) bvRow(moon.ul, e.cls, e.t, e.text);
+  box.append(moon.card);
+  const pl = bvCard('Saturne', 'Planètes et Voie lactée', 'La nuit qui suit, en nuit noire, au-dessus de ta crête');
+  const ne = nightEvents(day);
+  if (!ne.length) bvRow(pl.ul, 'nfo', '', 'Ni planète ni Voie lactée visibles cette nuit-là');
+  for (const e of ne) { const li = bvEl('li', 'pl'); li.append(bvImg(e.name in BV_ASTRO_IMG ? e.name : 'Saturne'), bvEl('span', 'pn', e.name), bvEl('span', 't', `${hhmm(e.first)} → ${hhmm(e.last)}`)); pl.ul.append(li); }
+  box.append(pl.card);
+  if (!$('#sunDay').hidden) refreshSols();
+}
+// sous-page : les deux solstices qui suivent le jour choisi, vus depuis ta position et ta crête
+let bvSolsKey = '', bvSolsProf = null;
+function refreshSols() {
+  const box = $('#solsList');
+  if (S.lat == null) { box.textContent = ''; return; }
+  const dt = sunDateTime(), day = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()), key = day.valueOf() + '|' + S.lat.toFixed(3) + '|' + S.lon.toFixed(3);
+  if (key === bvSolsKey && box.childElementCount && bvSolsProf === S.prof) return;
+  box.textContent = ''; bvSolsKey = key; bvSolsProf = S.prof;
+  const today = sunDayStats(day), y = day.getFullYear();
+  const next = june => { let t = solsticeAt(y, june); if (t < day) t = solsticeAt(y + 1, june); return t; };
+  const list = [next(false), next(true)].map(t => ({ t, june: t.getMonth() === 5 })).sort((a, b) => a.t - b.t), stats = [];
+  for (const s of list) {
+    const winter = (s.june && S.lat < 0) || (!s.june && S.lat >= 0), d0 = new Date(s.t.getFullYear(), s.t.getMonth(), s.t.getDate()), st = sunDayStats(d0);
+    stats.push({ winter, st });
+    const dd = Math.round((d0 - day) / 86400000);
+    const c = bvCard('Soleil', winter ? 'Solstice d\'hiver' : 'Solstice d\'été',
+      `${s.t.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} à ${hhmm(s.t)} · ${dd === 0 ? 'ce jour-là' : dd === 1 ? 'demain' : 'dans ' + dd + ' jours'}`);
+    c.card.classList.add(winter ? 'sol-hiver' : 'sol-ete');
+    const p = bvEl('p', '', winter ? 'Le jour le plus court de l\'année : le soleil se lève le plus au sud-est, monte le moins haut à midi et les reliefs au sud le cachent plus longtemps. Ensuite, les jours rallongent.'
+      : 'Le jour le plus long de l\'année : le soleil se lève au nord-est, passe le plus haut à midi et se couche au nord-ouest. Ensuite, les jours raccourcissent.');
+    if (S.lat < 0) p.textContent = winter ? 'Le jour le plus court de l\'année : le soleil monte le moins haut à midi. Ensuite, les jours rallongent.' : 'Le jour le plus long de l\'année : le soleil passe le plus haut à midi. Ensuite, les jours raccourcissent.';
+    c.card.insertBefore(p, c.ul);
+    bvRow(c.ul, 'nfo', '', `${winter ? 'Jour le plus court' : 'Jour le plus long'} : ${bvDur(st.flat)} entre lever et coucher (horizon plat)`);
+    bvRow(c.ul, st.vis ? 'ok' : 'warn', '', st.vis ? `Soleil au-dessus de ta crête : ${bvDur(st.vis)}, de ${hhmm(st.first)} à ${hhmm(st.last)}` : 'Soleil caché par ta crête toute la journée');
+    if (st.top) bvRow(c.ul, 'nfo', '', `Au plus haut à ${hhmm(st.top.t)} : ${bvF1(st.top.alt)}° au-dessus de l'horizon`);
+    if (st.rise != null && st.set != null) bvRow(c.ul, 'nfo', '', `Se lève au ${Math.round(st.rise)}° (${bvDir8(st.rise)}), se couche au ${Math.round(st.set)}° (${bvDir8(st.set)})`);
+    box.append(c.card);
   }
-  const ne = nightEvents(day), h = document.createElement('li'); h.className = 'nfo'; const hb = document.createElement('b'); hb.textContent = 'Nuit noire, au-dessus de ta crête'; h.append(hb); ul.append(h);
-  if (!ne.length) { const li = document.createElement('li'); li.className = 'nfo'; li.textContent = 'ni planète ni Voie lactée visibles cette nuit-là'; ul.append(li); }
-  for (const e of ne) { const li = document.createElement('li'); li.className = 'ok'; li.textContent = `${e.name} : de ${hhmm(e.first)} à ${hhmm(e.last)}`; ul.append(li); }
+  // le jour choisi comparé aux deux solstices
+  const w = stats.find(s => s.winter), su = stats.find(s => !s.winter);
+  if (w && su) {
+    const c = bvCard('Soleil', 'Le jour choisi', `${bvDur(today.vis)} de soleil au-dessus de ta crête`);
+    c.card.querySelector('header img').style.opacity = '.75';
+    bvRow(c.ul, 'nfo', '', `${bvDur(Math.max(0, today.vis - w.st.vis))} de plus qu'au solstice d'hiver`);
+    bvRow(c.ul, 'nfo', '', `${bvDur(Math.max(0, su.st.vis - today.vis))} de moins qu'au solstice d'été`);
+    box.prepend(c.card);
+  }
 }
 function setSunNow() {
   const n = new Date(); $('#sunDate').value = `${n.getFullYear()}-${pad2(n.getMonth() + 1)}-${pad2(n.getDate())}`; $('#sunT').value = n.getHours() * 60 + n.getMinutes();
   S.sunAt = null; refreshSun();
 }
+const bvSetTgl = (el, on) => el.setAttribute('aria-checked', String(!!on));
 $('#sunBtn').onclick = () => { if (!$('#sunDate').value) setSunNow(); else refreshSun(); $('#sunPanel').hidden = false; };
-$('#closeSun').onclick = () => { $('#sunPanel').hidden = true; };
-$('#sunDate').oninput = $('#sunT').oninput = refreshSun;
-$('#sunReset').onclick = setSunNow;
-$('#skyShow').classList.toggle('sel', S.showSky); $('#skyShow').setAttribute('aria-pressed', String(S.showSky));
-$('#skyShow').onclick = () => { S.showSky = !S.showSky; lsSet('bv.sky', S.showSky ? '1' : '0'); $('#skyShow').classList.toggle('sel', S.showSky); $('#skyShow').setAttribute('aria-pressed', String(S.showSky)); };
-$('#sunShow').classList.toggle('sel', S.showSun); $('#sunShow').setAttribute('aria-pressed', String(S.showSun));
-$('#sunShow').onclick = () => { S.showSun = !S.showSun; lsSet('bv.sun', S.showSun ? '1' : '0'); $('#sunShow').classList.toggle('sel', S.showSun); $('#sunShow').setAttribute('aria-pressed', String(S.showSun)); S.sunAt = S.showSun ? sunDateTime() : null; if (S.showSun) $('#sunPanel').hidden = true; };
+$('#closeSun').onclick = () => { $('#sunPanel').hidden = true; $('#sunDay').hidden = true; };
+$('#sunCal').onclick = () => { $('#sunDay').hidden = false; refreshSols(); $('#sunDay').scrollTop = 0; };
+$('#sunDayBack').onclick = () => { $('#sunDay').hidden = true; };
+$('#sunDate').oninput = refreshSun;
+$('#sunT').oninput = () => { refreshSun(); };
+$('#sunReset').onclick = () => { setSunNow(); refreshSols(); };
+bvSetTgl($('#skyShow'), S.showSky);
+$('#skyShow').onclick = () => { S.showSky = !S.showSky; lsSet('bv.sky', S.showSky ? '1' : '0'); bvSetTgl($('#skyShow'), S.showSky); };
+bvSetTgl($('#sunShow'), S.showSun);
+$('#sunShow').onclick = () => { S.showSun = !S.showSun; lsSet('bv.sun', S.showSun ? '1' : '0'); bvSetTgl($('#sunShow'), S.showSun); S.sunAt = S.showSun ? sunDateTime() : null; };
 
 /* ---------- mode guide ---------- */
 let guideSort = 'd', guideSel = null;
@@ -2777,7 +2896,7 @@ $('#goBtn').onclick = () => begin(false);
 // CloseWatcher (Chrome 120+) reçoit la touche retour sans ajouter d'entrée à l'historique : c'est important, car Chrome ne laisse
 // window.close() fermer l'app que si son historique n'a qu'une entrée (0.7.11 : « Quitter » ne marchait plus après un aller-retour).
 // Sans CloseWatcher (Safari, Firefox), on garde une entrée d'historique pour la vue.
-const BV_PANELS = ['#news', '#qrPanel', '#markPanel', '#peakSheet', '#coupe', '#sheet', '#album', '#sunPanel', '#guidePanel', '#relPanel', '#dataPanel', '#gpxPanel', '#topView'];
+const BV_PANELS = ['#news', '#qrPanel', '#markPanel', '#peakSheet', '#coupe', '#sheet', '#album', '#sunDay', '#sunPanel', '#guidePanel', '#relPanel', '#dataPanel', '#gpxPanel', '#topView'];
 let bvWatch = null;
 function bvPushView() {
   if (typeof CloseWatcher === 'function') {
@@ -2937,6 +3056,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   });
 }
 if (qs.get('demo') === '1') begin(true);
-window.__bv = S; window.__bvx = { setZoom, AS, sunPath, basisFromOri, screenBasis, projector, bodyAt, dayEvents, reliability, guideItems, planHeading, openPeak, trackTarget, overpassQuery, setGpx, sunState, gpxSun, drawGpxProf, seesPeak, belvAhead, seenAt, setSeen, computePoi, addPeaks, sayText, aimedPeak, computeMarks, openMarks, planetRaDec, nightEvents, skyDark, galEq, QR, bvShareUrl, openShare, refreshGpxPanel, TV, openTop, elev: (a, b) => DEM.get(a, b) }; window.__bvCompute = computeSkyline;
+window.__bv = S; window.__bvx = { setZoom, AS, sunPath, basisFromOri, screenBasis, projector, bodyAt, dayEvents, reliability, guideItems, planHeading, openPeak, trackTarget, overpassQuery, setGpx, sunState, gpxSun, drawGpxProf, seesPeak, belvAhead, seenAt, setSeen, computePoi, addPeaks, sayText, aimedPeak, computeMarks, openMarks, planetRaDec, nightEvents, solsticeAt, sunDayStats, bvMoonPhase, skyDark, galEq, QR, bvShareUrl, openShare, refreshGpxPanel, TV, openTop, elev: (a, b) => DEM.get(a, b) }; window.__bvCompute = computeSkyline;
 requestAnimationFrame(frame);
 })();

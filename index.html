@@ -111,12 +111,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 progress{width:100%;max-width:420px}
 #gpxPanel .gpxBox{width:100%;max-width:420px;margin:6px 0}
 #gpxPanel [hidden]{display:none!important}
-#gpxPanel .tgl{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.12);padding:12px 2px;font-size:15px;color:inherit}
-#gpxPanel .tgl small{display:block;font-size:12.5px;opacity:.7;margin-top:2px}
-#gpxPanel .tgl i{flex:none;position:relative;width:50px;height:30px;border-radius:15px;background:rgba(255,255,255,.22);transition:background .2s}
-#gpxPanel .tgl i::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
-#gpxPanel .tgl[aria-checked=true] i{background:var(--warn)}
-#gpxPanel .tgl[aria-checked=true] i::after{transform:translateX(20px)}
+#gpxPanel .tgl,#sunPanel .tgl{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.12);padding:12px 2px;font-size:15px;color:inherit}
+#gpxPanel .tgl small,#sunPanel .tgl small{display:block;font-size:12.5px;opacity:.7;margin-top:2px}
+#gpxPanel .tgl i,#sunPanel .tgl i{flex:none;position:relative;width:50px;height:30px;border-radius:15px;background:rgba(255,255,255,.22);transition:background .2s}
+#gpxPanel .tgl i::after,#sunPanel .tgl i::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+#gpxPanel .tgl[aria-checked=true] i,#sunPanel .tgl[aria-checked=true] i{background:var(--warn)}
+#gpxPanel .tgl[aria-checked=true] i::after,#sunPanel .tgl[aria-checked=true] i::after{transform:translateX(20px)}
 #gpxPanel .gpxLbl{font-size:13px;opacity:.75;margin:12px 2px 6px;text-align:left}
 #gpxPanel .gpxLine{display:flex;gap:8px}
 #gpxPanel .gpxLine>*{flex:1}
@@ -136,8 +136,38 @@ progress{width:100%;max-width:420px}
 .info .ok::before,.info .warn::before,.info .bad::before,.info .nfo::before{content:"●";margin-right:8px}
 .info .ok::before{color:var(--ok)}.info .warn::before{color:var(--warn)}.info .bad::before{color:#ff7b7b}.info .nfo::before{color:#9fb0c6}
 #pkSub,#sunNow,#relNote{max-width:420px;font-size:14px;line-height:1.45;text-align:center;margin:4px 0}
-#sunPanel input[type=date]{padding:10px;border-radius:12px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.08);color:#fff;font-size:16px;color-scheme:dark}
-#sunPanel input[type=range]{width:100%}
+/* panneau soleil, lune et planètes : blocs avec icônes, sous-page date et solstices */
+#sunHead{position:relative;width:100%;max-width:440px;display:flex;align-items:center;justify-content:center;min-height:48px}
+#sunHead h2{margin:0}
+#sunCal{position:absolute;right:0;top:0;width:48px;height:48px;border-radius:14px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.08);padding:0;display:flex;align-items:center;justify-content:center}
+#sunCal svg{width:24px;height:24px}
+#sunWhen{margin:6px 0 4px;font-size:14px;opacity:.85;text-align:center}
+#sunWhen b{color:var(--warn);font-weight:600}
+#sunEv,#solsList{width:100%;max-width:440px;display:flex;flex-direction:column;gap:12px;margin:10px 0}
+.astro{border-radius:20px;background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.14);padding:12px 14px}
+.astro header{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.astro header img,.astro header canvas{width:56px;height:56px;flex:none}
+.astro header b{display:block;font-size:17px;font-weight:600}
+.astro header small{display:block;font-size:13px;opacity:.75;margin-top:2px}
+.astro ul{list-style:none;margin:0;padding:0}
+.astro li{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid rgba(255,255,255,.09);font-size:14.5px}
+.astro li time,.astro li .t{flex:none;min-width:48px;font-weight:600;font-variant-numeric:tabular-nums}
+.astro li img{width:30px;height:30px;flex:none}
+.astro li::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:#9fb0c6}
+.astro li.ok::before{background:var(--ok)}.astro li.warn::before{background:var(--warn)}
+.astro li.pl::before{display:none}
+.astro li .pn{flex:1}
+.astro li .none{opacity:.7}
+#sunTgls{width:100%;max-width:440px;margin:4px 0 6px}
+#sunDay{background:#070b14}
+#sunDay h2{margin-bottom:4px}
+.astro.sol-hiver{background:linear-gradient(160deg,rgba(140,180,255,.16),rgba(255,255,255,.03));border-color:rgba(160,195,255,.28)}
+.astro.sol-ete{background:linear-gradient(160deg,rgba(255,190,90,.16),rgba(255,255,255,.03));border-color:rgba(255,200,120,.3)}
+#sunDay .lead{max-width:420px;font-size:13px;opacity:.8;text-align:center;margin:0 0 6px}
+#sunDay #sunNow{max-width:440px;text-align:center;font-size:14.5px;line-height:1.45}
+#solsList .astro p{margin:4px 0 6px;font-size:13.5px;line-height:1.45;opacity:.85}
+#sunDay input[type=date]{padding:10px;border-radius:12px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.08);color:#fff;font-size:16px;color-scheme:dark}
+#sunDay input[type=range]{width:100%}
 #guidePlan{width:100%;max-width:420px;aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.04)}
 #guideList{width:100%;max-width:420px;text-align:left;padding:0;margin:8px 0;list-style:none;font-size:14px}
 #guideList li{display:flex;gap:10px;align-items:baseline;padding:9px 4px;border-bottom:1px solid rgba(255,255,255,.12);cursor:pointer}
@@ -397,14 +427,24 @@ progress{width:100%;max-width:420px}
   <div class="row"><button class="btn" id="qrSend">Envoyer le lien</button><button class="btn pri" id="qrClose">Fermer</button></div>
 </div>
 <div id="sunPanel" class="sheet" hidden>
-  <h2>Soleil, lune et ciel de nuit</h2>
-  <p id="relNote2" style="max-width:420px;font-size:13px;opacity:.8;text-align:center;margin:0 0 6px">Heures calculées pour ta position et ta vraie crête.</p>
+  <div id="sunHead"><h2>Soleil, lune et planètes</h2><button id="sunCal" aria-label="Date, heure et solstices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="17" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M7.5 13.5h2M11 13.5h2M14.5 13.5h2M7.5 17h2M11 17h2"/></svg></button></div>
+  <p id="sunWhen"></p>
+  <div id="sunEv"></div>
+  <div id="sunTgls">
+    <button class="tgl" id="sunShow" role="switch" aria-checked="false"><span>Afficher dans la vue<small>Course du soleil sur ta crête, ou la lune la nuit</small></span><i aria-hidden="true"></i></button>
+    <button class="tgl" id="skyShow" role="switch" aria-checked="true"><span>Ciel de nuit<small>Étoiles, planètes et Voie lactée quand il fait nuit</small></span><i aria-hidden="true"></i></button>
+  </div>
+  <div class="row"><button class="btn" id="closeSun">Fermer</button></div>
+</div>
+<div id="sunDay" class="sheet" hidden>
+  <h2>Date et solstices</h2>
+  <p id="relNote2" class="lead">Choisis un jour et une heure : tout le panneau se recalcule pour ta position et ta vraie crête.</p>
   <div class="row"><input type="date" id="sunDate" aria-label="Date"></div>
   <div class="row" style="width:100%;max-width:420px;flex-wrap:nowrap"><input type="range" id="sunT" min="0" max="1439" aria-label="Heure"><b id="sunTv" style="min-width:48px">12:00</b></div>
   <div id="sunNow"></div>
-  <ul class="info" id="sunEv"></ul>
-  <div class="row"><button class="btn" id="sunShow" aria-pressed="false">Afficher dans la vue</button><button class="btn" id="skyShow" aria-pressed="true">Ciel de nuit</button><button class="btn" id="sunReset">Maintenant</button></div>
-  <div class="row"><button class="btn" id="closeSun">Fermer</button></div>
+  <div class="row"><button class="btn" id="sunReset">Maintenant</button></div>
+  <div id="solsList"></div>
+  <div class="row"><button class="btn pri" id="sunDayBack">Retour</button></div>
 </div>
 <div id="guidePanel" class="sheet" hidden>
   <h2>Mode guide</h2>

@@ -11,7 +11,7 @@ ok(swAssets.length >= 5 && swAssets.every(f => fs.existsSync(path.join(SRC, f)))
 // copie du site dans un dossier temporaire (le test de mise à jour y change la version)
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bv-'));
 if (!swAssets.includes('index.html')) swAssets.push('index.html');
-for (const f of ['sw.js', ...swAssets]) fs.copyFileSync(path.join(SRC, f), path.join(root, f));
+for (const f of ['sw.js', ...swAssets]) { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.copyFileSync(path.join(SRC, f), path.join(root, f)); }
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const version = (read('sw.js').match(/APP_VERSION = '([\d.]+)'/) || [])[1];
 
@@ -395,12 +395,28 @@ const srv = http.createServer((q, r) => {
     const evs = await p.evaluate(() => __bvx.dayEvents('sun', new Date(2026, 5, 21)).map(e => e.text));
     ok(evs.some(e => /crête/.test(e)), 'le soleil passe derrière la crête dans la journée : ' + evs.join(' | '));
     await p.click('#sunBtn'); await p.waitForTimeout(300);
-    ok(await p.evaluate(() => !document.querySelector('#sunPanel').hidden && document.querySelectorAll('#sunEv li').length >= 4 && /Soleil/.test(document.querySelector('#sunNow').textContent)), 'panneau soleil et lune rempli');
-    ok(await p.evaluate(() => __bv.showSun === true && document.querySelector('#sunShow').classList.contains('sel')), 'soleil (ou lune la nuit) affiché par défaut');
+    ok(await p.evaluate(() => !document.querySelector('#sunPanel').hidden && document.querySelectorAll('#sunEv .astro').length === 3 && document.querySelectorAll('#sunEv li').length >= 4 && document.querySelectorAll('#sunEv .astro header img, #sunEv .astro header canvas').length === 3 && /Soleil/.test(document.querySelector('#sunNow').textContent)), 'panneau soleil, lune et planètes : trois blocs avec icônes');
+    ok(await p.evaluate(() => document.querySelector('#sunDate').offsetParent === null && document.querySelector('#sunT').offsetParent === null), 'date et heure rangées dans la sous-page');
+    ok(await p.evaluate(() => __bv.showSun === true && document.querySelector('#sunShow').getAttribute('aria-checked') === 'true' && document.querySelector('#sunShow').getAttribute('role') === 'switch'), 'soleil (ou lune la nuit) affiché par défaut, interrupteur allumé');
     await p.click('#sunShow'); await p.waitForTimeout(200);
-    ok(await p.evaluate(() => __bv.showSun === false && localStorage.getItem('bv.sun') === '0'), 'affichage du soleil coupé et retenu');
+    ok(await p.evaluate(() => __bv.showSun === false && localStorage.getItem('bv.sun') === '0' && document.querySelector('#sunShow').getAttribute('aria-checked') === 'false'), 'affichage du soleil coupé et retenu');
     await p.click('#sunShow'); await p.waitForTimeout(300);
-    ok(await p.evaluate(() => __bv.showSun === true && document.querySelector('#sunPanel').hidden), 'soleil et lune affichés dans la vue');
+    ok(await p.evaluate(() => __bv.showSun === true && !document.querySelector('#sunPanel').hidden), 'soleil et lune affichés dans la vue, le panneau reste ouvert');
+    const skyWas = await p.evaluate(() => __bv.showSky);
+    await p.click('#skyShow'); await p.waitForTimeout(150);
+    ok(await p.evaluate(w => __bv.showSky === !w && document.querySelector('#skyShow').getAttribute('aria-checked') === String(!w), skyWas), 'interrupteur du ciel de nuit');
+    await p.click('#skyShow'); await p.waitForTimeout(150);
+    // sous-page : icône calendrier, date, heure et solstices
+    await p.click('#sunCal'); await p.waitForTimeout(300);
+    const sols = await p.evaluate(() => { const X = __bvx, w = X.solsticeAt(2026, false), j = X.solsticeAt(2026, true), j7 = X.solsticeAt(2027, true); return { w: w.getTime(), j: j.getTime(), j7: j7.getTime(), cards: [...document.querySelectorAll('#solsList .astro b')].map(b => b.textContent), open: !document.querySelector('#sunDay').hidden && document.querySelector('#sunDate').offsetParent !== null }; });
+    const off = (t, ref) => Math.abs(t - ref) / 60000;
+    ok(off(sols.w, Date.UTC(2026, 11, 21, 20, 50)) < 15 && off(sols.j, Date.UTC(2026, 5, 21, 8, 24)) < 15 && off(sols.j7, Date.UTC(2027, 5, 21, 14, 11)) < 15, `instants des solstices (écarts ${off(sols.w, Date.UTC(2026, 11, 21, 20, 50)).toFixed(0)}, ${off(sols.j, Date.UTC(2026, 5, 21, 8, 24)).toFixed(0)}, ${off(sols.j7, Date.UTC(2027, 5, 21, 14, 11)).toFixed(0)} min)`);
+    ok(sols.open && sols.cards.includes("Solstice d'hiver") && sols.cards.includes("Solstice d'été"), 'sous-page ouverte avec les deux solstices : ' + sols.cards.join(' | '));
+    const sst = await p.evaluate(() => { const X = __bvx, w = X.sunDayStats(new Date(2026, 11, 21)), s = X.sunDayStats(new Date(2027, 5, 21)); return { wf: w.flat, sf: s.flat, wt: w.top.alt, st: s.top.alt }; });
+    ok(sst.sf > sst.wf + 120 && sst.st > sst.wt + 40, `solstices : jour d'été ${sst.sf} min contre ${sst.wf} min l'hiver, soleil à ${sst.st.toFixed(1)}° contre ${sst.wt.toFixed(1)}°`);
+    await p.click('#sunDayBack'); await p.waitForTimeout(200);
+    ok(await p.evaluate(() => document.querySelector('#sunDay').hidden && !document.querySelector('#sunPanel').hidden), 'retour de la sous-page vers le panneau');
+    await p.click('#closeSun'); await p.waitForTimeout(150);
     const spth = await p.evaluate(() => { const r = __bvx.sunPath(new Date(2026, 5, 21, 12)), e = __bvx.dayEvents('sun', new Date(2026, 5, 21)).filter(x => /crête/.test(x.text)); return { n: r.pts.length, rise: r.rise && r.rise.t.getHours() * 60 + r.rise.t.getMinutes(), set: r.set && r.set.t.getHours() * 60 + r.set.t.getMinutes(), riseAz: r.rise && r.rise.az, setAz: r.set && r.set.az, ev: e.map(x => x.at.getHours() * 60 + x.at.getMinutes()) }; });
     ok(spth.n > 300 && spth.rise != null && spth.set != null && spth.rise < spth.set && spth.riseAz < 180 && spth.setAz > 180 && spth.ev.some(m => Math.abs(m - spth.rise) <= 2) && spth.ev.some(m => Math.abs(m - spth.set) <= 2), `course du soleil : lever réel ${spth.rise} min, coucher réel ${spth.set} min, d'accord avec le panneau`);
     // étiquettes du lever, du soleil et des heures quand le soleil vient de se lever : aucune ne se chevauche
