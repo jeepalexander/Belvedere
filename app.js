@@ -844,15 +844,16 @@ async function onPosition(first) {
   const r = tileRange(S.lat, S.lon, 60);
   const online = navigator.onLine;
   await ensureTiles(r, online, (d, t) => setChip(`Relief ${d}/${t}`));
-  computeSkyline(); // relief, tracé et sommets déjà en cache s'affichent tout de suite, sans attendre le réseau
+  $('#loadNote').hidden = true; computeSkyline(); // relief, tracé et sommets déjà en cache s'affichent tout de suite, sans attendre le réseau
   if (!S.provisional) lsSet('bv.lastPos', JSON.stringify({ lat: S.lat, lon: S.lon, t: Date.now() }));
   let more = false;
-  if (online && first && !hasNearbyPeaks()) { try { await fetchPeaks(S.lat, S.lon, 60); more = true; } catch (e) { $('#chipPos').textContent = 'Sommets : réseau indisponible'; } }
+  if (online && first && !hasNearbyPeaks()) { try { await fetchPeaks(S.lat, S.lon, 60); more = true; } catch (e) { setChip('Sommets : réseau indisponible'); } }
   else if (online && first && !S.nearPlace && ![...S.places.values()].some(p => approxDist(p, S) < 30000)) { try { await fetchPlaces(S.lat, S.lon, 45); more = true; } catch (e) {} }
   if (more) computePeaks();
 }
 function hasNearbyPeaks() { for (const p of S.peaks.values()) if (approxDist(p, S) < 30000) return true; return false; }
-function setChip(t) { $('#chipPos').textContent = t; }
+// messages de chargement : la pastille de cap est dans la page boussole, une note les montre sur la vue le temps du chargement
+function setChip(t) { $('#chipPos').textContent = t; const n = $('#loadNote'); n.textContent = t; n.hidden = false; clearTimeout(setChip.t); setChip.t = setTimeout(() => { n.hidden = true; }, 4000); }
 
 /* ---------- cadenas, recalage manuel ---------- */
 let bvLockCloseT = 0;
@@ -2373,12 +2374,11 @@ async function hwZoomTo(z) {
   } catch (e) { ZM.cap = null; S.hwZoom = 1; zoomCss(); } // zoom refusé : agrandissement à l'écran seulement
   ZM.busy = false;
 }
-const BV_BINO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="15.5" r="3.5"/><circle cx="17.5" cy="15.5" r="3.5"/><path d="M10 15.5h4M3 15l2-8.5h3L10 15M21 15l-2-8.5h-3L14 15"/></svg>';
 const fmtZoom = z => '×' + (Math.round(z * 10) / 10).toString().replace('.', ',');
 function zoomUi() {
   const on = S.zoom > 1;
   $('#zoomWrap').classList.toggle('on', on);
-  $('#zoomVal').innerHTML = on ? fmtZoom(S.zoom) : BV_BINO;
+  $('#zoomVal').innerHTML = on ? fmtZoom(S.zoom) : '<img src="icones/jumelles.webp" alt="">'; $('#zoomVal').classList.toggle('zon', on);
   $('#zoomVal').setAttribute('aria-label', on ? `Jumelles ${fmtZoom(S.zoom)} : toucher pour revenir à la vue normale` : 'Jumelles : rapprocher le paysage');
   $('#zoomIn').disabled = S.zoom >= BV_ZMAX - 0.01; $('#zoomOut').disabled = !on;
 }

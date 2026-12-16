@@ -46,8 +46,9 @@ const srv = http.createServer((q, r) => {
     ok(await p.evaluate(() => !document.querySelector('#gpxPanel').hidden && document.querySelector('#dataPanel').hidden), 'bouton GPX : seul le panneau GPX s\'ouvre');
     await p.click('#closeGpx');
     // disposition des boutons : lumière et boussole à gauche de la photo, caméra à sa droite, cadenas en bas à droite, données et GPX en haut à droite
-    const lay = await p.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(); return { sh: r('shutter'), sun: r('sunBtn'), gd: r('guideBtn'), fl: r('flipBtn'), lk: r('lock'), da: r('dataBtn'), gp: r('gpxBtn'), W: innerWidth, H: innerHeight }; });
-    ok(lay.sun.right < lay.sh.left && lay.gd.right < lay.sh.left && lay.fl.left > lay.sh.right && lay.lk.left > lay.fl.right && lay.lk.bottom > lay.H - 120 && Math.abs((lay.lk.top + lay.lk.bottom) / 2 - (lay.sh.top + lay.sh.bottom) / 2) < 4, 'barre du bas : lumière, boussole, photo, caméra, cadenas');
+    const lay = await p.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(); return { sh: r('shutter'), sun: r('sunBtn'), gd: r('guideBtn'), fl: r('flipBtn'), zm: r('zoomVal'), lk: r('lock'), da: r('dataBtn'), gp: r('gpxBtn'), W: innerWidth, H: innerHeight }; });
+    ok(lay.sun.right < lay.sh.left && lay.gd.right < lay.sh.left && lay.zm.left > lay.sh.right && lay.lk.left > lay.zm.right && lay.lk.bottom > lay.H - 120 && Math.abs((lay.lk.top + lay.lk.bottom) / 2 - (lay.sh.top + lay.sh.bottom) / 2) < 4, 'barre du bas : soleil, boussole, photo, jumelles, cadenas');
+    ok(lay.fl.bottom < lay.sh.top && Math.abs((lay.fl.left + lay.fl.right) / 2 - (lay.sh.left + lay.sh.right) / 2) < 2, 'caméra avant/arrière au-dessus du bouton photo');
     const blk = await p.evaluate(() => { const b = document.getElementById('bar'), cs = getComputedStyle(b, '::before'), br = b.getBoundingClientRect(), h = parseFloat(cs.height), bot = br.bottom - parseFloat(cs.bottom), r = id => document.getElementById(id).getBoundingClientRect(); return { top: bot - h, bot, blur: cs.backdropFilter || cs.webkitBackdropFilter, sh: r('shutter'), lk: r('lock'), sun: r('sunBtn') }; });
     ok(/blur/.test(blk.blur) && blk.sh.top < blk.top && blk.sh.bottom > blk.bot && blk.lk.top > blk.top && blk.lk.bottom < blk.bot && blk.sun.top > blk.top && blk.sun.bottom < blk.bot, `bloc givré du bas : boutons et cadenas dedans, bouton photo qui dépasse (${blk.top.toFixed(0)}–${blk.bot.toFixed(0)}, photo ${blk.sh.top.toFixed(0)}–${blk.sh.bottom.toFixed(0)}, cadenas ${blk.lk.top.toFixed(0)}–${blk.lk.bottom.toFixed(0)})`);
     const pho = await p.evaluate(async () => { const ims = ['#sunBtn img', '#guideBtn img', '#lockIcon'].map(q => document.querySelector(q)); await Promise.all(ims.map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; }))); const st = q => getComputedStyle(document.querySelector(q)); return { w: ims.map(i => i.naturalWidth), bg: ['#sunBtn', '#guideBtn', '#lock'].map(q => st(q).backgroundColor + '/' + st(q).borderTopWidth) }; });
@@ -470,9 +471,11 @@ const srv = http.createServer((q, r) => {
     await p.click('#pkClose'); await p.click('#closeGuide');
 
     // ---------- fiabilité, options, mode sobre
+    await p.click('#guideBtn'); await p.waitForTimeout(200);
+    ok(await p.evaluate(() => !!document.querySelector('#guidePanel #chipPos') && /Cap \d+/.test(document.querySelector('#chipPos').textContent) && !!document.querySelector('#guidePanel #chipAuto')), 'cap et recalage dans la page boussole');
     await p.click('#chipAuto'); await p.waitForTimeout(200);
     ok(await p.evaluate(() => !document.querySelector('#relPanel').hidden && document.querySelectorAll('#relList li').length >= 3), 'pastille de fiabilité : détail ouvert');
-    await p.click('#closeRel');
+    await p.click('#closeRel'); await p.click('#closeGuide');
     await p.click('#dataBtn');
     await p.click('#optHidden'); ok(await p.evaluate(() => __bv.showHidden === false && localStorage.getItem('bv.hidden') === '0'), 'option sommets cachés : désactivée et mémorisée');
     await p.click('#optHidden');
@@ -577,8 +580,8 @@ const srv = http.createServer((q, r) => {
     ok(ori && ori.r.join() === '1,0,0' && ori.u.join() === '0,0,1' && ori.f.join() === '0,1,0', 'paysage : droite de l\'écran à l\'est, haut vers le ciel, caméra au nord ' + JSON.stringify(ori));
     const fl = await L.evaluate(() => { const pr = __bvx.projector(844, 390, { dims: { w: 1920, h: 1080 }, basis: { r: [1, 0, 0], u: [0, 0, 1], f: [0, 1, 0] }, c: 0, p: 0, fov: 65 }), q = pr.P(32.5, 0); return q && q[0]; });
     ok(Math.abs(fl - 844) < 3, `paysage : le champ de vision couvre la largeur de l'écran (bord à ${Math.round(fl)} px)`);
-    const lyL = await L.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(); return { sh: r('shutter'), sun: r('sunBtn'), fl: r('flipBtn'), lk: r('lock'), da: r('dataBtn'), W: innerWidth, H: innerHeight }; });
-    ok(lyL.sh.left > lyL.W - 100 && lyL.sun.bottom < lyL.sh.top && lyL.fl.top > lyL.sh.bottom && lyL.lk.top > lyL.fl.bottom && lyL.lk.bottom <= lyL.H && lyL.da.right < lyL.sh.left, 'paysage : barre sur le côté droit (lumière, photo, caméra, cadenas), données à sa gauche');
+    const lyL = await L.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(); return { sh: r('shutter'), sun: r('sunBtn'), fl: r('flipBtn'), zm: r('zoomVal'), lk: r('lock'), da: r('dataBtn'), W: innerWidth, H: innerHeight }; });
+    ok(lyL.sh.left > lyL.W - 100 && lyL.sun.bottom < lyL.sh.top && lyL.zm.top > lyL.sh.bottom && lyL.lk.top > lyL.zm.bottom && lyL.lk.bottom <= lyL.H && lyL.da.right < lyL.sh.left && lyL.fl.right < lyL.sh.left && Math.abs((lyL.fl.top + lyL.fl.bottom) / 2 - (lyL.sh.top + lyL.sh.bottom) / 2) < 3, 'paysage : barre sur le côté droit (soleil, photo, jumelles, cadenas), caméra avant/arrière à gauche de la photo');
     await L.click('#lock'); await L.waitForTimeout(300);
     const arrL = await L.evaluate(() => ['aUp', 'aDown', 'aLeft', 'aRight', 'tune'].every(id => { const r = document.getElementById(id).getBoundingClientRect(); return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; }));
     ok(arrL, 'paysage : flèches de recalage et champ de vision entièrement à l\'écran');

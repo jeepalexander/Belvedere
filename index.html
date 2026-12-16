@@ -148,7 +148,12 @@ progress{width:100%;max-width:420px}
 #bar .bl{display:flex;align-items:center;padding-left:18px}
 #bar .bl #guideBtn{margin:0 auto}
 #bar .br{display:flex;align-items:center;padding-right:18px}
-#bar .br #flipBtn{margin:0 auto}
+#bar .br #zoomVal{margin:0 auto}
+/* bascule caméra avant/arrière : au-dessus du bouton photo, hors du bloc givré */
+#bar #flipBtn{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 105px);margin-left:-22px}
+#zoomVal{font:600 15px system-ui,sans-serif;color:var(--warn)}
+#zoomVal.zon{box-shadow:0 0 14px rgba(255,200,87,.55)}
+#zoomWrap:not(.on){display:none}
 #bar .lockSpot{width:48px;height:48px;flex:none}
 .info{width:100%;max-width:420px;text-align:left;margin:4px 0 8px;padding:0;list-style:none;font-size:14px;line-height:1.5}
 .info li{padding:6px 0;border-bottom:1px solid rgba(255,255,255,.12)}
@@ -200,6 +205,9 @@ progress{width:100%;max-width:420px}
 #guidePanel{overflow:hidden;background:#060a12} /* fond plein : l'image de la caméra ne se voit plus derrière la boussole */
 #guidePanel>*{flex:none}
 #guidePanel h2{margin:0 0 6px}
+#guideInfo{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:0 0 8px}
+#guideInfo .chip{border:0;color:inherit;font:inherit;font-size:13px}
+#loadNote[hidden]{display:none}
 #guidePlan{max-width:min(420px,44vh)}
 #guidePanel .row{margin:6px 0}
 #guideList{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0;border-top:1px solid rgba(255,255,255,.12)}
@@ -277,7 +285,8 @@ progress{width:100%;max-width:420px}
 #top{right:var(--side);padding-left:calc(env(safe-area-inset-left) + 12px)}
 #bar{left:auto;top:0;width:var(--side);padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 18px) calc(env(safe-area-inset-bottom) + 12px) 18px;grid-template-columns:none;grid-template-rows:1fr auto 1fr;justify-items:center}
 #bar::before{left:22px;right:auto;width:56px;height:auto;top:calc(env(safe-area-inset-top) + 6px);bottom:calc(env(safe-area-inset-bottom) + 16px);border-radius:28px;--trou:radial-gradient(circle at 50% calc(50% + 5px),transparent 36.5px,#000 37.5px)}
-#bar .bl #guideBtn,#bar .br #flipBtn{margin:0}
+#bar .bl #guideBtn,#bar .br #zoomVal{margin:0}
+#bar #flipBtn{left:auto;right:calc(100% - 6px);bottom:auto;top:50%;margin:-22px 0 0}
 #bar .bl{padding-left:0;gap:10px}#bar .br{padding-right:0;gap:20px}
 #bar .lockSpot{width:44px;height:44px}
 #lock{left:44px;top:44px;width:44px;height:44px}#lock img{width:30px;height:30px}
@@ -293,12 +302,13 @@ progress{width:100%;max-width:420px}
 #gpxProf{left:calc(env(safe-area-inset-left) + 12px);right:var(--side);bottom:calc(env(safe-area-inset-bottom) + 10px)}
 #coupe{max-height:calc(100% - 10px);overflow-y:auto}
 .sheet{padding-left:calc(env(safe-area-inset-left) + 16px);padding-right:calc(env(safe-area-inset-right) + 16px)}
-#guidePanel:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;gap:0 18px;align-items:start;justify-items:center}
+#guidePanel:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto;gap:0 18px;align-items:start;justify-items:center}
 #guidePanel h2{grid-column:2;grid-row:1}
 #guidePlan{grid-column:1;grid-row:1/-1;align-self:center;width:auto;height:min(420px,calc(100vh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));max-width:none}
 #guidePanel .row{grid-column:2}
-#guideList{grid-column:2;grid-row:3;align-self:stretch;max-width:none}
-#guideFoot{grid-column:2;grid-row:4;max-width:none}
+#guideInfo{grid-column:2;grid-row:2}
+#guideList{grid-column:2;grid-row:4;align-self:stretch;max-width:none}
+#guideFoot{grid-column:2;grid-row:5;max-width:none}
 #start{align-items:flex-start;justify-content:center;gap:10px;padding:12px calc(env(safe-area-inset-right) + 24px) calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 28px);background:url(accueil.webp) 75% 0/cover no-repeat,linear-gradient(#10233d,#2f5a88 55%,#d7a27c);background-color:#10233d}
 #start>*{grid-column:1/-1;justify-self:center}
 #start #msg:empty{display:none}#start>#shareNote,#start>#msg,#start>#startUpd{width:254px;max-width:254px;box-sizing:border-box}#start #ver{position:absolute;right:calc(env(safe-area-inset-right) + 14px);bottom:calc(env(safe-area-inset-bottom) + 10px)}
@@ -324,8 +334,7 @@ progress{width:100%;max-width:420px}
 <div id="top">
   <button class="rb" id="homeBtn" aria-label="Revenir à l'accueil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
   <div class="tcol">
-    <div class="chip glass" id="chipAuto"><span class="dot" id="dotAuto"></span><span id="txtAuto">Recalage auto</span></div>
-    <div class="chip glass" id="chipPos">—</div>
+    <div class="chip glass" id="loadNote" hidden></div>
   </div>
   <div class="tbtns">
     <button class="rb" id="albumBtn" aria-label="Ouvrir l'album de cartes postales"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></button>
@@ -361,7 +370,6 @@ progress{width:100%;max-width:420px}
 <div id="hint" class="glass" hidden>Cadenas ouvert : fais glisser le profil sur le paysage (ou utilise les flèches), puis referme le cadenas.</div>
 
 <div id="zoomWrap" class="glass">
-  <button id="zoomVal" aria-label="Jumelles : rapprocher le paysage"></button>
   <button id="zoomIn" aria-label="Rapprocher davantage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button>
   <button id="zoomOut" aria-label="Éloigner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg></button>
 </div>
@@ -397,8 +405,9 @@ progress{width:100%;max-width:420px}
     <button class="rb photo" id="guideBtn" aria-label="Mode guide : liste et plan des sommets"><img src="icones/boussole.webp" alt=""></button>
   </div>
   <button id="shutter" aria-label="Créer une carte postale"><span></span></button>
-  <div class="br">
     <button class="rb" id="flipBtn" aria-label="Basculer entre la caméra arrière et la caméra avant" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M20 8V6a2 2 0 0 0-2-2h-2"/><path d="M4 16v2a2 2 0 0 0 2 2h2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><circle cx="12" cy="10" r="2.2"/><path d="M8 17c.7-2 2.2-3 4-3s3.3 1 4 3"/></svg></button>
+  <div class="br">
+    <button class="rb photo" id="zoomVal" aria-label="Jumelles : rapprocher le paysage"><img src="icones/jumelles.webp" alt=""></button>
     <span class="lockSpot" aria-hidden="true"></span>
   </div>
 </div>
@@ -473,6 +482,10 @@ progress{width:100%;max-width:420px}
 </div>
 <div id="guidePanel" class="sheet" hidden>
   <h2>Mode guide</h2>
+  <div id="guideInfo">
+    <button class="chip glass" id="chipAuto" aria-label="Fiabilité de la crête"><span class="dot" id="dotAuto"></span><span id="txtAuto">Recalage auto</span></button>
+    <div class="chip glass" id="chipPos">—</div>
+  </div>
   <canvas id="guidePlan" width="720" height="720"></canvas>
   <div class="row"><button class="btn sel" id="gSortD">Distance ↑</button><button class="btn" id="gSortA">Altitude ↓</button></div>
   <ul id="guideList"></ul>
