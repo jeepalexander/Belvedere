@@ -1231,12 +1231,20 @@ function drawCoupe() {
     add('Puis jusqu’au sommet', `+${fmtM(p.ele - h[im])} m sur ${km(D * (n - im) / n)}`);
   }
   const rel = p.ele - feet;
+  bvCpTrack();
   $('#cpFiche').textContent = p.mark ? 'Fiche du repère' : p.poi ? 'Fiche du ' + BV_POI[p.poi][0].toLowerCase() : 'Fiche du sommet';
   add(p.mark ? 'Repère' : p.poi ? BV_POI[p.poi][0] : 'Sommet', rel >= 0 ? `${fmtM(rel)} m plus haut que toi` : `${fmtM(-rel)} m plus bas que toi`);
   if (!vis) add('Vue', `masqué par le relief à ${km(D * block / n)}${p.behind ? ' (' + p.behind + ')' : ''}`);
 }
 $('#cpClose').onclick = closeCoupe;
 $('#cpFiche').onclick = () => { if (coupeP) openPeak(coupeP); };
+// interrupteur « Suivre ce sommet » dans la coupe : même suivi que le bouton de la fiche
+function bvCpTrack() {
+  const p = coupeP; if (!p) return;
+  $('#cpTrackT').firstChild.textContent = p.mark || p.poi ? 'Suivre ce point' : 'Suivre ce sommet';
+  $('#cpTrack').setAttribute('aria-checked', String(S.track === p.key));
+}
+$('#cpTrack').onclick = () => { if (!coupeP) return; S.track = S.track === coupeP.key ? null : coupeP.key; bvCpTrack(); };
 
 /* ---------- GPX ---------- */
 function parseGpx(txt) {
@@ -2293,7 +2301,7 @@ function openPeak(p) {
   $('#peakSheet').hidden = false;
 }
 $('#pkClose').onclick = () => { $('#peakSheet').hidden = true; };
-$('#pkTrack').onclick = () => { S.track = S.track === sheetPeak.key ? null : sheetPeak.key; $('#peakSheet').hidden = true; if (!$('#guidePanel').hidden) $('#guidePanel').hidden = true; };
+$('#pkTrack').onclick = () => { S.track = S.track === sheetPeak.key ? null : sheetPeak.key; bvCpTrack(); $('#peakSheet').hidden = true; if (!$('#guidePanel').hidden) $('#guidePanel').hidden = true; };
 /* ---------- sommet à voix haute : appui long sur la vue (gants, soleil vif) ---------- */
 // le sommet sous le doigt, sinon le plus proche du doigt (ou du centre) dans un rayon d'un quart de l'écran
 function aimedPeak(x, y) {

@@ -372,11 +372,15 @@ const srv = http.createServer((q, r) => {
     const cp = await p.evaluate(k => ({ open: !document.querySelector('#coupe').hidden, t: document.querySelector('#cpName').textContent, pts: (document.querySelector('#cpSvg path') || { getAttribute: () => '' }).getAttribute('d').split('L').length, info: document.querySelector('#cpInfo').textContent, sel: __bv.sel === k, prof: document.querySelector('#gpxProf').hidden }), hit.key);
     ok(cp.open && cp.t === 'Coupe vers ' + hit.name.split(' / ')[0] && cp.pts > 50 && /Sommet/.test(cp.info) && cp.sel, 'toucher un nom ouvre la coupe du relief vers lui, nom surligné : ' + hit.name);
     await p.screenshot({ path: (process.env.BV_SHOTS || os.tmpdir()) + '/coupe.png' });
+    await p.click('#cpTrack'); await p.waitForTimeout(200);
+    ok(await p.evaluate(k => __bv.track === k && document.querySelector('#cpTrack').getAttribute('aria-checked') === 'true' && !document.querySelector('#coupe').hidden && getComputedStyle(document.querySelector('#cpTrack i'), '::before').opacity === '1', hit.key), 'coupe : interrupteur « Suivre ce sommet » allumé (scène visible), la coupe reste ouverte');
+    await p.click('#cpTrack'); await p.waitForTimeout(200);
+    ok(await p.evaluate(() => __bv.track === null && document.querySelector('#cpTrack').getAttribute('aria-checked') === 'false'), 'coupe : interrupteur éteint, plus de suivi');
     await p.click('#cpFiche'); await p.waitForTimeout(300);
     ok(await p.evaluate(n => !document.querySelector('#peakSheet').hidden && document.querySelector('#pkName').textContent === n, hit.name), 'la coupe ouvre la fiche du sommet : ' + hit.name);
     ok(await p.evaluate(() => /Altitude/.test(document.querySelector('#pkInfo').textContent) && /Distance/.test(document.querySelector('#pkInfo').textContent)), 'la fiche donne altitude et distance');
     await p.click('#pkTrack'); await p.waitForTimeout(300);
-    ok(await p.evaluate(k => __bv.track === k && document.querySelector('#peakSheet').hidden, hit.key), 'suivi activé depuis la fiche');
+    ok(await p.evaluate(k => __bv.track === k && document.querySelector('#peakSheet').hidden && document.querySelector('#cpTrack').getAttribute('aria-checked') === 'true', hit.key), 'suivi activé depuis la fiche (interrupteur de la coupe à jour)');
     await p.click('#cpClose'); await p.waitForTimeout(200);
     ok(await p.evaluate(() => document.querySelector('#coupe').hidden && __bv.sel === null), 'la coupe se ferme');
     await p.evaluate(() => { __bv.demoHeading = (__bv.demoHeading + 180) % 360; }); await p.waitForTimeout(600);
