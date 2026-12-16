@@ -50,6 +50,8 @@ const srv = http.createServer((q, r) => {
     ok(lay.sun.right < lay.sh.left && lay.gd.right < lay.sh.left && lay.fl.left > lay.sh.right && lay.lk.left > lay.fl.right && lay.lk.bottom > lay.H - 120 && Math.abs((lay.lk.top + lay.lk.bottom) / 2 - (lay.sh.top + lay.sh.bottom) / 2) < 4, 'barre du bas : lumière, boussole, photo, caméra, cadenas');
     const blk = await p.evaluate(() => { const b = document.getElementById('bar'), cs = getComputedStyle(b, '::before'), br = b.getBoundingClientRect(), h = parseFloat(cs.height), bot = br.bottom - parseFloat(cs.bottom), r = id => document.getElementById(id).getBoundingClientRect(); return { top: bot - h, bot, blur: cs.backdropFilter || cs.webkitBackdropFilter, sh: r('shutter'), lk: r('lock'), sun: r('sunBtn') }; });
     ok(/blur/.test(blk.blur) && blk.sh.top < blk.top && blk.sh.bottom > blk.bot && blk.lk.top > blk.top && blk.lk.bottom < blk.bot && blk.sun.top > blk.top && blk.sun.bottom < blk.bot, `bloc givré du bas : boutons et cadenas dedans, bouton photo qui dépasse (${blk.top.toFixed(0)}–${blk.bot.toFixed(0)}, photo ${blk.sh.top.toFixed(0)}–${blk.sh.bottom.toFixed(0)}, cadenas ${blk.lk.top.toFixed(0)}–${blk.lk.bottom.toFixed(0)})`);
+    const pho = await p.evaluate(async () => { const ims = ['#sunBtn img', '#guideBtn img', '#lockIcon'].map(q => document.querySelector(q)); await Promise.all(ims.map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; }))); const st = q => getComputedStyle(document.querySelector(q)); return { w: ims.map(i => i.naturalWidth), bg: ['#sunBtn', '#guideBtn', '#lock'].map(q => st(q).backgroundColor + '/' + st(q).borderTopWidth) }; });
+    ok(pho.w.every(w => w > 0) && pho.bg.every(b => b === 'rgb(0, 0, 0)/0px'), `soleil, boussole et cadenas : images réalistes, fond noir sans contour (${pho.bg.join(', ')})`);
     ok(lay.da.right > lay.W - 20 && lay.da.top < 80 && lay.gp.right <= lay.da.left && lay.gp.top < 80, 'en haut à droite : tracé GPX puis données');
     // tracé GPX parti de ta position : il commence à tes pieds (sous l'horizon), même si ses altitudes sont décalées
     const gx = await p.evaluate(() => {
@@ -525,6 +527,7 @@ const srv = http.createServer((q, r) => {
         const s = pt(0), e = pt(L);
         return { end: Math.hypot(e.x - cx, e.y - cy), start: Math.hypot(s.x - k.x, s.y - k.y), r: document.getElementById('lock').getBoundingClientRect().width / 2, clear };
       });
+      ok(await p.evaluate(() => /cadenas-ouvert\.webp$/.test(document.querySelector('#lockIcon').src)), 'cadenas ouvert : image du cadenas ouvert');
       ok(ln.end < 3 && ln.start > ln.r && ln.start < ln.r + 8 && ln.clear > 34, `cadenas ouvert : trait coudé du bord du cadenas au centre des flèches, sans passer sous une flèche (${JSON.stringify(ln)})`);
       ok(tu.l < 20 && tu.r <= Math.min(...ar.map(a => a.l)) && tu.b > 600, 'cadenas ouvert : réglage du champ à la verticale, à gauche des flèches');
       // fermeture : animation inverse, puis flèches et trait cachés

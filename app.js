@@ -865,7 +865,7 @@ function setLocked(l) {
   $('#lockWrap').classList.toggle('open', !l);
   $('#lock').setAttribute('aria-pressed', String(!l));
   $('#lock').setAttribute('aria-label', l ? 'Déverrouiller le recalage manuel' : 'Verrouiller le recalage');
-  $('#lockIcon').innerHTML = l ? '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>' : '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>';
+  $('#lockIcon').src = l ? 'icones/cadenas.webp' : 'icones/cadenas-ouvert.webp'; new Image().src = l ? 'icones/cadenas-ouvert.webp' : 'icones/cadenas.webp';
   $('#hint').hidden = l; $('#tune').hidden = l;
   if (l) { lsSet('bv.manYaw', S.manYaw); lsSet('bv.manPitch', S.manPitch); saveFov(); }
   // cadenas ouvert : le recalage auto reste tel quel (il n'est plus mis à jour) et n'est jamais ajouté au réglage manuel enregistré, sinon le décalage grandirait à chaque ouverture
