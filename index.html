@@ -4,7 +4,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://overpass-api.de https://overpass.private.coffee https://s3.amazonaws.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://overpass-api.de https://overpass.private.coffee https://s3.amazonaws.com https://data.geopf.fr; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#0c1624">
 <meta name="mobile-web-app-capable" content="yes">
@@ -121,16 +121,16 @@ button{font:inherit;color:inherit;cursor:pointer}
 progress{width:100%;max-width:420px}
 #gpxPanel .gpxBox{width:100%;max-width:420px;margin:6px 0}
 #gpxPanel [hidden]{display:none!important}
-#gpxPanel .tgl,#sunPanel .tgl,#coupe .tgl{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.12);padding:12px 2px;font-size:15px;color:inherit}
-#gpxPanel .tgl small,#sunPanel .tgl small,#coupe .tgl small{display:block;font-size:12.5px;opacity:.7;margin-top:2px}
+#gpxPanel .tgl,#b3Opts .tgl,#sunPanel .tgl,#coupe .tgl{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.12);padding:12px 2px;font-size:15px;color:inherit}
+#gpxPanel .tgl small,#b3Opts .tgl small,#sunPanel .tgl small,#coupe .tgl small{display:block;font-size:12.5px;opacity:.7;margin-top:2px}
 /* interrupteurs illustrés : éteint = piste sombre vide ; allumé = petite scène qui montre ce qui s'affiche, rond sombre avec halo à droite */
-#gpxPanel .tgl i,#sunPanel .tgl i,#coupe .tgl i{flex:none;position:relative;width:68px;height:36px;border-radius:18px;overflow:hidden;background:#0c1a30;box-shadow:inset 0 2px 5px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.14)}
+#gpxPanel .tgl i,#b3Opts .tgl i,#sunPanel .tgl i,#coupe .tgl i{flex:none;position:relative;width:68px;height:36px;border-radius:18px;overflow:hidden;background:#0c1a30;box-shadow:inset 0 2px 5px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.14)}
 /* la scène est accrochée au rond, comme une tirette : elle glisse avec lui (même distance, même durée) sans se tasser, et s'efface au bout */
-#gpxPanel .tgl i::before,#sunPanel .tgl i::before,#coupe .tgl i::before{content:"";position:absolute;left:0;top:0;width:60px;height:100%;background:var(--scene,none) left center/68px 100% no-repeat;transform:translateX(-32px);opacity:0;transition:transform .25s,opacity .1s .15s}
-#gpxPanel .tgl[aria-checked=true] i::before,#sunPanel .tgl[aria-checked=true] i::before,#coupe .tgl[aria-checked=true] i::before{transform:none;opacity:1;transition:transform .25s,opacity .1s}
-#gpxPanel .tgl i::after,#sunPanel .tgl i::after,#coupe .tgl i::after{content:"";position:absolute;left:4px;top:4px;width:28px;height:28px;border-radius:50%;background:#0b1830;box-shadow:inset 0 2px 4px rgba(0,0,0,.6),0 0 0 2px rgba(255,255,255,.22),0 2px 5px rgba(0,0,0,.5);transition:transform .25s}
-#gpxPanel .tgl[aria-checked=true] i::after,#sunPanel .tgl[aria-checked=true] i::after,#coupe .tgl[aria-checked=true] i::after{transform:translateX(32px);box-shadow:inset 0 2px 4px rgba(0,0,0,.6),0 0 0 2px rgba(255,255,255,.5),0 2px 5px rgba(0,0,0,.5)}
-@media (prefers-reduced-motion:reduce){#gpxPanel .tgl i::before,#sunPanel .tgl i::before,#coupe .tgl i::before,#gpxPanel .tgl i::after,#sunPanel .tgl i::after,#coupe .tgl i::after{transition:none}}
+#gpxPanel .tgl i::before,#b3Opts .tgl i::before,#sunPanel .tgl i::before,#coupe .tgl i::before{content:"";position:absolute;left:0;top:0;width:60px;height:100%;background:var(--scene,none) left center/68px 100% no-repeat;transform:translateX(-32px);opacity:0;transition:transform .25s,opacity .1s .15s}
+#gpxPanel .tgl[aria-checked=true] i::before,#b3Opts .tgl[aria-checked=true] i::before,#sunPanel .tgl[aria-checked=true] i::before,#coupe .tgl[aria-checked=true] i::before{transform:none;opacity:1;transition:transform .25s,opacity .1s}
+#gpxPanel .tgl i::after,#b3Opts .tgl i::after,#sunPanel .tgl i::after,#coupe .tgl i::after{content:"";position:absolute;left:4px;top:4px;width:28px;height:28px;border-radius:50%;background:#0b1830;box-shadow:inset 0 2px 4px rgba(0,0,0,.6),0 0 0 2px rgba(255,255,255,.22),0 2px 5px rgba(0,0,0,.5);transition:transform .25s}
+#gpxPanel .tgl[aria-checked=true] i::after,#b3Opts .tgl[aria-checked=true] i::after,#sunPanel .tgl[aria-checked=true] i::after,#coupe .tgl[aria-checked=true] i::after{transform:translateX(32px);box-shadow:inset 0 2px 4px rgba(0,0,0,.6),0 0 0 2px rgba(255,255,255,.5),0 2px 5px rgba(0,0,0,.5)}
+@media (prefers-reduced-motion:reduce){#gpxPanel .tgl i::before,#b3Opts .tgl i::before,#sunPanel .tgl i::before,#coupe .tgl i::before,#gpxPanel .tgl i::after,#b3Opts .tgl i::after,#sunPanel .tgl i::after,#coupe .tgl i::after{transition:none}}
 #gpxToggle i{--scene:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 34%22 preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%233fa9c6'/%3E%3Cstop offset='1' stop-color='%23efe1b0'/%3E%3C/linearGradient%3E%3C/defs%3E %3Crect width='64' height='34' fill='url(%23a)'/%3E %3Cpath d='M0 26 L9 15 L14 19 L22 8 L31 19 L36 15 L44 24 L64 24 L64 34 L0 34Z' fill='%233d5b78'/%3E %3Cpath d='M19.5 11 L22 8 L24.5 11 L23 10.4 L22 11.4 L21 10.4Z' fill='%23fff'/%3E %3Cpath d='M0 30 L64 30 L64 34 L0 34Z' fill='%232b4560'/%3E %3Cpath d='M3 32 Q9 28 12 25 T19 18 T23 11' fill='none' stroke='%23ffc857' stroke-width='1.8' stroke-dasharray='2.2 1.8' stroke-linecap='round'/%3E %3Ccircle cx='23' cy='10.6' r='1.6' fill='%23ffc857'/%3E%3C/svg%3E")}
 #gpxProfBtn i{--scene:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 34%22 preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%231d6f8f'/%3E%3Cstop offset='1' stop-color='%23123a5c'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ffc857' stop-opacity='.85'/%3E%3Cstop offset='1' stop-color='%23ffc857' stop-opacity='.1'/%3E%3C/linearGradient%3E%3C/defs%3E %3Crect width='64' height='34' fill='url(%23a)'/%3E %3Cpath d='M2 18H40M2 10H40M2 26H40' stroke='%23fff' stroke-opacity='.15' stroke-width='.6'/%3E %3Cpath d='M2 28 L7 24 L11 25 L16 15 L20 17 L25 8 L29 12 L33 10 L38 21 L42 26 L42 34 L2 34Z' fill='url(%23b)'/%3E %3Cpath d='M2 28 L7 24 L11 25 L16 15 L20 17 L25 8 L29 12 L33 10 L38 21 L42 26' fill='none' stroke='%23fff' stroke-width='1.4' stroke-linejoin='round'/%3E %3Ccircle cx='16' cy='15' r='2' fill='%23fff' stroke='%23ffc857' stroke-width='1'/%3E%3C/svg%3E")}
 #sunShow i{--scene:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 34%22 preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%233b8fd0'/%3E%3Cstop offset='.7' stop-color='%23f6c98a'/%3E%3Cstop offset='1' stop-color='%23f59e5b'/%3E%3C/linearGradient%3E%3CradialGradient id='s'%3E%3Cstop offset='0' stop-color='%23fff8d0'/%3E%3Cstop offset='.45' stop-color='%23ffd25a'/%3E%3Cstop offset='1' stop-color='%23ff9a2a' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E %3Crect width='64' height='34' fill='url(%23a)'/%3E %3Cpath d='M3 27 Q20 -6 40 27' fill='none' stroke='%23fff' stroke-width='1.2' stroke-dasharray='1.6 1.6' stroke-opacity='.9'/%3E %3Ccircle cx='12' cy='12' r='7' fill='url(%23s)'/%3E%3Ccircle cx='12' cy='12' r='3' fill='%23fffbe6'/%3E %3Cpath d='M0 27 L7 21 L12 24 L19 17 L26 24 L31 21 L38 27 L64 27 L64 34 L0 34Z' fill='%2334506d'/%3E%3C/svg%3E")}
@@ -257,6 +257,30 @@ progress{width:100%;max-width:420px}
 #gpxProf .hd #gpTop{pointer-events:auto;flex:none;display:flex;align-items:center;gap:5px;margin:-4px -4px 0 4px;padding:5px 10px;border-radius:14px;border:1px solid rgba(255,255,255,.55);background:rgba(255,255,255,.08);color:#fff;font:600 12px system-ui,sans-serif}
 #gpxProf .hd #gpTop svg{width:15px;height:15px}
 #gpxProf .hd span{margin-left:auto}
+/* tracé en 3D : bloc de relief incliné sur fond sombre, réglages en bas */
+#b3View{position:fixed;inset:0;z-index:5;background:radial-gradient(ellipse at 50% 38%,#39424b,#121518 72%);touch-action:none}
+#b3View[hidden],#b3Opts[hidden],#b3Msg[hidden],#b3Note[hidden]{display:none}
+#b3Gl,#b3Ov{position:absolute;inset:0;width:100%;height:100%;display:block}
+#b3View .tvHd{position:absolute;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 12px);max-width:560px;margin:0 auto;border-radius:16px;padding:9px 14px;display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px}
+#b3View .tvHd b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#b3View .tvHd span{opacity:.9;white-space:nowrap}
+#b3View .tvBtns{position:absolute;right:12px;top:calc(env(safe-area-inset-top) + 64px);display:flex;flex-direction:column;gap:10px}
+#b3Msg,#b3Note{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);border-radius:14px;padding:9px 14px;font-size:13.5px;text-align:center}
+#b3Msg{top:45%}
+#b3Note{bottom:calc(env(safe-area-inset-bottom) + 84px);font-size:12.5px}
+#b3Cred{position:absolute;left:10px;bottom:calc(env(safe-area-inset-bottom) + 8px);font-size:10.5px;opacity:.6}
+#b3Back{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 22px);display:flex;align-items:center;gap:8px;white-space:nowrap}
+#b3Back svg{width:20px;height:20px}
+#b3Opts{position:fixed;left:0;right:0;bottom:0;z-index:6;max-height:72vh;overflow:auto;border-radius:20px 20px 0 0;padding:14px 18px calc(env(safe-area-inset-bottom) + 14px);background:rgba(8,12,20,.93);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#b3Opts h2{margin:2px 0 4px;font-size:17px}
+#b3Opts .in{max-width:440px;margin:0 auto}
+#b3Opts .row{display:flex;justify-content:center;margin-top:10px}
+#b3o_views i{--scene:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 34%22 preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%233a8fc4'/%3E%3Cstop offset='1' stop-color='%23a9d4e8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='34' fill='url(%23a)'/%3E%3Cpath d='M0 34 L0 24 L12 12 L19 18 L30 6 L42 20 L50 14 L64 26 L64 34Z' fill='%234f6e52'/%3E%3Cpath d='M27 9.5 L30 6 L33 9.5 L31.5 9 L30 10.4 L28.5 9Z' fill='%23fff'/%3E%3Ccircle cx='30' cy='10' r='6.5' fill='%23e8a320' stroke='%23fff' stroke-width='1.4'/%3E%3Cpath d='M25.5 10 Q30 5.5 34.5 10 Q30 14.5 25.5 10Z' fill='%23fff'/%3E%3Ccircle cx='30' cy='10' r='1.8' fill='%23e8a320'/%3E%3C/svg%3E")}
+#b3o_marks i{--scene:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 34%22 preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%233a8fc4'/%3E%3Cstop offset='1' stop-color='%23a9d4e8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='34' fill='url(%23a)'/%3E%3Cpath d='M0 34 L0 24 L12 12 L19 18 L30 6 L42 20 L50 14 L64 26 L64 34Z' fill='%234f6e52'/%3E%3Cpath d='M27 9.5 L30 6 L33 9.5 L31.5 9 L30 10.4 L28.5 9Z' fill='%23fff'/%3E%3Ccircle cx='18' cy='19' r='6' fill='%23d4702a' stroke='%23fff' stroke-width='1.3'/%3E%3Cpath d='M18 15.5 L13.8 19.3 L14.6 20.1 L18 17.2 L21.4 20.1 L22.2 19.3Z M15.5 19.5 L15.5 22.5 L20.5 22.5 L20.5 19.5 L18 17.6Z' fill='%23fff'/%3E%3Ccircle cx='43' cy='22' r='5' fill='%232f8cf0' stroke='%23fff' stroke-width='1.2'/%3E%3Crect x='40.3' y='20.5' width='5.4' height='3' rx='1' fill='%23fff'/%3E%3C/svg%3E")}
+#b3o_me i{--scene:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 34%22 preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%233a8fc4'/%3E%3Cstop offset='1' stop-color='%23a9d4e8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='34' fill='url(%23a)'/%3E%3Cpath d='M0 34 L0 24 L12 12 L19 18 L30 6 L42 20 L50 14 L64 26 L64 34Z' fill='%234f6e52'/%3E%3Cpath d='M27 9.5 L30 6 L33 9.5 L31.5 9 L30 10.4 L28.5 9Z' fill='%23fff'/%3E%3Cpath d='M8 30 Q20 22 30 25 T56 18' stroke='%23fff' stroke-width='1.6' stroke-dasharray='3 2.4' fill='none'/%3E%3Ccircle cx='30' cy='25' r='7' fill='%232f8cf0' fill-opacity='.3'/%3E%3Ccircle cx='30' cy='25' r='3.6' fill='%232f8cf0' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E")}
+#b3o_time i{--scene:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 34%22 preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%233a8fc4'/%3E%3Cstop offset='1' stop-color='%23a9d4e8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='34' fill='url(%23a)'/%3E%3Cpath d='M0 34 L0 24 L12 12 L19 18 L30 6 L42 20 L50 14 L64 26 L64 34Z' fill='%234f6e52'/%3E%3Cpath d='M27 9.5 L30 6 L33 9.5 L31.5 9 L30 10.4 L28.5 9Z' fill='%23fff'/%3E%3Cpath d='M6 31 Q18 24 30 26 T58 17' stroke='%23fff' stroke-width='1.6' stroke-dasharray='3 2.4' fill='none'/%3E%3Ccircle cx='22' cy='25.3' r='2' fill='%23fff'/%3E%3Ccircle cx='44' cy='22' r='2' fill='%23fff'/%3E%3Ccircle cx='50' cy='8' r='6' fill='%23fff8e6' stroke='%233d4a5c' stroke-width='1.2'/%3E%3Cpath d='M50 4.6 V8 L52.6 9.6' stroke='%233d4a5c' stroke-width='1.3' stroke-linecap='round' fill='none'/%3E%3C/svg%3E")}
+#b3o_night i{--scene:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 34%22 preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%231b1240'/%3E%3Cstop offset='1' stop-color='%233b2f7a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='34' fill='url(%23a)'/%3E%3Ccircle cx='10' cy='6' r='.8' fill='%23fff'/%3E%3Ccircle cx='22' cy='4' r='.6' fill='%23fff'/%3E%3Ccircle cx='38' cy='7' r='.7' fill='%23fff'/%3E%3Ccircle cx='29' cy='12' r='.5' fill='%23fff'/%3E%3Cpath d='M52 4 A6 6 0 1 0 58 13 A4.8 4.8 0 1 1 52 4Z' fill='%23e6e0ff'/%3E%3Cpath d='M0 34 L0 25 L12 14 L19 19 L30 9 L42 21 L50 16 L64 27 L64 34Z' fill='%232a2650'/%3E%3Cpath d='M4 31 Q18 24 30 27 T60 19' stroke='%23b3a6ff' stroke-width='1.8' stroke-dasharray='3 2.4' fill='none'/%3E%3C/svg%3E")}
+#b3o_peaks i{--scene:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 34%22 preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%233a8fc4'/%3E%3Cstop offset='1' stop-color='%23a9d4e8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='34' fill='url(%23a)'/%3E%3Cpath d='M0 34 L0 26 L14 10 L22 18 L34 4 L46 19 L54 14 L64 24 L64 34Z' fill='%234f6e52'/%3E%3Cpath d='M30.5 8 L34 4 L37.5 8 L36 7.4 L34 9 L32 7.4Z' fill='%23fff'/%3E%3Cpath d='M30 17 L34 11 L38 17Z' fill='%23fff'/%3E%3Crect x='40' y='9' width='20' height='3' rx='1.5' fill='%23fff'/%3E%3Crect x='40' y='14' width='13' height='2.4' rx='1.2' fill='%23fff' fill-opacity='.75'/%3E%3C/svg%3E")}
 #topView{position:fixed;inset:0;z-index:5;background:#0c1624;touch-action:none}
 #topView[hidden]{display:none}
 #tvMap{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -379,6 +403,32 @@ progress{width:100%;max-width:420px}
   <button class="tgl" id="cpTrack" role="switch" aria-checked="false"><span id="cpTrackT">Suivre ce sommet<small>Une flèche jaune te guide vers lui dans la vue</small></span><i aria-hidden="true"></i></button>
   <div class="row"><button class="btn" id="cpFiche">Fiche du sommet</button></div>
 </div>
+<div id="b3View" role="dialog" aria-label="Tracé en 3D" hidden>
+  <canvas id="b3Gl" aria-hidden="true"></canvas>
+  <canvas id="b3Ov" aria-label="Bloc de relief en 3D avec le tracé : glisse pour tourner, pince pour zoomer"></canvas>
+  <div class="tvHd glass"><b id="b3Name"></b><span id="b3Info"></span></div>
+  <div class="tvBtns">
+    <button class="rb" id="b3Layers" aria-label="Choisir ce qui s'affiche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></button>
+    <button class="rb" id="b3Home" aria-label="Revenir à la vue de départ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button class="rb" id="b3Flat" aria-label="Carte à plat, vue de haut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button>
+  </div>
+  <div id="b3Msg" class="glass" role="status" hidden></div>
+  <div id="b3Note" class="glass" hidden></div>
+  <div id="b3Cred">Photo aérienne © IGN · relief Mapzen/AWS</div>
+  <button class="btn pri" id="b3Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Vue caméra</button>
+</div>
+<div id="b3Opts" role="dialog" aria-label="Ce qui s'affiche sur la vue 3D" hidden>
+  <div class="in">
+    <h2>Afficher sur la 3D</h2>
+    <button class="tgl" id="b3o_views" role="switch" aria-checked="true"><span>Points de vue<small>Où l’on voit le plus de sommets</small></span><i aria-hidden="true"></i></button>
+    <button class="tgl" id="b3o_marks" role="switch" aria-checked="true"><span>Repères<small>Voiture, refuge, source, bivouac…</small></span><i aria-hidden="true"></i></button>
+    <button class="tgl" id="b3o_me" role="switch" aria-checked="true"><span>Ma position<small>Le point bleu, si tu es dans le bloc</small></span><i aria-hidden="true"></i></button>
+    <button class="tgl" id="b3o_time" role="switch" aria-checked="true"><span>Heures de passage<small>Selon l’heure de départ et le rythme du panneau Tracé</small></span><i aria-hidden="true"></i></button>
+    <button class="tgl" id="b3o_night" role="switch" aria-checked="true"><span>Marche de nuit<small>Le tracé en violet là où il fera nuit, et l’heure</small></span><i aria-hidden="true"></i></button>
+    <button class="tgl" id="b3o_peaks" role="switch" aria-checked="true"><span>Noms des sommets<small>Les plus hauts du bloc, avec l’altitude</small></span><i aria-hidden="true"></i></button>
+    <div class="row"><button class="btn" id="b3OptsOk">Fermer</button></div>
+  </div>
+</div>
 <div id="topView" role="dialog" aria-label="Tracé vu de haut" hidden>
   <canvas id="tvMap" aria-label="Carte du tracé vue de haut, nord en haut"></canvas>
   <div class="tvHd glass"><b id="tvName"></b><span id="tvInfo"></span><button id="tvSeenX" aria-label="Effacer la zone d'où l'on voit le sommet" hidden>×</button></div>
@@ -389,6 +439,7 @@ progress{width:100%;max-width:420px}
     <button class="rb" id="tvMinus" aria-label="Dézoomer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg></button>
     <button class="rb" id="tvMe" aria-label="Me centrer et me suivre" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
  <button class="rb" id="tvMark" aria-label="Poser un repère sur la carte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/></svg></button>
+    <button class="rb" id="tv3d" aria-label="Voir le tracé en 3D"><b style="font-size:13px">3D</b></button>
     <button class="rb" id="tvAll" aria-label="Voir tout le tracé"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   </div>
   <div id="tvPlace" class="glass" hidden><span>Déplace la carte sous le viseur</span><button class="btn pri" id="tvPlaceOk">Placer ici</button><button class="btn" id="tvPlaceNo">Annuler</button></div>
@@ -556,7 +607,7 @@ progress{width:100%;max-width:420px}
     <div class="gpxLbl">Rythme de marche</div>
     <div class="gpxLine"><button class="btn" id="gpxPace_lent">Tranquille</button><button class="btn" id="gpxPace_normal">Normal</button><button class="btn" id="gpxPace_rapide">Rapide</button></div>
   </div>
-  <div class="row"><button class="btn" id="gpxTopBtn">Voir le tracé vu de haut</button></div>
+  <div class="row"><button class="btn" id="gpxTopBtn">Voir le tracé en 3D</button></div>
   <div id="gpxBelvBox" class="gpxBox" hidden>
     <div class="gpxLbl">Les plus beaux points de vue du parcours</div>
     <ul class="info" id="gpxBelvList"></ul>
