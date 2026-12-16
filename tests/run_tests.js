@@ -549,6 +549,38 @@ const srv = http.createServer((q, r) => {
       ok(mid && fin, 'cadenas refermé : animation inverse, puis flèches et trait cachés');
     }
 
+    // ---------- tracé en 3D : bloc de relief (démo : relief fictif teinté, sans photo), pastilles, interrupteurs illustrés
+    {
+      await p.evaluate(() => {
+        const S = __bv, pts = [];
+        for (let i = 0; i <= 120; i++) { const t = i / 120; pts.push(`<trkpt lat="${S.lat + t * 0.02}" lon="${S.lon + t * 0.025 + Math.sin(t * 9) * 0.002}"></trkpt>`); }
+        __bvx.setGpx(`<gpx><trk><name>Essai 3D</name><trkseg>${pts.join('')}</trkseg></trk></gpx>`, false);
+        S.gpxDep = new Date(Date.UTC(2026, 11, 16, 15, 0));
+        S.marks.push({ id: 'b3t', key: 'b3t', kind: 'hut', name: 'Refuge 3D', lat: S.lat + 0.01, lon: S.lon + 0.0125 });
+      });
+      await p.evaluate(() => __bvx.openB3());
+      await p.waitForFunction(() => __bvx.B3.built || /WebGL|Échec|Relief/.test(document.querySelector('#b3Msg').textContent), null, { timeout: 20000 });
+      await p.waitForTimeout(400);
+      const r3 = await p.evaluate(() => {
+        const B = __bvx.B3.built, ov = document.querySelector('#b3Ov'), d = ov.getContext('2d').getImageData(0, 0, ov.width, ov.height).data;
+        let ink = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 0) ink++;
+        return { built: !!B, msg: document.querySelector('#b3Msg').textContent, vis: !document.querySelector('#b3View').hidden, info: document.querySelector('#b3Info').textContent, ink, night: B && B.times && B.times.nightRuns.length, tex: B && B.T };
+      });
+      if (r3.built) {
+        ok(r3.vis && /km · ↗ \d+ m/.test(r3.info) && r3.ink > 200 && r3.tex <= 2048, `vue 3D : bloc construit, distance et dénivelé en tête, pastilles dessinées (${r3.info}, ${r3.ink} points)`);
+        ok(r3.night >= 1, 'vue 3D : départ à 16 h en décembre, la fin du tracé est de nuit (en violet)');
+        await p.click('#b3Layers');
+        const sw = await p.evaluate(() => [...document.querySelectorAll('#b3Opts .tgl')].map(b => ({ r: b.getAttribute('role'), on: b.getAttribute('aria-checked'), sc: getComputedStyle(b.querySelector('i'), '::before').backgroundImage.startsWith('url("data:image/svg+xml') })));
+        ok(sw.length === 6 && sw.every(s => s.r === 'switch' && s.on === 'true' && s.sc), 'vue 3D : six interrupteurs illustrés (points de vue, repères, position, heures, nuit, sommets)');
+        await p.click('#b3o_time');
+        ok(await p.evaluate(() => document.querySelector('#b3o_time').getAttribute('aria-checked') === 'false' && JSON.parse(localStorage.getItem('bv.b3opt')).time === false), 'vue 3D : interrupteur « Heures de passage » éteint et retenu');
+        await p.click('#b3o_time'); await p.click('#b3OptsOk');
+      } else ok(/WebGL/.test(r3.msg), 'vue 3D : sans WebGL 2, message clair (' + r3.msg + ')');
+      await p.click('#b3Back');
+      ok(await p.evaluate(() => document.querySelector('#b3View').hidden), 'vue 3D : « Vue caméra » la referme');
+      await p.evaluate(() => { __bv.marks = __bv.marks.filter(m => m.id !== 'b3t'); });
+    }
+
     // ---------- 1 ter. ancien décalage enregistré (recalage auto cumulé jusqu'à 0.7.3) : remis à zéro une seule fois
     {
       const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, deviceScaleFactor: 1 });
