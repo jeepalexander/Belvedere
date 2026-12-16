@@ -4,6 +4,15 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.23] - 2026-12-16
+### Modifié (co-auteur : Claude)
+- Panneau Soleil, lune et planètes : trois blocs (soleil, lune, planètes et Voie lactée) avec images réalistes, phase réelle de la lune ; date, heure et position du soleil et de la lune dans une sous-page ouverte par une icône calendrier.
+- Sous-page : solstices d'hiver et d'été (instant, durée du jour, soleil au-dessus de ta crête, hauteur à midi, directions du lever et du coucher) et comparaison du jour choisi.
+- Interrupteurs illustrés (tracé GPX, profil, soleil dans la vue, ciel de nuit) : petite scène quand c'est allumé, piste vide quand c'est éteint.
+- Vue caméra : boutons du bas dans un bloc en verre givré percé d'un rond sous le bouton photo ; cadenas plus petit ; boutons soleil, boussole et cadenas en images réalistes sur fond noir sans contour.
+
+---
+
 ## [0.7.22] - 2026-12-16
 ### Changé (co-auteur : Claude)
 - L'application s'appelle maintenant CimeAvue : titre, appli installée, pages Conditions, Confidentialité et Crédits, titre des partages et des cartes postales.
