@@ -43,7 +43,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .rb.on{background:rgba(255,200,87,.25);border-color:var(--warn);color:var(--warn)}
 #bar{position:fixed;left:0;right:0;bottom:0;padding:24px 12px calc(env(safe-area-inset-bottom) + 22px);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;isolation:isolate}
 /* bloc en verre givré (comme l'accueil) qui encadre les boutons du bas ; il est un peu moins haut que le bouton photo, qui dépasse exprès en haut et en bas */
-#bar::before{content:"";position:absolute;z-index:-1;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 27px);height:64px;border-radius:32px;box-sizing:border-box;background:linear-gradient(160deg,rgba(255,255,255,.26),rgba(255,255,255,.08) 55%,rgba(255,255,255,.14));border:1px solid rgba(255,255,255,.38);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 10px 30px rgba(4,10,20,.3);backdrop-filter:blur(16px) saturate(1.25);-webkit-backdrop-filter:blur(16px) saturate(1.25)}
+#bar::before{content:"";position:absolute;z-index:-1;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 27px);height:64px;border-radius:32px;box-sizing:border-box;background:linear-gradient(160deg,rgba(255,255,255,.26),rgba(255,255,255,.08) 55%,rgba(255,255,255,.14));border:1px solid rgba(255,255,255,.38);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 10px 30px rgba(4,10,20,.3);backdrop-filter:blur(16px) saturate(1.25);-webkit-backdrop-filter:blur(16px) saturate(1.25);--trou:radial-gradient(circle at 50% 50%,transparent 41.5px,#000 42.5px);-webkit-mask:var(--trou);mask:var(--trou)}
+/* le bloc est percé d'un rond sous le bouton photo (5 px autour de lui) : on y voit le paysage net */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){#bar::before{background:rgba(20,34,54,.72)}}
 #shutter{width:74px;height:74px;border-radius:50%;border:4px solid #fff;background:rgba(255,255,255,.15);padding:0;display:flex;align-items:center;justify-content:center}
 #shutter span{width:52px;height:52px;border-radius:50%;background:#fff;display:block}
@@ -266,7 +267,7 @@ progress{width:100%;max-width:420px}
 :root{--side:calc(env(safe-area-inset-right) + 100px)}
 #top{right:var(--side);padding-left:calc(env(safe-area-inset-left) + 12px)}
 #bar{left:auto;top:0;width:var(--side);padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 18px) calc(env(safe-area-inset-bottom) + 12px) 18px;grid-template-columns:none;grid-template-rows:1fr auto 1fr;justify-items:center}
-#bar::before{left:22px;right:auto;width:56px;height:auto;top:calc(env(safe-area-inset-top) + 6px);bottom:calc(env(safe-area-inset-bottom) + 16px);border-radius:28px}
+#bar::before{left:22px;right:auto;width:56px;height:auto;top:calc(env(safe-area-inset-top) + 6px);bottom:calc(env(safe-area-inset-bottom) + 16px);border-radius:28px;--trou:radial-gradient(circle at 50% calc(50% + 5px),transparent 36.5px,#000 37.5px)}
 #bar .bl #guideBtn,#bar .br #flipBtn{margin:0}
 #bar .bl{padding-left:0;gap:10px}#bar .br{padding-right:0;gap:20px}
 #bar .lockSpot{width:44px;height:44px}
