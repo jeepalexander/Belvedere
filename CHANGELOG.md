@@ -4,6 +4,14 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.25] - 2026-12-16
+### Modifié (co-auteur : Claude)
+- Icône du zoom : lunette monoculaire verte en 3D (objectif enfoncé dans son bord, bosse et molette couchée), à la place des jumelles.
+- Bouton soleil : rond coupé en biais, moitié soleil, moitié pleine lune.
+- Position GPS du moment (latitude, longitude, altitude, précision) déplacée du panneau des données vers le bas de la vue caméra, sous les boutons ; barre du bas, cadenas et réglages remontés d'autant.
+
+---
+
 ## [0.7.24] - 2026-12-16
 ### Modifié (co-auteur : Claude)
 - Interrupteurs illustrés : la scène glisse avec le rond comme une tirette, sans se tasser.
