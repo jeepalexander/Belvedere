@@ -4,6 +4,16 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.24] - 2026-12-16
+### Modifié (co-auteur : Claude)
+- Interrupteurs illustrés : la scène glisse avec le rond comme une tirette, sans se tasser.
+- Bouton soleil coupé en deux (soleil orange à veines de plasma / lune et étoiles) ; nouveau soleil aussi dans le panneau.
+- Vue caméra : bouton jumelles (image réaliste verte) dans le bloc givré ; bascule caméra avant/arrière au-dessus du bouton photo (à gauche en paysage).
+- Cap et état du recalage déplacés dans la page boussole ; les messages de chargement s'affichent quelques secondes sur la vue.
+- Bloc givré du bas et bloc de l'accueil sans liseré.
+
+---
+
 ## [0.7.23] - 2026-12-16
 ### Modifié (co-auteur : Claude)
 - Panneau Soleil, lune et planètes : trois blocs (soleil, lune, planètes et Voie lactée) avec images réalistes, phase réelle de la lune ; date, heure et position du soleil et de la lune dans une sous-page ouverte par une icône calendrier.
