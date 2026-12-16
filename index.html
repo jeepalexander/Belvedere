@@ -206,6 +206,19 @@ progress{width:100%;max-width:420px}
 #guidePanel{overflow:hidden;background:#060a12} /* fond plein : l'image de la caméra ne se voit plus derrière la boussole */
 #guidePanel>*{flex:none}
 #guidePanel h2{margin:0 0 6px}
+/* tri de la boussole : interrupteur à deux images, plus proche (rond à gauche) ou plus haut (rond à droite) */
+#gSortRow{display:flex;align-items:center;justify-content:center;gap:12px}
+#gSortRow>button:not(.tgl2){background:none;border:0;padding:6px 2px;font:600 15px system-ui,sans-serif;color:rgba(255,255,255,.38);transition:color .25s}
+#gSortRow>button.on{color:#fff}
+.tgl2{background:none;border:0;padding:0;cursor:pointer}
+.tgl2 i{display:block;position:relative;width:84px;height:40px;border-radius:20px;overflow:hidden;box-shadow:inset 0 2px 6px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.12)}
+.tgl2 i::before{content:"";position:absolute;inset:0;background:var(--near) center/100% 100% no-repeat;transition:opacity .25s}
+.tgl2 i{background:var(--high) center/100% 100% no-repeat}
+.tgl2[aria-checked=true] i::before{opacity:0}
+.tgl2 i::after{content:"";position:absolute;left:4px;top:4px;width:32px;height:32px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#1b2f4f,#0a1426 70%);box-shadow:0 0 0 3px rgba(255,255,255,.18),0 0 0 6px rgba(255,255,255,.07),0 2px 6px rgba(0,0,0,.6);transition:transform .3s cubic-bezier(.3,1.3,.5,1)}
+.tgl2[aria-checked=true] i::after{transform:translateX(44px)}
+@media (prefers-reduced-motion:reduce){.tgl2 i::before,.tgl2 i::after{transition:none}}
+#gSort i{--near:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 40'%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%232f6fae'/%3E%3Cstop offset='1' stop-color='%238cc0e8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='84' height='40' fill='url%28%23a%29'/%3E%3Cpath d='M36 40 L50 30 L62 14 L76 28 L84 24 L84 40Z' fill='%2334506d'/%3E%3Cpath d='M62 14 L58 19 L60.5 18 L62 20 L64 18 L66 19Z' fill='%23eef4fb'/%3E%3Cpath d='M45 35 Q52 24 60 16' fill='none' stroke='%23ffc857' stroke-width='1.8' stroke-dasharray='2.4 1.8'/%3E%3Ccircle cx='45' cy='35' r='2.6' fill='%23fff'/%3E%3C/svg%3E");--high:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 40'%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%232f6fae'/%3E%3Cstop offset='1' stop-color='%238cc0e8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='84' height='40' fill='url%28%23a%29'/%3E%3Cpath d='M0 40 L6 30 L12 33 L22 4 L32 28 L40 24 L48 40Z' fill='%2334506d'/%3E%3Cpath d='M22 4 L17.5 14 L20 12.5 L22 15 L24.5 12.5 L26.5 14Z' fill='%23eef4fb'/%3E%3Cpath d='M38 20 V7 M34 11 L38 6 L42 11' fill='none' stroke='%23ffc857' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 /* boussole : cap en grand dans son axe, état du gyroscope dessous */
 #guideDial{display:flex;flex-direction:column;align-items:center;width:100%;max-width:420px}
 #chipPos{font:700 30px system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.5px;margin:0 0 4px;text-align:center}
@@ -499,7 +512,7 @@ progress{width:100%;max-width:420px}
     <canvas id="guidePlan" width="720" height="720"></canvas>
     <button class="chip glass" id="chipAuto" aria-label="Fiabilité de la crête"><span class="dot" id="dotAuto"></span><span id="txtAuto">Recalage auto</span></button>
   </div>
-  <div class="row"><button class="btn sel" id="gSort" aria-label="Trier les sommets : le plus proche d'abord">Plus proche</button></div>
+  <div class="row" id="gSortRow"><button id="gsNear" class="on">Plus proche</button><button class="tgl2" id="gSort" role="switch" aria-checked="false" aria-label="Trier par le plus haut"><i aria-hidden="true"></i></button><button id="gsHigh">Plus haut</button></div>
   <ul id="guideList"></ul>
   <div class="row" id="guideFoot"><button class="btn" id="guideMark">Repères</button><button class="btn" id="closeGuide">Fermer</button></div>
 </div>

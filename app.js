@@ -2805,8 +2805,8 @@ function openGuide() {
     ul.append(li);
   });
   $('#guidePanel').hidden = false;
-  $('#gSort').textContent = guideSort === 'd' ? 'Plus proche' : 'Plus haut';
-  $('#gSort').setAttribute('aria-label', guideSort === 'd' ? 'Trier les sommets : le plus proche d\'abord' : 'Trier les sommets : le plus haut d\'abord');
+  $('#gSort').setAttribute('aria-checked', String(guideSort === 'a'));
+  $('#gsNear').classList.toggle('on', guideSort === 'd'); $('#gsHigh').classList.toggle('on', guideSort === 'a');
 }
 // panneau des repères : poser (ta position, ou le centre de la vue de haut), nommer, retirer
 let markAt = null, markKind = 'car';
@@ -2848,6 +2848,7 @@ $('#tvPlaceNo').onclick = () => { TV.place = false; $('#tvPlace').hidden = true;
 $('#tvPlaceOk').onclick = () => { const [la, lo] = tvLL(TV.cx, TV.cy); TV.place = false; $('#tvPlace').hidden = true; openMarks({ lat: la, lon: lo }); };
 $('#guideBtn').onclick = () => { guideSel = null; openGuide(); }; $('#closeGuide').onclick = () => { $('#guidePanel').hidden = true; };
 $('#gSort').onclick = () => { guideSort = guideSort === 'd' ? 'a' : 'd'; openGuide(); }; // bascule : le plus proche ↔ le plus haut
+$('#gsNear').onclick = () => { guideSort = 'd'; openGuide(); }; $('#gsHigh').onclick = () => { guideSort = 'a'; openGuide(); };
 
 /* ---------- options d'affichage et mode sobre ---------- */
 function syncOpts() {
