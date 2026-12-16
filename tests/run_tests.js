@@ -190,7 +190,7 @@ const srv = http.createServer((q, r) => {
     }
     ok(ns.dayP === 'Vénus', `planètes de jour : ${ns.dayP} dessinée en plein jour (15 décembre, 12 h)`);
     ok(ns.night >= 5 && !ns.day && ns.ev.includes('Cœur de la Voie lactée'), `ciel de nuit : ${ns.night} astres dessinés la nuit, aucun le jour ; nuit du 15 juillet : ${ns.ev.join(', ')}`);
-    // repère à retrouver : posé à ta position ou au loin, gardé dans le téléphone, vu dans la caméra (même caché), dans le mode guide ; retiré
+    // repère enregistré : posé à ta position ou au loin, gardé dans le téléphone, vu dans la caméra (même caché), dans le mode guide ; retiré
     const mk = await p.evaluate(async () => {
       const S = __bv, X = __bvx, cos = Math.cos(S.lat * Math.PI / 180), h0 = S.demoHeading, p0 = S.demoPitch;
       document.getElementById('guideBtn').click(); await new Promise(q => setTimeout(q, 100));
@@ -203,18 +203,22 @@ const srv = http.createServer((q, r) => {
       S.demoHeading = src.az; S.demoPitch = 0; await new Promise(q => setTimeout(q, 500));
       const hit = S.hits.find(h => h.p.key === src.key), guide = X.guideItems().some(g => g.key === src.key);
       document.getElementById('markClose').click(); document.getElementById('closeGuide').click();
-      window.__mk = { h0, p0, xy: hit ? [(hit.box[0] + hit.box[2]) / 2, (hit.box[1] + hit.box[3]) / 2] : null };
+      window.__mk = { h0, p0, key: src.key, xy: hit ? [(hit.box[0] + hit.box[2]) / 2, (hit.box[1] + hit.box[3]) / 2] : null };
       return { saved, hidden: src.hidden, d: src.d, hit: !!hit, guide };
     });
     if (mk.hit) { const xy = await p.evaluate(() => __mk.xy); await p.mouse.click(xy[0], xy[1]); await p.waitForTimeout(250); mk.coupe = await p.evaluate(() => { const t = document.getElementById('cpName').textContent; document.getElementById('cpClose').click(); return t; }); }
     mk.left = await p.evaluate(async () => {
       const S = __bv, X = __bvx, { h0, p0 } = __mk, r = {};
-      X.openMarks(); for (const b of [...document.querySelectorAll('#markList .mkDel')]) b.click();
-      const left = S.marks.length + JSON.parse(localStorage.getItem('bv.marks') || '[]').length; document.getElementById('markClose').click();
-      S.demoHeading = h0; S.demoPitch = p0; return left;
+      X.openMarks(); [...document.querySelectorAll('#markList .mkGo')].find(b => b.textContent.startsWith('Source du test')).click();
+      r.follow = S.track === __mk.key && document.getElementById('markPanel').hidden;
+      X.openMarks(); const on = document.querySelector('#markList .mkGo.on'); r.tag = !!on && on.textContent.includes('Suivi'); on.click(); r.unfollow = S.track == null;
+      r.title = document.querySelector('#markPanel h2').textContent;
+      for (const b of [...document.querySelectorAll('#markList .mkDel')]) b.click();
+      r.left = S.marks.length + JSON.parse(localStorage.getItem('bv.marks') || '[]').length; document.getElementById('markClose').click();
+      S.demoHeading = h0; S.demoPitch = p0; return r;
     });
-    ok(mk.saved.join() === 'Voiture,Source du test' && Math.abs(mk.d - 1226) < 5 && mk.hit && mk.guide && mk.coupe === 'Coupe vers Source du test' && mk.left === 0,
-      `repères : posés et gardés (${mk.saved.join(', ')}), vus dans la caméra à ${Math.round(mk.d)} m${mk.hidden ? ' (caché)' : ''}, dans le mode guide, coupe au toucher, retirés`);
+    ok(mk.saved.join() === 'Voiture,Source du test' && Math.abs(mk.d - 1226) < 5 && mk.hit && mk.guide && mk.coupe === 'Coupe vers Source du test' && mk.left.left === 0 && mk.left.follow && mk.left.tag && mk.left.unfollow && mk.left.title === 'Enregistrer un repère',
+      `repères : posés et gardés (${mk.saved.join(', ')}), vus dans la caméra à ${Math.round(mk.d)} m${mk.hidden ? ' (caché)' : ''}, dans le mode guide, coupe au toucher, suivi en touchant la liste, retirés`);
     // sommet à voix haute : appui long sur un nom (sans ouvrir la coupe), bouton « Écouter » de la fiche
     {
       const box = await p.evaluate(() => { const S = __bv, said = []; window.__said = said; window.__speak = window.speechSynthesis && window.speechSynthesis.speak; if (window.speechSynthesis) window.speechSynthesis.speak = u => said.push(u.text + '|' + u.lang); const pk = S.vis.find(v => v.name === "Pic de l'Aube"); const h = S.hits.find(x => x.p.key === pk.key); return h && h.box; });

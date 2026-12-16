@@ -348,7 +348,7 @@ function drawPoi(ctx, W, H, u, P, boxes, o) {
   }
   ctx.restore();
 }
-/* ---------- repères à retrouver (voiture, refuge, source…) : vus dans la caméra même cachés ---------- */
+/* ---------- repères enregistrés (voiture, refuge, source…) : vus dans la caméra même cachés ---------- */
 const BV_MK = { car: ['Voiture', '#4aa3ff', 'P'], hut: ['Refuge', '#d9803f', 'R'], water: ['Source', '#3fc1d9', 'S'], tent: ['Bivouac', '#6fcf7a', 'B'], other: ['Repère', '#ff7b54', '★'] };
 S.marks = (() => { try { const a = JSON.parse(lsGet('bv.marks') || '[]'); return Array.isArray(a) ? a.filter(m => m && isFinite(m.lat) && isFinite(m.lon)) : []; } catch (e) { return []; } })();
 S.markVis = [];
@@ -2824,8 +2824,19 @@ function setMarkKind(k, keepName) {
 function refreshMarks() {
   const ul = $('#markList'); ul.textContent = '';
   for (const m of S.markVis.length === S.marks.length ? S.markVis : S.marks.map(x => ({ key: x.id, mark: x, name: x.name, kind: x.kind }))) {
-    const li = document.createElement('li'), b = document.createElement('b'); b.textContent = m.name; li.append(b);
-    if (m.d != null) li.append(` · ${km(m.d)} · ${mkDiff(m)}${m.hidden ? ' · caché' : ''}`);
+    const li = document.createElement('li'), go = document.createElement('button'), b = document.createElement('b'), on = S.track === m.key;
+    go.className = 'mkGo' + (on ? ' on' : ''); go.setAttribute('aria-pressed', String(on));
+    go.setAttribute('aria-label', (on ? 'Ne plus suivre ' : 'Suivre ') + m.name);
+    b.textContent = m.name; go.append(b);
+    if (m.d != null) go.append(` · ${km(m.d)} · ${mkDiff(m)}${m.hidden ? ' · caché' : ''}`);
+    if (on) { const t = document.createElement('span'); t.className = 'mkOn'; t.textContent = 'Suivi'; go.append(t); }
+    // toucher un repère = le suivre (flèche dans la vue caméra), comme « Suivre ce point » de la fiche ; retoucher = ne plus le suivre
+    go.onclick = () => {
+      S.track = on ? null : m.key;
+      if (on) { refreshMarks(); return; }
+      $('#markPanel').hidden = true; $('#markMsg').textContent = ''; $('#guidePanel').hidden = true;
+    };
+    li.append(go);
     const del = document.createElement('button'); del.className = 'btn mkDel'; del.textContent = 'Retirer'; del.setAttribute('aria-label', 'Retirer le repère ' + m.name);
     del.onclick = () => { S.marks = S.marks.filter(x => x.id !== m.key); if (S.track === m.key) S.track = null; saveMarks(); refreshMarks(); if (!$('#guidePanel').hidden) openGuide(); };
     li.append(del); ul.append(li);
