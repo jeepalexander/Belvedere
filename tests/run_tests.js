@@ -581,6 +581,54 @@ const srv = http.createServer((q, r) => {
       await p.evaluate(() => { __bv.marks = __bv.marks.filter(m => m.id !== 'b3t'); });
     }
 
+    // ---------- photo importée : EXIF (lieu, focale, date), calage automatique sur la crête, noms, carte postale, retour à la vue caméra
+    {
+      const ph = await p.evaluate(async () => {
+        const S = __bv, X = __bvx, lat0 = S.lat, lon0 = S.lon;
+        // photo fictive prise depuis le point de la démo : cap 8°, visée +2°, horizon penché de 1°, 37 mm (≈ 50° sur le grand côté)
+        const W = 1200, H = 900, cam = { h: 8, t: 2, r: 1, F: X.phFov35(37, 1200, 900) };
+        const hz = az => { const N = S.prof.length, f = ((az % 360) + 360) % 360 / 360 * N, i = Math.floor(f) % N; return S.prof[i] + (S.prof[(i + 1) % N] - S.prof[i]) * (f - Math.floor(f)); };
+        const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+        const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#6fa6dc'); g.addColorStop(1, '#cfe3f3'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+        const pr = X.projector(W, H, { basis: X.phBasis(cam), c: 0, p: 0, dims: { w: W, h: H }, fov: cam.F });
+        c.beginPath(); c.moveTo(-10, H + 10);
+        for (let a = cam.h - 45; a <= cam.h + 45; a += 0.05) { const q = pr.P(a, hz(a)); if (q) c.lineTo(q[0], q[1]); }
+        c.lineTo(W + 10, H + 10); c.closePath(); c.fillStyle = '#4a5568'; c.fill();
+        const jpg = new Uint8Array(await (await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.9))).arrayBuffer());
+        // bloc EXIF : date, focale 24×36, position GPS 45°54' N 6°54' E
+        const t = new Uint8Array(190), v = new DataView(t.buffer), ent = (o, tag, type, cnt, val) => { v.setUint16(o, tag, true); v.setUint16(o + 2, type, true); v.setUint32(o + 4, cnt, true); v.setUint32(o + 8, val, true); };
+        t.set([0x49, 0x49, 42, 0], 0); v.setUint32(4, 8, true);
+        v.setUint16(8, 2, true); ent(10, 0x8769, 4, 1, 38); ent(22, 0x8825, 4, 1, 68);
+        v.setUint16(38, 2, true); ent(40, 0x9003, 2, 20, 122); ent(52, 0xA405, 3, 1, 37);
+        v.setUint16(68, 4, true); ent(70, 1, 2, 2, 78); ent(82, 2, 5, 3, 142); ent(94, 3, 2, 2, 69); ent(106, 4, 5, 3, 166);
+        [...'2026:08:14 07:30:00'].forEach((ch, i) => { t[122 + i] = ch.charCodeAt(0); });
+        [[45, 1], [54, 1], [0, 1], [6, 1], [54, 1], [0, 1]].forEach(([a, b], i) => { v.setUint32(142 + i * 8, a, true); v.setUint32(146 + i * 8, b, true); });
+        const app1 = new Uint8Array(4 + 6 + t.length); app1.set([0xFF, 0xE1, (app1.length - 2) >> 8, (app1.length - 2) & 255, 0x45, 0x78, 0x69, 0x66, 0, 0], 0); app1.set(t, 10);
+        const out = new Uint8Array(jpg.length + app1.length); out.set(jpg.subarray(0, 2), 0); out.set(app1, 2); out.set(jpg.subarray(2), 2 + app1.length);
+        const ex = X.phExif(out.buffer);
+        const t0 = performance.now();
+        await X.phLoad(new File([out], 'essai.jpg', { type: 'image/jpeg' }));
+        for (let i = 0; i < 100 && !X.PH.cam; i++) await new Promise(r => setTimeout(r, 100));
+        await new Promise(r => requestAnimationFrame(() => setTimeout(r, 50)));
+        const P = X.PH, k = P.cam || {};
+        const r = { ex, ms: performance.now() - t0, h: k.h, t: k.t, r: k.r, F: k.F, Fx: cam.F, open: !document.querySelector('#photoView').hidden, where: !document.querySelector('#phWhere').hidden, hits: P.hits.map(h => h.p.name), msg: document.querySelector('#phMsg').textContent, info: document.querySelector('#phInfo').textContent };
+        X.phCard(); r.card = !document.querySelector('#sheet').hidden && document.querySelector('#cardPrev').width > 1000 && /14 août 2026/.test(document.querySelector('#placeIn').placeholder + new Date(X.PH.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }));
+        document.querySelector('#closeSheet').click();
+        r.coords = [X.phCoords('45.35336, 6.72410'), X.phCoords('45,3534, 6,7241'), X.phCoords('https://maps.example/@45.35,6.72,15z'), X.phCoords('Pralognan')].map(c => c ? c.lat.toFixed(2) + '/' + c.lon.toFixed(2) : '-').join(' ');
+        r.find = X.phLocal('l aube').map(p => p.name).join(', ');
+        document.querySelector('#phClose').click();
+        r.back = document.querySelector('#photoView').hidden && S.lat === lat0 && S.lon === lon0 && !!S.prof && document.querySelector('#start').hidden;
+        return r;
+      });
+      ok(ph.ex.lat > 45.89 && ph.ex.lat < 45.91 && ph.ex.lon > 6.89 && ph.ex.lon < 6.91 && ph.ex.f35 === 37 && ph.ex.date === '2026:08:14 07:30:00', `photo importée : EXIF lu (position ${ph.ex.lat && ph.ex.lat.toFixed(3)}, ${ph.ex.lon && ph.ex.lon.toFixed(3)}, ${ph.ex.f35} mm, ${ph.ex.date})`);
+      const dh = Math.abs(((ph.h - 8) % 360 + 540) % 360 - 180);
+      ok(ph.open && !ph.where && dh < 0.4 && Math.abs(ph.t - 2) < 0.4 && Math.abs(ph.r - 1) < 0.6 && Math.abs(ph.F - ph.Fx) < 1.5, `photo importée : calée seule sur la crête (cap ${ph.h && ph.h.toFixed(2)}° pour 8°, visée ${ph.t && ph.t.toFixed(2)}° pour 2°, horizon ${ph.r && ph.r.toFixed(2)}° pour 1°, champ ${ph.F && ph.F.toFixed(1)}° pour ${ph.Fx.toFixed(1)}°, ${Math.round(ph.ms)} ms)`);
+      ok(ph.hits.length >= 2 && /calée/.test(ph.msg) && /^Cap [0-9]+° /.test(ph.info), `photo importée : noms posés sur la photo (${ph.hits.join(', ')}), « ${ph.info} »`);
+      ok(ph.card, 'photo importée : carte postale de la photo entière, datée du jour de la prise de vue');
+      ok(ph.coords === '45.35/6.72 45.35/6.72 45.35/6.72 -' && /Refuge de l'Aube/.test(ph.find) && /Pic de l'Aube/.test(ph.find), `photo importée : lieu par coordonnées (${ph.coords}) ou par nom (${ph.find})`);
+      ok(ph.back, 'photo importée : « Fermer » rend la vue caméra et sa position');
+    }
+
     // ---------- 1 ter. ancien décalage enregistré (recalage auto cumulé jusqu'à 0.7.3) : remis à zéro une seule fois
     {
       const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, deviceScaleFactor: 1 });
