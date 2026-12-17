@@ -727,6 +727,18 @@ const srv = http.createServer((q, r) => {
         ok(d < 14 && dr < 14, `${name} : l'étiquette et la ligne de crête tombent sur le sommet de la photo (écart ${d.toFixed(1)} px, crête ${dr.toFixed(1)} px)` + T);
         ok(r.inside, `la vue reste dans la photo quand on tourne trop loin (cap ${r.h.toFixed(1)}°)` + T);
         ok(r.auto && /Photo/.test(r.credit) && r.url === '?demo=' + id, `recalage affiché actif, auteur de la photo affiché, adresse ?demo=${id}` + T);
+        // caméra avant : la démo montre ce qu'il y a derrière (silhouette du vrai relief alignée sur la ligne de crête)
+        await V.click('#flipBtn'); await V.waitForTimeout(500);
+        const fr = await V.evaluate(() => {
+          const S = __bv, X = __bvx, cv = document.querySelector('#bg'), W = cv.width, H = cv.height, k = W / innerWidth;
+          const head = (Math.atan2(S.basis.f[0], S.basis.f[1]) * 180 / Math.PI + 180 + 360) % 360;
+          const pr = X.projector(innerWidth, innerHeight), y = pr.P(head, S.prof[Math.round(head * 4) % 1440])[1];
+          const d = cv.getContext('2d').getImageData(Math.round(W / 2), 0, 1, H).data; let edge = -1;
+          for (let i = 1; i < H; i++) { const dl = Math.abs(d[4 * i] - d[4 * i - 4]) + Math.abs(d[4 * i + 2] - d[4 * i - 2]); if (dl > 25) { edge = i / k; break; } }
+          return { front: S.front, y, edge, credit: document.querySelector('#sceneCredit').hidden };
+        });
+        ok(fr.front && Math.abs(fr.edge - fr.y) < 6 && fr.credit, `caméra avant : on voit le relief derrière soi, aligné sur la crête (écart ${Math.abs(fr.edge - fr.y).toFixed(1)} px)` + T);
+        await V.click('#flipBtn'); await V.waitForTimeout(300);
         ok(errsV.length === 0, 'démonstration sur photo : aucune erreur' + T + (errsV.length ? ' : ' + errsV.join(' | ') : ''));
         await V.close();
       }

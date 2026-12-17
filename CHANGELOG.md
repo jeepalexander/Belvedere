@@ -4,6 +4,13 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.33] - 2026-12-17
+### Démonstration : caméra avant (co-auteur : Claude)
+- Le bouton caméra avant/arrière montre en démo le relief derrière soi (silhouette du vrai relief, sommets alignés), au lieu de laisser la photo devant.
+- Relief et sommets des démos photo sur tout le tour (60 km).
+
+---
+
 ## [0.7.32] - 2026-12-17
 ### Corrigé (co-auteur : Claude)
 - Boussole : le cap écrit suit le plan (téléphone à plat, c'est le haut de l'écran qui compte, pas l'axe de la caméra).

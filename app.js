@@ -157,7 +157,7 @@ function sceneDrop() {
 }
 // la photo ne fait pas tout le tour : on garde la vue dans la photo
 function sceneClamp(W, H) {
-  if (!SC.def) return;
+  if (!SC.def || S.front) return; // caméra avant : on regarde derrière, hors de la photo
   const P = SC.def.photo, f = projector(W, H, { c: 0, p: 0 }).f, hv = Math.atan(W / 2 / f) / D2R + 0.5;
   const a0 = scAz(P.ox + 4) + hv, a1 = scAz(P.ox + P.w - 4) - hv, c = 0;
   let h = S.demoHeading + c; while (h < a0 - 180) h += 360; while (h > a0 + 180) h -= 360;
@@ -165,12 +165,13 @@ function sceneClamp(W, H) {
   S.demoHeading = ((h - c) % 360 + 360) % 360;
 }
 function drawPhotoScene(cv, cx, W, H) {
-  const P = SC.def.photo, img = SC.img, pr = projector(W, H, { c: 0, p: 0 }); // la photo est déjà calée : pas de décalage simulé
-  const B = S.basis, key = [W, H, S.fov, B.f[0].toFixed(5), B.f[1].toFixed(5), B.f[2].toFixed(5), B.u[2].toFixed(5)].join('|');
+  const P = SC.def.photo, img = SC.img, pr = projector(W, H, { c: 0, p: 0, front: S.front }); // la photo est déjà calée : pas de décalage simulé
+  const B = S.basis, key = [W, H, S.fov, S.front, B.f[0].toFixed(5), B.f[1].toFixed(5), B.f[2].toFixed(5), B.u[2].toFixed(5)].join('|');
   if (SC.drawn === key) return; // image fixe : on ne redessine que si la vue bouge
   SC.drawn = key;
-  cx.fillStyle = SC.sky; cx.fillRect(0, 0, W, H);
-  const head = Math.atan2(B.f[0], B.f[1]) / D2R, half = Math.atan(W / 2 / pr.f) / D2R + 2;
+  // hors de la photo (derrière toi avec la caméra avant) : le vrai relief en silhouette, sous un ciel de jour
+  drawReliefFill(cx, W, H, pr, ['#3d78c2', '#79a9dc', '#b9d2ea'], ['#7d8a99', '#55606e', '#2c3440']);
+  const head = Math.atan2(B.f[0], B.f[1]) / D2R + (S.front ? 180 : 0), half = Math.atan(W / 2 / pr.f) / D2R + 2;
   const step = Math.max(2, Math.round(0.4 / P.dpp)), NB = 10; // bandes d'environ 0,4° de large, coupées en 10 morceaux en hauteur (la perspective n'est pas linéaire)
   for (let xa = 0; xa < P.w; xa += step) {
     const xb = Math.min(P.w, xa + step), xo = P.ox + (xa + xb) / 2, az = scAz(xo);
@@ -819,15 +820,19 @@ function selBox(ctx, b, u) {
 function drawDemoScene() {
   const cv = $('#bg'), W = cv.width, H = cv.height, cx = cv.getContext('2d');
   if (SC.def) { drawPhotoScene(cv, cx, W, H); return; }
+  // caméra avant : la démo montre ce qu'il y a derrière toi (front transmis au projecteur, comme pour les étiquettes)
+  drawReliefFill(cx, W, H, projector(W, H, { c: S.demoTrueYaw, p: S.demoTruePitch, front: S.front }), ['#10233d', '#2f5a88', '#d7a27c'], ['#6f7e96', '#3d4a60', '#1d2736']);
+}
+// ciel en dégradé et silhouette du relief (profil de crête calculé) : démo imaginaire, et hors de la photo dans les démos sur photo
+function drawReliefFill(cx, W, H, pr, skyC, landC) {
   const sky = cx.createLinearGradient(0, 0, 0, H * 0.62);
-  sky.addColorStop(0, '#10233d'); sky.addColorStop(0.55, '#2f5a88'); sky.addColorStop(1, '#d7a27c');
+  sky.addColorStop(0, skyC[0]); sky.addColorStop(0.55, skyC[1]); sky.addColorStop(1, skyC[2]);
   cx.fillStyle = sky; cx.fillRect(0, 0, W, H);
-  const pr = projector(W, H, { c: S.demoTrueYaw, p: S.demoTruePitch });
   const pts = [];
   const i0 = Math.round(((Math.atan2(S.basis.f[0], S.basis.f[1]) / D2R + (S.front ? 0 : 180) + 360) % 360) / 360 * N);
   for (let k = 0; k <= N; k++) { const i = (i0 + k) % N, pt = pr.P(i * 360 / N, S.prof ? S.prof[i] : -5); if (pt && Math.abs(pt[0]) < W * 2) pts.push(pt); else if (pts.length) pts.push(null); }
   const g = cx.createLinearGradient(0, H * 0.25, 0, H);
-  g.addColorStop(0, '#6f7e96'); g.addColorStop(0.35, '#3d4a60'); g.addColorStop(1, '#1d2736');
+  g.addColorStop(0, landC[0]); g.addColorStop(0.35, landC[1]); g.addColorStop(1, landC[2]);
   cx.fillStyle = g;
   let run = [];
   const flush = () => { if (run.length > 1) { cx.beginPath(); cx.moveTo(run[0][0], H); for (const p of run) cx.lineTo(p[0], p[1]); cx.lineTo(run[run.length - 1][0], H); cx.closePath(); cx.fill(); } run = []; };
@@ -1028,6 +1033,7 @@ async function setFront(on) {
   $('#fovVal').textContent = S.fov + '°';
   $('#cam').classList.toggle('mirror', on); zoomCss();
   $('#flipBtn').classList.toggle('on', on); $('#flipBtn').setAttribute('aria-pressed', String(on));
+  if (S.demo && SC.def) $('#sceneCredit').hidden = on; // derrière toi : hors de la photo
   if (S.started && !S.demo) {
     try { await startCamera(); }
     catch (e) { setFront(!on); $('#msg').textContent = 'Caméra ' + (on ? 'avant' : 'arrière') + ' indisponible'; }
@@ -3171,7 +3177,7 @@ $('#fovVal').textContent = S.fov + '°';
 /* ---------- version et mises à jour (même principe que Mon Carnet de Salle) ---------- */
 // sw.js installe et télécharge tout seul la nouvelle version, mais continue de servir l'ancienne
 // tant que tu n'as pas touché « Installer » : aucune mise à jour ne s'installe d'elle-même.
-const APP_VERSION='0.7.32';
+const APP_VERSION='0.7.33';
 const runningVersion = APP_VERSION;
 const UPDATE_SEEN_KEY = 'bv.maj_vue', UPDATE_CHECK_MIN_MS = 30 * 60 * 1000;
 let activeVersion = null, updateState = null, lastUpdateCheck = 0, newsOpen = false, newsTimer = null;
