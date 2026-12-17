@@ -4,6 +4,15 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.27] - 2026-12-17
+### Tracé en 3D (co-auteur : Claude)
+- « Voir le tracé en 3D » (panneau Tracé GPX, bouton « 3D » de la vue de haut) : bloc de relief incliné (WebGL 2), photo aérienne IGN, tracé en pointillés, pastilles départ/arrivée, socle sombre. Glisser = tourner, pincer = zoom et déplacement, double toucher = vue de départ, bouton carte = vue à plat.
+- Téléchargement unique à l'import du GPX (photo IGN plafonnée à 2048 px ≈ 2 Mo + relief Terrarium fin), cache `belvedere-trace3d` vidé au changement ou à la suppression du tracé. Hors France ou sans photo : relief ombré teinté.
+- Six interrupteurs illustrés (`#b3o_*`, retenus dans `bv.b3opt`) : points de vue, repères, ma position, heures de passage, marche de nuit (tracé violet, « Nuit dès … »), noms des sommets.
+- CSP : `data.geopf.fr` ajouté à connect-src ; IGN mentionné dans Confidentialité et Crédits.
+
+---
+
 ## [0.7.26] - 2026-12-16
 ### Modifié (co-auteur : Claude)
 - Zoom : boutons + et − juste au-dessus du bouton lunette (à sa gauche en paysage).
