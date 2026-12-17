@@ -699,6 +699,21 @@ const srv = http.createServer((q, r) => {
       hits.length = 0; mode = 'all504';
       const r2 = await o.evaluate(async f => { try { await __bvx.overpassQuery('[out:json];out;', f); return 'ok'; } catch (e) { return e.message; } }, fast);
       ok(hits.length === 4 && /surchargé/.test(r2) && !/\d{3}/.test(r2), `tous les serveurs occupés : 4 essais puis message clair (« ${r2} »)`);
+      // déplacement de 20 km : les sommets du nouveau secteur se chargent seuls, une seule fois
+      hits.length = 0; mode = 'ok';
+      const fol = await o.evaluate(async () => {
+        const S = __bv, x = __bvx, sv = { demo: S.demo, lat: S.lat, lon: S.lon };
+        const c = await caches.open('belvedere-peaks');
+        await c.put(new Request('https://belvedere.local/peaks/44.460_5.237_45.540_6.763'), new Response('{"elements":[]}'));
+        S.demo = false; S.lat = 45; S.lon = 6;
+        const a = await x.peaksFollow();          // au centre de la zone chargée : rien à demander
+        S.lat = 45.18;                            // 20 km plus au nord : il ne reste que 40 km de zone au nord (marge : 45 km)
+        const b = await x.peaksFollow();
+        const c2 = await x.peaksFollow();         // même endroit : la nouvelle zone est connue
+        const n = (await x.peakBoxes()).length;
+        Object.assign(S, sv); return { a, b, c: c2, n };
+      });
+      ok(fol.a === false && fol.b === true && fol.c === false && fol.n >= 2 && hits.length >= 1, `déplacement de 20 km : sommets du nouveau secteur chargés seuls, une fois (${JSON.stringify(fol)}, ${hits.length} requête(s))`);
       await o.context().close();
     }
 

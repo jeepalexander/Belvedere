@@ -296,8 +296,39 @@ async function fetchPeaks(lat, lon, km) {
   const q = `[out:json][timeout:90];(node["natural"="peak"]["name"]["ele"~"^[0-9]{3,4}"](${bb});node["tourism"~"^(alpine_hut|wilderness_hut)$"]["name"](${bb});node["mountain_pass"="yes"]["name"](${bb});node["natural"="saddle"]["name"](${bb});way["natural"="water"]["name"](${bb});relation["natural"="water"]["name"](${bb}););out center;`;
   const j = await overpassQuery(q);
   addPeaks(j.elements);
+  BV_PK_BOXES.push(b.map(Number));
   try { const c = await caches.open('belvedere-peaks'); await c.put(new Request('https://belvedere.local/peaks/' + b.join('_')), new Response(JSON.stringify({ elements: j.elements }))); } catch (e) {}
   try { await fetchPlaces(lat, lon, Math.min(km, 45)); } catch (e) {}
+}
+/* ---------- sommets qui suivent tes déplacements ---------- */
+// Zones dont les sommets sont déjà chargés : celles du cache (nom = sud_ouest_nord_est) et celles de cette session.
+// Quand il reste moins de BV_PK_EDGE km de zone chargée devant toi (soit environ 15 km de marche), les sommets du nouveau secteur (60 km autour) sont demandés.
+const BV_PK_BOXES = [], BV_PK_EDGE = 45;
+let bvPkBusy = false, bvPkFailAt = 0;
+async function peakBoxes() {
+  const out = BV_PK_BOXES.slice();
+  try {
+    const c = await caches.open('belvedere-peaks');
+    for (const k of await c.keys()) { const m = /\/peaks\/(-?[\d.]+)_(-?[\d.]+)_(-?[\d.]+)_(-?[\d.]+)$/.exec(k.url); if (m) out.push(m.slice(1).map(Number)); }
+  } catch (e) {}
+  return out;
+}
+function boxCovers(b, lat, lon, km) {
+  const dLat = km / 111.2, dLon = km / (111.2 * Math.cos(lat * D2R));
+  return lat - dLat >= b[0] && lon - dLon >= b[1] && lat + dLat <= b[2] && lon + dLon <= b[3];
+}
+async function peaksFollow() {
+  if (bvPkBusy || S.demo || S.lat == null || !navigator.onLine || Date.now() - bvPkFailAt < 10 * 60000) return false;
+  bvPkBusy = true;
+  try {
+    const lat = S.lat, lon = S.lon;
+    if ((await peakBoxes()).some(b => boxCovers(b, lat, lon, BV_PK_EDGE))) return false;
+    setChip('Sommets du nouveau secteur…');
+    await fetchPeaks(lat, lon, 60);
+    computePeaks();
+    return true;
+  } catch (e) { bvPkFailAt = Date.now(); return false; } // sans réseau ou serveur occupé : nouvel essai dans 10 min
+  finally { bvPkBusy = false; }
 }
 async function fetchPlaces(lat, lon, km) {
   const dLat = km / 111.2, dLon = km / (111.2 * Math.cos(lat * D2R));
@@ -992,9 +1023,10 @@ async function onPosition(first) {
   $('#loadNote').hidden = true; computeSkyline(); // relief, tracé et sommets déjà en cache s'affichent tout de suite, sans attendre le réseau
   if (!S.provisional) lsSet('bv.lastPos', JSON.stringify({ lat: S.lat, lon: S.lon, t: Date.now() }));
   let more = false;
-  if (online && first && !hasNearbyPeaks()) { try { await fetchPeaks(S.lat, S.lon, 60); more = true; } catch (e) { setChip('Sommets : réseau indisponible'); } }
+  if (online && first && !hasNearbyPeaks()) { try { await fetchPeaks(S.lat, S.lon, 60); more = true; } catch (e) { bvPkFailAt = Date.now(); setChip('Sommets : réseau indisponible'); } }
   else if (online && first && !S.nearPlace && ![...S.places.values()].some(p => approxDist(p, S) < 30000)) { try { await fetchPlaces(S.lat, S.lon, 45); more = true; } catch (e) {} }
   if (more) computePeaks();
+  else if (online) peaksFollow(); // tu t'es éloigné de la zone déjà chargée : sommets du nouveau secteur, sans bloquer la vue
 }
 function hasNearbyPeaks() { for (const p of S.peaks.values()) if (approxDist(p, S) < 30000) return true; return false; }
 // messages de chargement : la pastille de cap est dans la page boussole, une note les montre sur la vue le temps du chargement
@@ -3177,7 +3209,7 @@ $('#fovVal').textContent = S.fov + '°';
 /* ---------- version et mises à jour (même principe que Mon Carnet de Salle) ---------- */
 // sw.js installe et télécharge tout seul la nouvelle version, mais continue de servir l'ancienne
 // tant que tu n'as pas touché « Installer » : aucune mise à jour ne s'installe d'elle-même.
-const APP_VERSION='0.7.33';
+const APP_VERSION='0.7.34';
 const runningVersion = APP_VERSION;
 const UPDATE_SEEN_KEY = 'bv.maj_vue', UPDATE_CHECK_MIN_MS = 30 * 60 * 1000;
 let activeVersion = null, updateState = null, lastUpdateCheck = 0, newsOpen = false, newsTimer = null;
@@ -4183,6 +4215,6 @@ addEventListener('resize', () => { if (PH.on) phAsk(); });
   cv.addEventListener('wheel', e => { e.preventDefault(); if (!PH.cam) return; PH.cam.F = Math.max(5, Math.min(110, PH.cam.F * Math.exp(e.deltaY * 0.001))); PH.fine = phFineProf(PH.cam); phAsk(); }, { passive: false });
 })();
 
-window.__bv = S; window.__bvx = { PH, phExif, phDate, phFov35, phBasis, phLoad, phSetPlace, phCoords, phLocal, phCard, SC, scAz, scEl, scF, scHor, setZoom, showGpsBar, AS, sunPath, basisFromOri, screenBasis, projector, bodyAt, dayEvents, reliability, guideItems, planHeading, openPeak, trackTarget, overpassQuery, setGpx, sunState, gpxSun, drawGpxProf, seesPeak, belvAhead, seenAt, setSeen, computePoi, addPeaks, sayText, aimedPeak, computeMarks, openMarks, planetRaDec, nightEvents, solsticeAt, sunDayStats, bvMoonPhase, skyDark, galEq, QR, bvShareUrl, openShare, refreshGpxPanel, TV, openTop, openB3, B3, b3Frame, elev: (a, b) => DEM.get(a, b) }; window.__bvCompute = computeSkyline;
+window.__bv = S; window.__bvx = { PH, phExif, phDate, phFov35, phBasis, phLoad, phSetPlace, phCoords, phLocal, phCard, SC, scAz, scEl, scF, scHor, setZoom, showGpsBar, AS, sunPath, basisFromOri, screenBasis, projector, bodyAt, dayEvents, reliability, guideItems, planHeading, openPeak, trackTarget, overpassQuery, peaksFollow, peakBoxes, setGpx, sunState, gpxSun, drawGpxProf, seesPeak, belvAhead, seenAt, setSeen, computePoi, addPeaks, sayText, aimedPeak, computeMarks, openMarks, planetRaDec, nightEvents, solsticeAt, sunDayStats, bvMoonPhase, skyDark, galEq, QR, bvShareUrl, openShare, refreshGpxPanel, TV, openTop, openB3, B3, b3Frame, elev: (a, b) => DEM.get(a, b) }; window.__bvCompute = computeSkyline;
 requestAnimationFrame(frame);
 })();

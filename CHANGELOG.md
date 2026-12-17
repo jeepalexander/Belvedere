@@ -4,6 +4,13 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.34] - 2026-12-17
+### Sommets qui suivent tes déplacements (co-auteur : Claude)
+- Le relief suivait déjà ta position, mais les sommets n'étaient chargés qu'au lancement. Maintenant, quand il reste moins de 45 km de zone chargée devant toi, les sommets du nouveau secteur (60 km autour) sont demandés en arrière-plan, une seule fois.
+- Sans réseau ou serveur occupé : nouvel essai 10 minutes plus tard, rien ne bloque la vue.
+
+---
+
 ## [0.7.33] - 2026-12-17
 ### Démonstration : caméra avant (co-auteur : Claude)
 - Le bouton caméra avant/arrière montre en démo le relief derrière soi (silhouette du vrai relief, sommets alignés), au lieu de laisser la photo devant.
