@@ -2,7 +2,7 @@
 // Service worker de CimeAvue (ex-Belvédère).
 // APP_VERSION doit changer à chaque version (tools/release.py le fait) : le navigateur ne réinstalle
 // le service worker que si le contenu de ce fichier change.
-const APP_VERSION = '0.7.28';
+const APP_VERSION = '0.7.29';
 const PREFIX = 'belvedere-shell-';
 const CACHE_NAME = PREFIX + APP_VERSION;
 const ETAT_CACHE = 'belvedere-etat';
@@ -66,6 +66,16 @@ self.addEventListener('message', event => {
 self.addEventListener('fetch', event => {
   const u = new URL(event.request.url);
   if (event.request.method !== 'GET' || u.origin !== location.origin) return;
+  if (u.pathname.includes('/demo/')) { // photos et relief de la démonstration : gardés après le premier essai (ils ne changent pas d'une version à l'autre)
+    event.respondWith((async () => {
+      const c = await caches.open('belvedere-demo'), m = await c.match(event.request, { ignoreSearch: true });
+      if (m) return m;
+      const r = await fetch(event.request);
+      if (r.ok) { try { await c.put(event.request, r.clone()); } catch (e) {} }
+      return r;
+    })());
+    return;
+  }
   event.respondWith((async () => {
     const c = await caches.open(await cacheServi());
     return (await c.match(event.request, { ignoreSearch: true })) || fetch(event.request);

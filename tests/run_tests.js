@@ -11,7 +11,7 @@ ok(swAssets.length >= 5 && swAssets.every(f => fs.existsSync(path.join(SRC, f)))
 // copie du site dans un dossier temporaire (le test de mise à jour y change la version)
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bv-'));
 if (!swAssets.includes('index.html')) swAssets.push('index.html');
-for (const f of ['sw.js', ...swAssets]) { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.copyFileSync(path.join(SRC, f), path.join(root, f)); }
+for (const f of ['sw.js', ...swAssets, ...fs.readdirSync(path.join(SRC, 'demo')).map(n => 'demo/' + n)]) { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.copyFileSync(path.join(SRC, f), path.join(root, f)); }
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const version = (read('sw.js').match(/APP_VERSION = '([\d.]+)'/) || [])[1];
 
@@ -653,6 +653,36 @@ const srv = http.createServer((q, r) => {
       await o.context().close();
     }
 
+    // ---------- 1 sexies. démonstration sur une vraie photo : la ligne de crête et les sommets tombent sur la photo
+    for (const [id, name, px, py] of [['montblanc', 'Mont Blanc / Monte Bianco', 2541, 104], ['viso', 'Monviso', 892, 328]]) {
+      for (const [w, h] of [[844, 390], [390, 844]]) {
+        const V = await (await b.newContext({ viewport: { width: w, height: h }, isMobile: true, deviceScaleFactor: 2 })).newPage();
+        const errsV = []; V.on('pageerror', e => errsV.push(e.message)); V.on('console', m => { if (m.type() === 'error') errsV.push(m.text()); });
+        await V.goto(base + '?demo=' + id);
+        await V.waitForFunction(() => window.__bv && __bv.started && __bv.prof && __bv.vis.length, null, { timeout: 30000 });
+        await V.waitForTimeout(1200);
+        const r = await V.evaluate(async ([name, px, py]) => {
+          const S = __bv, X = __bvx, v = S.vis.find(q => q.name === name);
+          S.demoHeading = v.az; await new Promise(q => setTimeout(q, 400));
+          const pr = X.projector(innerWidth, innerHeight), po = X.projector(innerWidth, innerHeight, { c: 0, p: 0 });
+          const a = pr.P(v.az, v.ang), bb = po.P(X.scAz(px), X.scEl(px, py));
+          // la ligne de crête au-dessus du sommet sur la photo
+          const ridge = pr.P(v.az, (S.prof[Math.round(v.az * 4) % 1440] + S.prof[Math.ceil(v.az * 4) % 1440]) / 2);
+          // la vue reste dans la photo : tourner loin derrière ramène au bord
+          S.demoHeading = (X.scAz(0) + 200) % 360; await new Promise(q => setTimeout(q, 300));
+          const h = S.demoHeading, a0 = X.scAz(X.SC.def.photo.ox), a1 = X.scAz(X.SC.def.photo.ox + X.SC.def.photo.w), inside = ((h - a0) % 360 + 360) % 360 <= ((a1 - a0) % 360 + 360) % 360;
+          return { a, b: bb, ridge, inside, h, auto: S.autoOk, credit: document.querySelector('#sceneCredit').textContent, url: location.search };
+        }, [name, px, py]);
+        const d = Math.hypot(r.a[0] - r.b[0], r.a[1] - r.b[1]), dr = Math.abs(r.ridge[1] - r.b[1]);
+        const T = ` (${id}, ${w > h ? 'paysage' : 'portrait'})`;
+        ok(d < 14 && dr < 14, `${name} : l'étiquette et la ligne de crête tombent sur le sommet de la photo (écart ${d.toFixed(1)} px, crête ${dr.toFixed(1)} px)` + T);
+        ok(r.inside, `la vue reste dans la photo quand on tourne trop loin (cap ${r.h.toFixed(1)}°)` + T);
+        ok(r.auto && /Photo/.test(r.credit) && r.url === '?demo=' + id, `recalage affiché actif, auteur de la photo affiché, adresse ?demo=${id}` + T);
+        ok(errsV.length === 0, 'démonstration sur photo : aucune erreur' + T + (errsV.length ? ' : ' + errsV.join(' | ') : ''));
+        await V.close();
+      }
+    }
+
     // ---------- 1 quinquies. retour à l'accueil (bouton et touche retour) et Quitter
     // avec CloseWatcher (Chrome : la touche Échap joue le rôle de la touche retour d'Android), puis sans (Safari, Firefox : historique)
     for (const cw of [true, false]) {
@@ -666,7 +696,10 @@ const srv = http.createServer((q, r) => {
       if (await H.evaluate(() => !document.querySelector('#news').hidden)) await H.click('#newsLater');
       ok(await H.evaluate(() => typeof CloseWatcher === 'function') === cw, 'CloseWatcher ' + (cw ? 'présent' : 'absent') + T);
       const len0 = await H.evaluate(() => history.length);
-      await H.click('#demoBtn'); await H.waitForTimeout(600);
+      await H.click('#demoBtn'); await H.waitForTimeout(200);
+      ok(await H.evaluate(() => !document.querySelector('#demoPick').hidden && document.querySelectorAll('#demoList .scn').length === 3), 'Démonstration : choix du point de vue (Mont Blanc, Mont Viso, montagne imaginaire)' + T);
+      await H.click('#demoList [data-scene=montblanc]');
+      await H.waitForFunction(() => __bv.started && __bv.vis.length > 0, null, { timeout: 20000 }); await H.waitForTimeout(300);
       const hb = await H.evaluate(() => { const r = document.getElementById('homeBtn').getBoundingClientRect(); return { l: r.left, t: r.top, w: r.width }; });
       ok(hb.w === 44 && hb.l < 20 && hb.t < 80, 'vue caméra : bouton retour en haut à gauche' + T);
       await H.click('#gpxBtn'); await H.waitForTimeout(150);
@@ -674,8 +707,8 @@ const srv = http.createServer((q, r) => {
       ok(await H.evaluate(() => document.querySelector('#gpxPanel').hidden && __bv.started && document.querySelector('#start').hidden), 'touche retour avec un panneau ouvert : le panneau se ferme, la vue reste' + T);
       await back();
       ok(await home(), 'touche retour : retour à l\'accueil' + T);
-      ok(await H.evaluate(() => __bv.lat == null && ![...__bv.peaks.keys()].some(k => /^d\d/.test(k))), 'en quittant la démo, ses sommets fictifs et sa position sont oubliés' + T);
-      await H.click('#demoBtn'); await H.waitForTimeout(600);
+      ok(await H.evaluate(() => __bv.lat == null && __bv.peaks.size === 0 && __bv.places.size === 0 && !__bvx.SC.def && document.querySelector('#sceneCredit').hidden), 'en quittant la démo, ses sommets, sa photo et sa position sont oubliés' + T);
+      await H.click('#demoBtn'); await H.click('#demoList [data-scene=imag]'); await H.waitForTimeout(600);
       ok(await H.evaluate(() => __bv.started && __bv.vis.length >= 3), 'la démo se relance depuis l\'accueil' + T);
       await H.click('#homeBtn'); await H.waitForTimeout(300);
       ok(await home(), 'bouton retour : retour à l\'accueil' + T);
@@ -696,7 +729,7 @@ const srv = http.createServer((q, r) => {
     for (const f of ['sw.js', 'app.js']) fs.writeFileSync(path.join(root, f), read(f).replace(/APP_VERSION\s*=\s*'[\d.]+'/, `APP_VERSION='${next}'`));
     fs.writeFileSync(path.join(root, 'index.html'), read('index.html').replace(/app\.js\?v=[\d.]+/, `app.js?v=${next}`));
     const nj = JSON.parse(read('nouveautes.json')); nj[next] = ['Phrase de test.']; fs.writeFileSync(path.join(root, 'nouveautes.json'), JSON.stringify(nj));
-    await q.click('#demoBtn'); await q.waitForTimeout(400);
+    await q.click('#demoBtn'); await q.click('#demoList [data-scene=imag]'); await q.waitForTimeout(400);
     await q.click('#dataBtn'); await q.click('#updBtn'); await q.waitForTimeout(3500);
     if ((await st()).news) await q.click('#newsLater');
     let s = await st();
@@ -708,7 +741,7 @@ const srv = http.createServer((q, r) => {
     await q.click('#startUpd'); await q.waitForTimeout(600);
     ok((await st()).news, 'accueil : toucher l\'annonce rouvre « Nouvelle version »');
     await q.click('#newsLater');
-    await q.click('#demoBtn'); await q.click('#dataBtn'); await q.click('#updBtn'); await q.waitForTimeout(400);
+    await q.click('#demoBtn'); await q.click('#demoList [data-scene=imag]'); await q.click('#dataBtn'); await q.click('#updBtn'); await q.waitForTimeout(400);
     await q.click('#newsOk'); await q.waitForTimeout(2500);
     ok((await st()).ver.includes(next), 'après « Installer maintenant » : ' + next);
   } catch (e) { console.log('ÉCHEC  exception : ' + e.message); fails++; }

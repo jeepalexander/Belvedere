@@ -31,7 +31,7 @@ const N = 1440;
 /* ---------- relief (MNT) ---------- */
 const DEMZ = 10;
 const DEM = {
-  tiles: new Map(), demo: false,
+  tiles: new Map(), demo: false, scene: false,
   xy(lat, lon) {
     const n = 2 ** DEMZ, s = Math.sin(lat * D2R);
     return [(lon + 180) / 360 * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n];
@@ -41,6 +41,7 @@ const DEM = {
     return t ? t[(gy & 255) * 256 + (gx & 255)] : NaN;
   },
   get(lat, lon) {
+    if (this.scene) return sceneElev(lat, lon);
     if (this.demo) return demoElev(lat, lon);
     const [tx, ty] = this.xy(lat, lon);
     const px = tx * 256 - 0.5, py = ty * 256 - 0.5;
@@ -91,6 +92,104 @@ const demoAt = (p, i, pre) => ({ id: pre + i, name: p[0], lat: DEMO_BASE.lat + p
 const demoPlacesDef = [["Val-Clair", 6, 1.5, "town"], ["Saint-Aubin", 9, -4, "village"], ["Les Moulins", 5, 8, "village"], ["Bourg-Rochefort", 12, 3, "town"], ["La Combe", 4, -6, "village"]];
 function demoPlaceList() {
   return demoPlacesDef.map((p, i) => ({ id: 'p' + i, name: p[0], type: p[3], lat: DEMO_BASE.lat + p[1] / 111.2, lon: DEMO_BASE.lon + p[2] / (111.2 * Math.cos(DEMO_BASE.lat * D2R)) }));
+}
+
+/* ---------- démo sur une vraie photo : panorama calé sur le vrai relief et les vrais sommets ---------- */
+// Chaque point de vue (dossier demo/) : photo panoramique libre de droits, relief réel autour (fin près de toi, plus grossier au loin),
+// sommets, cols, lacs et villages d'OpenStreetMap, et le calage de la photo : direction de chaque colonne de pixels
+// (az0 + dpp·x, plus une petite correction k2, k3 de l'assemblage du panorama) et hauteur de l'horizon (polynôme c en x).
+const BV_SCENES = [
+  { id: 'montblanc', name: 'Mont Blanc', sub: 'depuis le sommet du Brévent, 2 525 m' },
+  { id: 'viso', name: 'Mont Viso', sub: 'depuis le pic de Caramantran, Queyras, 3 021 m' },
+  { id: 'imag', name: 'Montagne imaginaire', sub: 'relief inventé, marche sans connexion' }
+];
+const SC = { def: null, img: null, fine: null, coarse: null, keys: [] };
+async function bvGrid(g) {
+  const im = new Image(); im.src = g.src; await im.decode();
+  const cv = document.createElement('canvas'); cv.width = g.w; cv.height = g.h;
+  const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(im, 0, 0);
+  const d = cx.getImageData(0, 0, g.w, g.h).data, a = new Float32Array(g.w * g.h);
+  for (let i = 0; i < a.length; i++) { const v = d[4 * i] * 256 + d[4 * i + 1]; a[i] = v ? v - 32768 : NaN; } // 0 : pas de relief ici
+  return Object.assign({}, g, { a });
+}
+function gridGet(g, lat, lon) {
+  if (!g) return NaN;
+  const n = 2 ** g.z * 256, s = Math.sin(lat * D2R);
+  const px = (lon + 180) / 360 * n - 0.5 - g.x0, py = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n - 0.5 - g.y0;
+  const x0 = Math.floor(px), y0 = Math.floor(py);
+  if (x0 < 0 || y0 < 0 || x0 >= g.w - 1 || y0 >= g.h - 1) return NaN;
+  const fx = px - x0, fy = py - y0, i = y0 * g.w + x0, A = g.a;
+  return (A[i] * (1 - fx) + A[i + 1] * fx) * (1 - fy) + (A[i + g.w] * (1 - fx) + A[i + g.w + 1] * fx) * fy;
+}
+function sceneElev(lat, lon) { const v = gridGet(SC.fine, lat, lon); return isFinite(v) ? v : gridGet(SC.coarse, lat, lon); }
+// photo → direction : x, y en pixels de la photo d'origine
+function scAz(x) { const P = SC.def.photo, t = x / P.W - 0.5; return P.az0 + P.dpp * x + (P.k2 * t * t + P.k3 * t * t * t) * P.W * P.dpp / 10; }
+function scF(x) { const P = SC.def.photo, t = x / P.W - 0.5; return 1 / ((P.dpp + (2 * P.k2 * t + 3 * P.k3 * t * t) * P.dpp / 10) * D2R); }
+function scHor(x) { const c = SC.def.photo.c, t = x / SC.def.photo.W - 0.5; return c[0] + c[1] * t + c[2] * t * t + c[3] * t * t * t; }
+function scEl(x, y) { return Math.atan((scHor(x) - y) / scF(x)) / D2R; }
+async function loadScene(id) {
+  const r = await fetch('demo/' + id + '.json'); if (!r.ok) throw new Error('scène');
+  const def = await r.json(), img = new Image(); img.src = def.photo.src;
+  const [fine, coarse] = await Promise.all([bvGrid(def.fine), bvGrid(def.coarse), img.decode()]);
+  SC.def = def; SC.img = img; SC.fine = fine; SC.coarse = coarse; SC.drawn = null;
+  // couleur moyenne du haut de la photo, pour le ciel au-dessus
+  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 4; const cx = cv.getContext('2d');
+  cx.drawImage(img, 0, 0, img.width, 6, 0, 0, 64, 4); const d = cx.getImageData(0, 0, 64, 1).data;
+  let rr = 0, gg = 0, bb = 0; for (let i = 0; i < 64; i++) { rr += d[4 * i]; gg += d[4 * i + 1]; bb += d[4 * i + 2]; }
+  SC.sky = `rgb(${rr / 64 | 0},${gg / 64 | 0},${bb / 64 | 0})`;
+  // première et dernière lignes de la photo, adoucies : étirées au-dessus et au-dessous de la photo sans faire de rayures
+  const edge = y => {
+    const sm = document.createElement('canvas'); sm.width = 40; sm.height = 1; sm.getContext('2d').drawImage(img, 0, y, img.width, 1, 0, 0, 40, 1);
+    const big = document.createElement('canvas'); big.width = img.width; big.height = 1;
+    const bx = big.getContext('2d'); bx.imageSmoothingEnabled = true; bx.drawImage(sm, 0, 0, 40, 1, 0, 0, img.width, 1); return big;
+  };
+  SC.top = edge(2); SC.bot = edge(img.height - 2);
+}
+function sceneAdd() {
+  SC.keys = [];
+  const before = new Set([...S.peaks.keys(), ...S.places.keys(), ...S.cols.keys(), ...S.lakes.keys(), ...S.huts.keys()].map(String));
+  addPeaks(SC.def.elements);
+  for (const m of [S.peaks, S.places, S.cols, S.lakes, S.huts]) for (const k of m.keys()) if (!before.has(String(k))) SC.keys.push([m, k]);
+}
+function sceneDrop() {
+  for (const [m, k] of SC.keys) m.delete(k);
+  SC.keys = []; SC.def = SC.img = SC.fine = SC.coarse = null; DEM.scene = false;
+}
+// la photo ne fait pas tout le tour : on garde la vue dans la photo
+function sceneClamp(W, H) {
+  if (!SC.def) return;
+  const P = SC.def.photo, f = projector(W, H, { c: 0, p: 0 }).f, hv = Math.atan(W / 2 / f) / D2R + 0.5;
+  const a0 = scAz(P.ox + 4) + hv, a1 = scAz(P.ox + P.w - 4) - hv, c = 0;
+  let h = S.demoHeading + c; while (h < a0 - 180) h += 360; while (h > a0 + 180) h -= 360;
+  if (a1 > a0) h = Math.min(a1, Math.max(a0, h)); else h = (a0 + a1) / 2;
+  S.demoHeading = ((h - c) % 360 + 360) % 360;
+}
+function drawPhotoScene(cv, cx, W, H) {
+  const P = SC.def.photo, img = SC.img, pr = projector(W, H, { c: 0, p: 0 }); // la photo est déjà calée : pas de décalage simulé
+  const B = S.basis, key = [W, H, S.fov, B.f[0].toFixed(5), B.f[1].toFixed(5), B.f[2].toFixed(5), B.u[2].toFixed(5)].join('|');
+  if (SC.drawn === key) return; // image fixe : on ne redessine que si la vue bouge
+  SC.drawn = key;
+  cx.fillStyle = SC.sky; cx.fillRect(0, 0, W, H);
+  const head = Math.atan2(B.f[0], B.f[1]) / D2R, half = Math.atan(W / 2 / pr.f) / D2R + 2;
+  const step = Math.max(2, Math.round(0.4 / P.dpp)), NB = 10; // bandes d'environ 0,4° de large, coupées en 10 morceaux en hauteur (la perspective n'est pas linéaire)
+  for (let xa = 0; xa < P.w; xa += step) {
+    const xb = Math.min(P.w, xa + step), xo = P.ox + (xa + xb) / 2, az = scAz(xo);
+    if (Math.abs(((az - head) % 360 + 540) % 360 - 180) > half) continue;
+    const pa = pr.P(scAz(P.ox + xa), 0), pb = pr.P(scAz(P.ox + xb), 0);
+    if (!pa || !pb) continue;
+    const x0 = Math.min(pa[0], pb[0]), w = Math.abs(pb[0] - pa[0]) + 0.8;
+    let prev = null;
+    for (let k = 0; k <= NB; k++) {
+      const ys = P.h * k / NB, q = pr.P(az, scEl(xo, P.oy + ys));
+      if (!q) { prev = null; continue; }
+      if (k === 0 && q[1] > 0) cx.drawImage(SC.top, xa, 0, xb - xa, 1, x0, 0, w, q[1] + 0.5); // ciel : la première ligne de la photo, adoucie, étirée vers le haut
+      if (prev) cx.drawImage(img, xa, prev[0], xb - xa, ys - prev[0], x0, prev[1], w, q[1] - prev[1] + 0.6);
+      if (k === NB && q[1] < H) cx.drawImage(SC.bot, xa, 0, xb - xa, 1, x0, q[1] - 0.5, w, H - q[1] + 1);
+      prev = [ys, q[1]];
+    }
+  }
+  const fg = cx.createLinearGradient(0, H * 0.82, 0, H); fg.addColorStop(0, 'rgba(15,22,32,0)'); fg.addColorStop(1, 'rgba(15,22,32,.55)');
+  cx.fillStyle = fg; cx.fillRect(0, H * 0.82, W, H * 0.18);
 }
 
 function tileRange(lat, lon, km) {
@@ -213,6 +312,7 @@ function computeSkyline() {
   if (S.lat == null) return;
   const g = DEM.get(S.lat, S.lon);
   S.h0 = (isFinite(g) ? g : (S.gpsAlt || 0)) + 1.7;
+  if (S.demo && SC.def) S.h0 = SC.def.h0; // hauteur où la photo a été prise (le relief lisse le sommet)
   const cos0 = Math.cos(S.lat * D2R), prof = new Float32Array(N), maxM = 80000;
   for (let i = 0; i < N; i++) {
     const az = i * 2 * Math.PI / N, sa = Math.sin(az), ca = Math.cos(az);
@@ -509,7 +609,7 @@ function basisFromOri(o) {
   };
 }
 function basisDemo() {
-  const h = S.demoHeading * D2R, p = (S.demoPitch + (innerWidth > innerHeight ? 5 : 0)) * D2R; // en paysage, la démo lève un peu le téléphone pour garder les noms
+  const h = S.demoHeading * D2R, p = (S.demoPitch + (innerWidth > innerHeight && !SC.def ? 5 : 0)) * D2R; // en paysage, la démo lève un peu le téléphone pour garder les noms
   return {
     r: [Math.cos(h), -Math.sin(h), 0],
     u: [-Math.sin(h) * Math.sin(p), -Math.cos(h) * Math.sin(p), Math.cos(p)],
@@ -717,6 +817,7 @@ function selBox(ctx, b, u) {
 }
 function drawDemoScene() {
   const cv = $('#bg'), W = cv.width, H = cv.height, cx = cv.getContext('2d');
+  if (SC.def) { drawPhotoScene(cv, cx, W, H); return; }
   const sky = cx.createLinearGradient(0, 0, 0, H * 0.62);
   sky.addColorStop(0, '#10233d'); sky.addColorStop(0.55, '#2f5a88'); sky.addColorStop(1, '#d7a27c');
   cx.fillStyle = sky; cx.fillRect(0, 0, W, H);
@@ -799,7 +900,8 @@ let dpr = 1;
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
   ov.width = innerWidth * dpr; ov.height = innerHeight * dpr;
-  const bg = $('#bg'); bg.width = innerWidth; bg.height = innerHeight;
+  SC.drawn = null;
+  const bg = $('#bg'); bg.width = Math.round(innerWidth * dpr); bg.height = Math.round(innerHeight * dpr); // photo de la démo nette sur les écrans fins
 }
 addEventListener('resize', resize); resize();
 let lastDraw = 0;
@@ -809,6 +911,7 @@ function frame() {
   const nowT = performance.now();
   if (S.eco && nowT - lastDraw < 110) return; // mode sobre : environ 9 images par seconde
   lastDraw = nowT;
+  if (S.demo && SC.def) sceneClamp($('#bg').width, $('#bg').height);
   updateBasis();
   if (S.demo) drawDemoScene();
   octx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -823,7 +926,8 @@ function frame() {
 setInterval(() => {
   if (!S.started) return;
   const now = performance.now();
-  if (S.locked && S.prof && !S.frozen && !S.front && now - S.autoAt > (S.eco ? 1800 : 650)) autoAlign();
+  if (S.demo && SC.def) { S.autoYaw = S.autoPitch = 0; S.autoOk = true; S.autoAt = now; } // photo de la démo déjà calée au relief : rien à recaler
+  else if (S.locked && S.prof && !S.frozen && !S.front && now - S.autoAt > (S.eco ? 1800 : 650)) autoAlign();
   const fresh = !S.front && now - S.autoAt < 2500 && S.autoOk;
   S.rel = reliability(fresh);
   $('#dotAuto').className = 'dot ' + S.rel.level;
@@ -1373,7 +1477,7 @@ async function runDownload(r, peaksJob, ui) {
   prog.hidden = true; refreshDataPanel(); return false;
 }
 $('#dlHere').onclick = () => {
-  if (S.demo) { $('#dataMsg').textContent = 'Mode démo : relief fictif, rien à télécharger.'; return; }
+  if (S.demo) { $('#dataMsg').textContent = SC.def ? 'Mode démo : le relief et les sommets de ce point de vue sont déjà là.' : 'Mode démo : relief fictif, rien à télécharger.'; return; }
   if (S.lat == null) { $('#dataMsg').textContent = 'Position GPS pas encore disponible.'; return; }
   runDownload(tileRange(S.lat, S.lon, 60), () => fetchPeaks(S.lat, S.lon, 60));
 };
@@ -1393,7 +1497,7 @@ function showGpsBar() {
 }
 function refreshDataPanel() {
   const t = DEM.tiles.size;
-  $('#dataInfo').textContent = S.demo ? 'Mode démo : relief et sommets fictifs.' :
+  $('#dataInfo').textContent = S.demo ? (SC.def ? `Mode démo : vraie photo, vrai relief et ${S.peaks.size.toLocaleString('fr-FR')} vrais sommets (OpenStreetMap) autour de ce point de vue.` : 'Mode démo : relief et sommets fictifs.') :
     `Relief en mémoire : ${t} tuile${t > 1 ? 's' : ''} (≈ ${Math.round(t * 0.12 * 10) / 10} Mo). Sommets connus : ${S.peaks.size.toLocaleString('fr-FR')}. Villes et villages : ${S.places.size.toLocaleString('fr-FR')}. Données ici : ${S.dataOk ? 'oui' : 'non'}.`;
 }
 $('#dataBtn').onclick = openData; $('#closeData').onclick = () => { $('#dataPanel').hidden = true; };
@@ -2567,7 +2671,7 @@ function bvApplyShared() {
   for (const q of S.peaks.values()) if (approxDist(q, bvShared) < 300) { id = q.id; break; }
   if (!id) { id = 'voir'; S.peaks.set(id, { id, name: bvShared.name, ele: bvShared.ele, lat: bvShared.lat, lon: bvShared.lon }); }
   S.track = id; $('#shareNote').hidden = true;
-  try { history.replaceState(history.state, '', location.pathname + (S.demo ? '?demo=1' : '')); } catch (e) {}
+  try { history.replaceState(history.state, '', location.pathname + (S.demo ? '?demo=' + (SC.def ? SC.def.id : '1') : '')); } catch (e) {}
 }
 $('#pkShare').onclick = () => { const q = sheetPeak && bvPoint(sheetPeak.key); if (!q) return; $('#peakSheet').hidden = true; openShare(q); };
 $('#qrClose').onclick = () => { $('#qrPanel').hidden = true; };
@@ -2923,11 +3027,16 @@ async function begin(demo) {
     if (!demo) { $('#cam').style.display = ''; $('#bg').style.display = ''; }
     if (demo) {
       $('#cam').style.display = 'none'; $('#bg').style.display = 'block';
-      S.lat = DEMO_BASE.lat; S.lon = DEMO_BASE.lon;
-      for (const p of demoPeakList()) S.peaks.set(p.id, p);
-      for (const p of demoPlaceList()) S.places.set(p.id, p);
-      for (const p of demoHutList()) S.huts.set(p.id, p);
-      demoColsDef.forEach((p, i) => S.cols.set('c' + i, demoAt(p, i, 'c'))); demoLakesDef.forEach((p, i) => S.lakes.set('l' + i, demoAt(p, i, 'l')));
+      if (SC.def) { // vraie photo : vrai relief, vrais sommets autour du point de vue
+        DEM.scene = true; S.lat = SC.def.lat; S.lon = SC.def.lon; sceneAdd();
+        S.demoHeading = SC.def.heading; S.demoPitch = 6; // un peu levé : le bas de la photo reste à l'écran
+      } else {
+        S.lat = DEMO_BASE.lat; S.lon = DEMO_BASE.lon;
+        for (const p of demoPeakList()) S.peaks.set(p.id, p);
+        for (const p of demoPlaceList()) S.places.set(p.id, p);
+        for (const p of demoHutList()) S.huts.set(p.id, p);
+        demoColsDef.forEach((p, i) => S.cols.set('c' + i, demoAt(p, i, 'c'))); demoLakesDef.forEach((p, i) => S.lakes.set('l' + i, demoAt(p, i, 'l')));
+      }
       bvApplyShared();
       S.started = true; computeSkyline(); showGpsBar(); $('#start').hidden = true; bvPushView();
       return;
@@ -2987,6 +3096,7 @@ function bvGoHome() {
   for (const id of BV_PANELS) if (id !== '#news') $(id).hidden = true;
   bvStopAll();
   if (S.demo) { // la démo ne laisse rien derrière elle : sommets, villages et refuges fictifs retirés, position oubliée
+    if (SC.def) { sceneDrop(); S.demoPitch = 2; $('#sceneCredit').hidden = true; }
     for (const p of demoPeakList()) S.peaks.delete(p.id);
     for (const p of demoPlaceList()) S.places.delete(p.id);
     for (const p of demoHutList()) S.huts.delete(p.id);
@@ -3011,12 +3121,33 @@ $('#quitBtn').onclick = () => {
       : 'Tu peux fermer cet onglet.');
   }, 300);
 };
-$('#demoBtn').onclick = () => begin(true);
+$('#demoBtn').onclick = () => { $('#demoPick').hidden = false; $('#demoMsg').textContent = ''; };
+$('#demoClose').onclick = () => { $('#demoPick').hidden = true; };
+async function beginScene(id) {
+  const msg = $('#demoMsg'), btns = [...document.querySelectorAll('#demoPick .scn')];
+  msg.textContent = 'Chargement de la photo et du relief…'; btns.forEach(b => { b.disabled = true; });
+  try { await loadScene(id); }
+  catch (e) { msg.textContent = 'Démonstration indisponible pour l\u2019instant : vérifie ta connexion et réessaie.'; btns.forEach(b => { b.disabled = false; }); return false; }
+  btns.forEach(b => { b.disabled = false; }); msg.textContent = '';
+  $('#demoPick').hidden = true;
+  const cr = $('#sceneCredit'); cr.textContent = SC.def.credit; cr.hidden = false;
+  await begin(true);
+  return true;
+}
+(function () {
+  const box = $('#demoList');
+  for (const sc of BV_SCENES) {
+    const b = document.createElement('button'); b.className = 'scn'; b.type = 'button';
+    b.innerHTML = `<img src="demo/${sc.id}-mini.webp" alt="" width="320" height="112"><span><b>${sc.name}</b><small>${sc.sub}</small></span>`;
+    b.dataset.scene = sc.id;
+    b.onclick = () => { if (sc.id === 'imag') { $('#demoPick').hidden = true; begin(true); } else beginScene(sc.id); }; box.appendChild(b);
+  }
+})();
 $('#fovVal').textContent = S.fov + '°';
 /* ---------- version et mises à jour (même principe que Mon Carnet de Salle) ---------- */
 // sw.js installe et télécharge tout seul la nouvelle version, mais continue de servir l'ancienne
 // tant que tu n'as pas touché « Installer » : aucune mise à jour ne s'installe d'elle-même.
-const APP_VERSION='0.7.28';
+const APP_VERSION='0.7.29';
 const runningVersion = APP_VERSION;
 const UPDATE_SEEN_KEY = 'bv.maj_vue', UPDATE_CHECK_MIN_MS = 30 * 60 * 1000;
 let activeVersion = null, updateState = null, lastUpdateCheck = 0, newsOpen = false, newsTimer = null;
@@ -3116,6 +3247,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   });
 }
 if (qs.get('demo') === '1') begin(true);
+else if (BV_SCENES.some(sc => sc.id === qs.get('demo') && sc.id !== 'imag')) beginScene(qs.get('demo'));
 /* ---------- tracé en 3D : bloc de relief incliné, photo aérienne IGN, tracé en pointillés, socle découpé ---------- */
 // Un seul tracé : à l'import, on télécharge une fois la photo aérienne (IGN, Licence Ouverte) et un relief plus fin autour de lui,
 // rangés dans le cache « belvedere-trace3d » (vidé quand le tracé change ou est supprimé). Rien n'est envoyé ailleurs.
@@ -3543,6 +3675,6 @@ setInterval(() => {
   if (k !== B3.belvKey) { B3.belvKey = k; b3Ask(); }
 }, 1000);
 
-window.__bv = S; window.__bvx = { setZoom, showGpsBar, AS, sunPath, basisFromOri, screenBasis, projector, bodyAt, dayEvents, reliability, guideItems, planHeading, openPeak, trackTarget, overpassQuery, setGpx, sunState, gpxSun, drawGpxProf, seesPeak, belvAhead, seenAt, setSeen, computePoi, addPeaks, sayText, aimedPeak, computeMarks, openMarks, planetRaDec, nightEvents, solsticeAt, sunDayStats, bvMoonPhase, skyDark, galEq, QR, bvShareUrl, openShare, refreshGpxPanel, TV, openTop, openB3, B3, b3Frame, elev: (a, b) => DEM.get(a, b) }; window.__bvCompute = computeSkyline;
+window.__bv = S; window.__bvx = { SC, scAz, scEl, scF, scHor, setZoom, showGpsBar, AS, sunPath, basisFromOri, screenBasis, projector, bodyAt, dayEvents, reliability, guideItems, planHeading, openPeak, trackTarget, overpassQuery, setGpx, sunState, gpxSun, drawGpxProf, seesPeak, belvAhead, seenAt, setSeen, computePoi, addPeaks, sayText, aimedPeak, computeMarks, openMarks, planetRaDec, nightEvents, solsticeAt, sunDayStats, bvMoonPhase, skyDark, galEq, QR, bvShareUrl, openShare, refreshGpxPanel, TV, openTop, openB3, B3, b3Frame, elev: (a, b) => DEM.get(a, b) }; window.__bvCompute = computeSkyline;
 requestAnimationFrame(frame);
 })();

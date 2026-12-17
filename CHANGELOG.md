@@ -4,6 +4,15 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.29] - 2026-12-17
+### Démonstration sur de vraies photos (co-auteur : Claude)
+- Le bouton « Démonstration » propose trois points de vue : mont Blanc depuis le Brévent, mont Viso depuis le pic de Caramantran (Queyras), montagne imaginaire.
+- Panoramas libres de Wikimedia Commons (Tangopaso, domaine public ; Marc Mongenet, CC BY-SA 4.0), calés sur le relief réel (direction de chaque colonne et hauteur de l'horizon) ; vrai relief (fin près du point de vue) et vrais sommets, cols, lacs et villages d'OpenStreetMap rangés dans `demo/`.
+- La vue reste dans la photo, le recalage n'a rien à corriger, l'auteur de la photo est affiché ; fichiers gardés hors ligne après le premier essai (cache `belvedere-demo`).
+- Crédits mis à jour ; 16 nouveaux tests.
+
+---
+
 ## [0.7.28] - 2026-12-17
 ### Tracé en 3D (co-auteur : Claude)
 - Glisser à un doigt : le bloc tourne dans le sens du doigt (le sens gauche-droite était inversé). Déplacement à deux doigts : la carte suit les doigts.
