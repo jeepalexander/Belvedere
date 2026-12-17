@@ -936,7 +936,7 @@ setInterval(() => {
   $('#dataBtn').classList.toggle('ok', S.dataOk);
   drawGpxProf();
   if (!S.locked) { const d = S.manYaw + S.autoYaw, f = x => (x >= 0 ? '+' : '−') + Math.abs(x).toLocaleString('fr-FR', { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + '°'; $('#offVal').textContent = `Décalage du cap ${f(d)}`; }
-  const h = Math.round(((Math.atan2(S.basis.f[0], S.basis.f[1]) / D2R + (S.manYaw + S.autoYaw + S.iosYaw) + (S.front ? 180 : 0)) + 720) % 360);
+  const h = Math.round(planHeading()) % 360; // même cap que le plan de la boussole : téléphone tenu à plat, c'est le haut de l'écran qui compte, pas l'axe de la caméra
   const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
   $('#chipPos').textContent = S.lat == null ? 'Recherche GPS…' : `Cap ${h}° ${dirs[Math.round(h / 45) % 8]}`;
 }, 250);

@@ -481,6 +481,7 @@ const srv = http.createServer((q, r) => {
     // ---------- fiabilité, options, mode sobre
     await p.click('#guideBtn'); await p.waitForTimeout(200);
     ok(await p.evaluate(() => !!document.querySelector('#guidePanel #chipPos') && /Cap \d+/.test(document.querySelector('#chipPos').textContent) && !!document.querySelector('#guidePanel #chipAuto')), 'cap et recalage dans la page boussole');
+    ok(await p.evaluate(async () => { const sv = __bv.basis; __bv.basis = { r: [0, -1, 0], u: [1, 0, 0], f: [0, 0, -1] }; await new Promise(r => setTimeout(r, 400)); const c = +document.querySelector('#chipPos').textContent.match(/Cap (\d+)/)[1], h = Math.round(__bvx.planHeading()) % 360; __bv.basis = sv; return c === h; }), 'téléphone à plat : le cap écrit est celui du plan de la boussole');
     await p.click('#chipAuto'); await p.waitForTimeout(200);
     ok(await p.evaluate(() => !document.querySelector('#relPanel').hidden && document.querySelectorAll('#relList li').length >= 3), 'pastille de fiabilité : détail ouvert');
     await p.click('#closeRel'); await p.click('#closeGuide');
