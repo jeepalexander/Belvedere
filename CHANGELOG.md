@@ -4,6 +4,12 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.32] - 2026-12-17
+### Corrigé (co-auteur : Claude)
+- Boussole : le cap écrit suit le plan (téléphone à plat, c'est le haut de l'écran qui compte, pas l'axe de la caméra).
+
+---
+
 ## [0.7.31] - 2026-12-17
 ### Annoter une photo (co-auteur : Claude)
 - Bouton « Annoter une photo » sur l'accueil et dans l'album : une photo de montagne prise avec n'importe quel appareil est calée automatiquement sur la crête calculée (cap, visée, horizon, champ de vision), puis les sommets, refuges, cols, lacs et repères visibles y sont nommés.
