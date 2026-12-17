@@ -4,6 +4,12 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.28] - 2026-12-17
+### Tracé en 3D (co-auteur : Claude)
+- Glisser à un doigt : le bloc tourne dans le sens du doigt (le sens gauche-droite était inversé). Déplacement à deux doigts : la carte suit les doigts.
+
+---
+
 ## [0.7.27] - 2026-12-17
 ### Tracé en 3D (co-auteur : Claude)
 - « Voir le tracé en 3D » (panneau Tracé GPX, bouton « 3D » de la vue de haut) : bloc de relief incliné (WebGL 2), photo aérienne IGN, tracé en pointillés, pastilles départ/arrivée, socle sombre. Glisser = tourner, pincer = zoom et déplacement, double toucher = vue de départ, bouton carte = vue à plat.
