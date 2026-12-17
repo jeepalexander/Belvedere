@@ -3521,12 +3521,12 @@ $('#gpxTopBtn').onclick = () => openB3(); $('#tv3d').onclick = () => { closeTop(
   cv.addEventListener('pointermove', e => {
     if (!B3.ptr.has(e.pointerId) || !B3.built) return;
     const [ox, oy] = B3.ptr.get(e.pointerId); B3.ptr.set(e.pointerId, [e.clientX, e.clientY]);
-    if (B3.ptr.size === 1) { B3.az = (B3.az - (e.clientX - ox) * 0.35 + 360) % 360; B3.el = Math.max(14, Math.min(85, B3.el + (e.clientY - oy) * 0.25)); b3Ask(); return; }
+    if (B3.ptr.size === 1) { B3.az = (B3.az + (e.clientX - ox) * 0.35 + 360) % 360; B3.el = Math.max(14, Math.min(85, B3.el + (e.clientY - oy) * 0.25)); b3Ask(); return; }
     const [p, q] = [...B3.ptr.values()], dd = Math.hypot(p[0] - q[0], p[1] - q[1]), mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2;
     if (B3.pinch) {
       B3.dist = Math.max(1.2, Math.min(9, B3.dist * B3.pinch.d / Math.max(dd, 1)));
       const k = B3.dist / ($('#b3Gl').clientHeight || 600) * 1.1, a = B3.az * D2R, sx = mx - B3.pinch.x, sy = my - B3.pinch.y;
-      B3.tx = Math.max(-1, Math.min(1, B3.tx - (Math.cos(a) * sx + Math.sin(a) * sy) * k)); B3.tz = Math.max(-1, Math.min(1, B3.tz - (Math.sin(a) * sx - Math.cos(a) * sy) * k));
+      B3.tx = Math.max(-1, Math.min(1, B3.tx + (Math.cos(a) * sx - Math.sin(a) * sy) * k)); B3.tz = Math.max(-1, Math.min(1, B3.tz + (Math.sin(a) * sx + Math.cos(a) * sy) * k));
       b3Ask();
     }
     B3.pinch = { d: dd, x: mx, y: my };
