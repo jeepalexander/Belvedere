@@ -4,6 +4,13 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.30] - 2026-12-17
+### Modifié (co-auteur : Claude)
+- Tri de la boussole : chaque texte du côté de son image (Plus haut à gauche, Plus proche à droite).
+- Suivi : la flèche reste affichée quand l'objet suivi est dans la vue, sous son cercle et pointée sur lui.
+
+---
+
 ## [0.7.29] - 2026-12-17
 ### Démonstration sur de vraies photos (co-auteur : Claude)
 - Le bouton « Démonstration » propose trois points de vue : mont Blanc depuis le Brévent, mont Viso depuis le pic de Caramantran (Queyras), montagne imaginaire.
