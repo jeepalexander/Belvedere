@@ -552,7 +552,7 @@ function projector(W, H, over) {
   const src = (over && over.dims) || frameSrc() || { w: W, h: H };
   const sw = Math.min(src.w, src.h), sh = Math.max(src.w, src.h); // le champ de vision est compté sur le grand côté de l'image
   const z = over ? 1 : S.zoom; // jumelles : la vue en direct est agrandie autour du centre, la focale l'est d'autant
-  const scale = W > H ? Math.max(W / sh, H / sw) : Math.max(W / sw, H / sh), f = z * (sh * scale / 2) / Math.tan(((over && over.fov) || S.fov) * D2R / 2);
+  const scale = W > H ? Math.max(W / sh, H / sw) : Math.max(W / sw, H / sh), f = over && over.f ? over.f : z * (sh * scale / 2) / Math.tan(((over && over.fov) || S.fov) * D2R / 2);
   const B0 = (over && over.basis) || S.basis, fr = over ? !!over.front : S.front;
   const B = fr ? { r: B0.r, u: B0.u, f: B0.f.map(v => -v) } : B0; // caméra avant : elle regarde à l'opposé de l'arrière, image en miroir
   const c = over ? over.c : S.manYaw + S.autoYaw + S.iosYaw, p = over ? over.p : S.manPitch + S.autoPitch;
@@ -577,14 +577,15 @@ function drawCover(ctx, el, sw, sh, W, H, z = 1) {
   ctx.drawImage(el, (W - w) / 2, (H - h) / 2, w, h);
 }
 function drawOverlay(ctx, W, H, o) {
-  const u = Math.min(W, H) / 390, pr = projector(W, H, o.over), P = (a, e) => pr.P(a, e);
+  const u = o.u || Math.min(W, H) / 390, pr = projector(W, H, o.over), P = (a, e) => pr.P(a, e);
   const col = o.mono ? '#ffffff' : '#ffffff', sub = o.mono ? '#e6e6e6' : '#dbe6f2';
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   if (S.showSun && S.showSky && S.lat != null && o.sun !== false) drawNightSky(ctx, W, H, u, pr, (o.over && o.over.at) || S.sunAt || new Date());
-  if (S.prof) {
+  const fp = o.over && o.over.prof; // photo importée : crête fine sur la largeur de la photo
+  if (S.prof && o.prof !== false) {
     const path = new Path2D(); let pen = false;
-    for (let i = 0; i <= N; i++) {
-      const pt = P(i * 360 / N, S.prof[i % N]);
+    for (let i = 0, n = fp ? fp.el.length : N + 1; i < n; i++) {
+      const pt = fp ? P(fp.a0 + i * fp.step, fp.el[i]) : P(i * 360 / N, S.prof[i % N]);
       if (!pt || Math.abs(pt[0]) > W * 3) { pen = false; continue; }
       if (pen) path.lineTo(pt[0], pt[1]); else { path.moveTo(pt[0], pt[1]); pen = true; }
     }
@@ -805,7 +806,7 @@ addEventListener('resize', resize); resize();
 let lastDraw = 0;
 function frame() {
   requestAnimationFrame(frame);
-  if (!S.started) return;
+  if (!S.started || PH.on) return;
   const nowT = performance.now();
   if (S.eco && nowT - lastDraw < 110) return; // mode sobre : environ 9 images par seconde
   lastDraw = nowT;
@@ -821,7 +822,7 @@ function frame() {
   if (!$('#topView').hidden && nowT - TV.drawAt > 120) { TV.drawAt = nowT; if (S.gpxPts || TV.seen) drawTop(); else closeTop(); }
 }
 setInterval(() => {
-  if (!S.started) return;
+  if (!S.started || PH.on) return;
   const now = performance.now();
   if (S.locked && S.prof && !S.frozen && !S.front && now - S.autoAt > (S.eco ? 1800 : 650)) autoAlign();
   const fresh = !S.front && now - S.autoAt < 2500 && S.autoOk;
@@ -865,6 +866,7 @@ function startGps() {
   if (bvGpsWatch != null) navigator.geolocation.clearWatch(bvGpsWatch);
   bvGpsWatch = navigator.geolocation.watchPosition(pos => {
     const { latitude, longitude, altitude, accuracy } = pos.coords;
+    if (PH.on && PH.saved) { Object.assign(PH.saved, { lat: latitude, lon: longitude, gpsAlt: altitude, provisional: false }); S.gpsAcc = accuracy; return; }
     S.gpsAlt = altitude; S.gpsAcc = accuracy;
     const first = S.lat == null, prov = S.provisional;
     S.lat = latitude; S.lon = longitude; S.provisional = false;
@@ -1771,8 +1773,8 @@ function composePano(cv, sn) {
   }
   c.restore();
   c.strokeStyle = ink; c.lineWidth = 2; c.strokeRect(pad, pad, Wp, Hp);
-  const place = $('#placeIn').value.trim() || (sn.near ? 'Près de ' + sn.near : 'CimeAvue');
-  const date = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const place = $('#placeIn').value.trim() || sn.place || (sn.near ? 'Près de ' + sn.near : 'CimeAvue');
+  const date = (sn.date || new Date()).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
   c.fillStyle = '#222'; c.textBaseline = 'alphabetic';
   c.font = '600 44px system-ui,sans-serif'; c.textAlign = 'left'; c.fillText(place, pad + 6, Hp + pad + 78);
   c.font = '34px system-ui,sans-serif'; c.fillStyle = '#555'; c.fillText('Panorama 360°', pad + 6, Hp + pad + 130);
@@ -1783,18 +1785,30 @@ function composePano(cv, sn) {
 function composeCard(cv) {
   const sn = card.snap; if (!sn) return false;
   if (card.pano) return composePano(cv, sn);
-  const Wi = sn.aspect < 1 ? 1620 : 1080, Hi = Math.round(Wi * sn.aspect), pad = 54, foot = 190;
+  const Wi = sn.aspect < 1 ? 1620 : 1080, Hp = Math.round(Wi * sn.aspect), pad = 54, foot = 190;
+  // photo importée : si un sommet est trop près du haut pour que son nom tienne, le ciel est prolongé au-dessus de la photo
+  let band = 0, over = sn.over;
+  if (sn.photo) {
+    const u = Math.min(Wi, Hp) / 390, f = (Math.max(Wi, Hp) / 2) / Math.tan(sn.over.fov * D2R / 2), pr = projector(Wi, Hp, Object.assign({}, sn.over, { f }));
+    let top = Infinity;
+    if (card.names) for (const p of [...S.vis.slice(0, 14), ...(S.showHidden ? S.hid.slice(0, 4) : []), ...S.markVis]) { const q = pr.P(p.az, Math.min(p.ang, Math.max(phHz(p.az, sn.over.prof), p.ang - 1.5))); if (q && q[0] > 0 && q[0] < Wi && q[1] > -Hp * 0.05 && q[1] < Hp) top = Math.min(top, q[1]); }
+    band = top < 112 * u ? Math.round(Math.min(Hp * 0.3, 112 * u - top)) : 0;
+    over = Object.assign({}, sn.over, { f });
+  }
+  const Hi = Hp + band;
   const img = document.createElement('canvas'); img.width = Wi; img.height = Hi;
   const ic = img.getContext('2d', { willReadFrequently: true });
-  drawCover(ic, sn.cv, sn.w, sn.h, Wi, Hi);
+  if (band) { ic.drawImage(sn.cv, 0, 0, sn.w, 2, 0, 0, Wi, band); ic.drawImage(sn.cv, 0, band, Wi, Hp); }
+  else drawCover(ic, sn.cv, sn.w, sn.h, Wi, Hi);
   if (card.bw) toGray(ic, Wi, Hi);
-  drawOverlay(ic, Wi, Hi, { mono: card.bw, names: card.names, gpx: S.showGpx, lw: 1.3, over: sn.over });
+  const dro = () => drawOverlay(ic, Wi, Hp + 2 * band, { u: sn.photo ? Math.min(Wi, Hp) / 390 : undefined, mono: card.bw, names: card.names, gpx: S.showGpx && !sn.photo, sun: sn.photo ? false : undefined, lw: 1.3, over });
+  if (sn.photo) phWith(sn.over.prof, null, dro); else dro();
   cv.width = Wi + pad * 2; cv.height = Hi + pad + foot;
   const c = cv.getContext('2d');
   c.fillStyle = '#fafaf8'; c.fillRect(0, 0, cv.width, cv.height);
   c.drawImage(img, pad, pad);
-  const place = $('#placeIn').value.trim() || (sn.near ? 'Près de ' + sn.near : sn.lat == null ? 'CimeAvue' : `${Math.abs(sn.lat).toFixed(3)}° ${sn.lat >= 0 ? 'N' : 'S'} · ${Math.abs(sn.lon).toFixed(3)}° ${sn.lon >= 0 ? 'E' : 'O'}`);
-  const date = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const place = $('#placeIn').value.trim() || sn.place || (sn.near ? 'Près de ' + sn.near : sn.lat == null ? 'CimeAvue' : `${Math.abs(sn.lat).toFixed(3)}° ${sn.lat >= 0 ? 'N' : 'S'} · ${Math.abs(sn.lon).toFixed(3)}° ${sn.lon >= 0 ? 'E' : 'O'}`);
+  const date = (sn.date || new Date()).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
   c.fillStyle = '#222'; c.textBaseline = 'alphabetic';
   c.font = '600 44px system-ui,sans-serif'; c.textAlign = 'left'; c.fillText(place, pad + 6, Hi + pad + 78);
   c.font = '34px system-ui,sans-serif'; c.fillStyle = '#555'; c.fillText(`Cap ${sn.heading}°`, pad + 6, Hi + pad + 130);
@@ -1818,7 +1832,7 @@ $('#optBw').onclick = () => { setOpt('#optBw', 'bw', !card.bw); refreshCard(); }
 $('#optPano').onclick = () => { setOpt('#optPano', 'pano', !card.pano); refreshCard(); };
 $('#optNames').onclick = () => { setOpt('#optNames', 'names', !card.names); refreshCard(); };
 $('#placeIn').oninput = () => refreshCard();
-$('#closeSheet').onclick = () => { $('#sheet').hidden = true; card.snap = null; S.frozen = false; if (!S.demo) { try { $('#cam').play(); } catch (e) {} } };
+$('#closeSheet').onclick = () => { $('#sheet').hidden = true; card.snap = null; if (PH.on) return; S.frozen = false; if (!S.demo) { try { $('#cam').play(); } catch (e) {} } };
 async function shareBlob(b, name) {
   const f = new File([b], name, { type: 'image/jpeg' });
   if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: 'CimeAvue' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
@@ -2966,6 +2980,11 @@ function bvPushView() {
   if (!history.state || !history.state.bvView) history.pushState({ bvView: true }, '');
 }
 function bvBack() {
+  if (PH.on) { // photo importée : la touche retour ferme d'abord la fiche ou la carte postale, puis la photo
+    const op = ['#peakSheet', '#sheet', '#phWhere'].find(id => !$(id).hidden);
+    if (op) { $(op).hidden = true; if (op === '#sheet') card.snap = null; if (op === '#phWhere' && !PH.place) phClose(); else bvPushView(); return; }
+    phClose(); if (S.started) bvPushView(); return;
+  }
   if (!S.started) return;
   const open = BV_PANELS.find(id => !$(id).hidden);
   if (open) { $(open).hidden = true; bvPushView(); return; } // retour avec un panneau ouvert : on ferme juste le panneau
@@ -3543,6 +3562,484 @@ setInterval(() => {
   if (k !== B3.belvKey) { B3.belvKey = k; b3Ask(); }
 }, 1000);
 
-window.__bv = S; window.__bvx = { setZoom, showGpsBar, AS, sunPath, basisFromOri, screenBasis, projector, bodyAt, dayEvents, reliability, guideItems, planHeading, openPeak, trackTarget, overpassQuery, setGpx, sunState, gpxSun, drawGpxProf, seesPeak, belvAhead, seenAt, setSeen, computePoi, addPeaks, sayText, aimedPeak, computeMarks, openMarks, planetRaDec, nightEvents, solsticeAt, sunDayStats, bvMoonPhase, skyDark, galEq, QR, bvShareUrl, openShare, refreshGpxPanel, TV, openTop, openB3, B3, b3Frame, elev: (a, b) => DEM.get(a, b) }; window.__bvCompute = computeSkyline;
+/* ---------- photo importée : les sommets nommés sur une photo prise hors de l'app ---------- */
+// La photo reste dans le téléphone. Le lieu vient de sa position GPS (EXIF) ou de ton choix ; le cap, la visée,
+// l'inclinaison et le champ de vision sont trouvés en calant la crête calculée sur la ligne entre ciel et montagne de la photo.
+const PH = { on: false, saved: null, cv: null, w: 0, h: 0, exif: {}, date: null, place: null, cam: null, cands: [], ci: 0, fine: null, sky: null, ptr: new Map(), g: null, tok: 0, hits: [], lay: null, err: null, fKnown: false, drawAsk: false };
+// lecture des données EXIF d'un JPEG : position GPS, direction, date, focale équivalente 24×36
+function phExif(buf) {
+  const out = {};
+  try {
+    const v = new DataView(buf);
+    if (v.byteLength < 4 || v.getUint16(0) !== 0xFFD8) return out;
+    let o = 2;
+    while (o + 10 <= v.byteLength) {
+      const m = v.getUint16(o); if ((m & 0xFF00) !== 0xFF00 || m === 0xFFDA) break;
+      if (m === 0xFFE1 && v.getUint32(o + 4) === 0x45786966) { phTiff(v, o + 10, out); break; }
+      o += 2 + v.getUint16(o + 2);
+    }
+  } catch (e) {}
+  return out;
+}
+function phTiff(v, t, out) {
+  const le = v.getUint16(t) === 0x4949, u16 = p => v.getUint16(p, le), u32 = p => v.getUint32(p, le);
+  const rat = p => { const d = u32(p + 4); return d ? u32(p) / d : NaN; };
+  const at = (type, cnt, vo) => ([0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8][type] || 1) * cnt <= 4 ? vo : t + u32(vo);
+  const str = (cnt, p) => { let s = ''; for (let i = 0; i < cnt && p + i < v.byteLength; i++) { const c = v.getUint8(p + i); if (!c) break; s += String.fromCharCode(c); } return s; };
+  const ifd = (p, cb) => {
+    if (!p || t + p + 2 > v.byteLength) return;
+    const n = u16(t + p);
+    for (let i = 0; i < n; i++) { const e = t + p + 2 + i * 12; if (e + 12 > v.byteLength) return; try { cb(u16(e), u16(e + 2), u32(e + 4), e + 8); } catch (er) {} }
+  };
+  let exifP = 0, gpsP = 0;
+  ifd(u32(t + 4), (tag, type, cnt, vo) => { if (tag === 0x8769) exifP = u32(vo); else if (tag === 0x8825) gpsP = u32(vo); });
+  ifd(exifP, (tag, type, cnt, vo) => {
+    const p = at(type, cnt, vo);
+    if (tag === 0x9003) out.date = str(cnt, p);
+    else if (tag === 0x9011) out.off = str(cnt, p);
+    else if (tag === 0xA405) out.f35 = type === 3 ? u16(p) : u32(p);
+  });
+  const g = {};
+  ifd(gpsP, (tag, type, cnt, vo) => {
+    const p = at(type, cnt, vo);
+    if (tag === 1 || tag === 3 || tag === 16) g[tag] = String.fromCharCode(v.getUint8(p));
+    else if (tag === 2 || tag === 4) g[tag] = rat(p) + rat(p + 8) / 60 + rat(p + 16) / 3600;
+    else if (tag === 5) g[5] = v.getUint8(p);
+    else if (tag === 6 || tag === 17) g[tag] = rat(p);
+  });
+  if (isFinite(g[2]) && isFinite(g[4]) && (g[2] || g[4])) { out.lat = g[1] === 'S' ? -g[2] : g[2]; out.lon = g[3] === 'W' ? -g[4] : g[4]; }
+  if (isFinite(g[17])) out.dir = g[17];
+}
+function phDate(x) {
+  const m = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/.exec(x.date || ''); if (!m || m[1] === '0000') return null;
+  const o = /^([+-])(\d\d):(\d\d)/.exec(x.off || '');
+  if (o) return new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) - (o[1] === '-' ? -1 : 1) * (o[2] * 60 + +o[3]) * 60000);
+  return new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+}
+// champ de vision sur le grand côté, d'après la focale équivalente (définie sur la diagonale 24×36)
+const phFov35 = (f35, w, h) => 2 * Math.atan(21.633 / f35 * Math.max(w, h) / Math.hypot(w, h)) / D2R;
+// orientation de l'appareil : cap du centre de la photo, visée (vers le haut +), inclinaison de l'horizon, champ du grand côté
+function phBasis(c) {
+  const h = c.h * D2R, t = c.t * D2R, r = c.r * D2R, cr = Math.cos(r), sr = Math.sin(r);
+  const r0 = [Math.cos(h), -Math.sin(h), 0], u0 = [-Math.sin(h) * Math.sin(t), -Math.cos(h) * Math.sin(t), Math.cos(t)];
+  return { r: r0.map((x, i) => x * cr + u0[i] * sr), u: u0.map((x, i) => x * cr - r0[i] * sr), f: [Math.sin(h) * Math.cos(t), Math.cos(h) * Math.cos(t), Math.sin(t)] };
+}
+// crête fine (pas de quelques centièmes de degré) sur la largeur de la photo, pour un 100 mm comme pour un grand angle
+function phFineProf(c) {
+  const half = Math.atan(Math.tan(c.F * D2R / 2) * Math.hypot(PH.w, PH.h) / Math.max(PH.w, PH.h)) / D2R + Math.abs(c.t) * 0.2 + 1.5;
+  const step = Math.max(0.02, Math.min(0.25, c.F / 900)), a0 = c.h - half, n = Math.ceil(2 * half / step) + 1;
+  const el = new Float32Array(n), cos0 = Math.cos(S.lat * D2R);
+  for (let i = 0; i < n; i++) {
+    const az = (a0 + i * step) * D2R, sa = Math.sin(az), ca = Math.cos(az);
+    let best = -90;
+    for (let d = 150; d <= 80000; d += Math.max(40, d * 0.008)) { // même départ que la crête de la vue caméra (150 m)
+      const hh = DEM.get(S.lat + ca * d / RE / D2R, S.lon + sa * d / (RE * cos0) / D2R);
+      if (!isFinite(hh)) continue;
+      const a = Math.atan2(hh - S.h0 - d * d / (2 * RE) * 0.87, d) / D2R;
+      if (a > best) best = a;
+    }
+    el[i] = best;
+  }
+  return { a0, step, el, h: c.h, F: c.F };
+}
+function phHz(az, fine) {
+  if (fine) {
+    const f = ((az - fine.a0) % 360 + 540) % 360 - 180;
+    const k = f / fine.step, i = Math.floor(k);
+    if (i >= 0 && i < fine.el.length - 1) return fine.el[i] + (fine.el[i + 1] - fine.el[i]) * (k - i);
+  }
+  return horizonAt(az);
+}
+// ligne entre ciel et relief, colonne par colonne, sur une copie réduite de la photo (480 px sur le grand côté)
+function phSkyline() {
+  const L = 480, k = L / Math.max(PH.w, PH.h), w = Math.max(8, Math.round(PH.w * k)), h = Math.max(8, Math.round(PH.h * k));
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  cx.filter = 'blur(1px)'; cx.drawImage(PH.cv, 0, 0, w, h); cx.filter = 'none';
+  const d = cx.getImageData(0, 0, w, h).data, ys = new Float32Array(w).fill(NaN);
+  for (let x = 0; x < w; x++) {
+    let r = 0, g = 0, b = 0;
+    for (let y = 1; y < 4; y++) { const i = 4 * (y * w + x); r += d[i] / 3; g += d[i + 1] / 3; b += d[i + 2] / 3; }
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    if (lum < 75 && b < r + 12) continue; // haut de colonne sombre et pas bleu : ce n'est pas du ciel
+    for (let y = 4; y < h - 2; y++) {
+      const i = 4 * (y * w + x), j = i + 4 * w;
+      const dd = Math.abs(d[i] - r) + Math.abs(d[i + 1] - g) + Math.abs(d[i + 2] - b), d2 = Math.abs(d[j] - r) + Math.abs(d[j + 1] - g) + Math.abs(d[j + 2] - b);
+      if (dd > 16 && d2 > 16) { if (y < h * 0.96) ys[x] = y; break; }
+      r += (d[i] - r) * 0.12; g += (d[i + 1] - g) * 0.12; b += (d[i + 2] - b) * 0.12; // le ciel change doucement de couleur en descendant
+    }
+  }
+  let n = 0; for (const y of ys) if (y === y) n++;
+  return { ys, w, h, n };
+}
+// écart moyen (en pixels de la copie réduite) entre la ligne du ciel de la photo et la crête calculée, pour une orientation donnée
+function phCost(c, fine, cap) {
+  const sk = PH.sky, B = phBasis(c), f = (Math.max(sk.w, sk.h) / 2) / Math.tan(c.F * D2R / 2), ppd = f * D2R;
+  let s = 0, n = 0;
+  for (let x = 0; x < sk.w; x += 2) {
+    const y = sk.ys[x]; if (y !== y) continue;
+    const px = x + 0.5 - sk.w / 2, py = sk.h / 2 - y;
+    const dx = px * B.r[0] + py * B.u[0] + f * B.f[0], dy = px * B.r[1] + py * B.u[1] + f * B.f[1], dz = px * B.r[2] + py * B.u[2] + f * B.f[2];
+    const az = Math.atan2(dx, dy) / D2R, el = Math.atan2(dz, Math.hypot(dx, dy)) / D2R;
+    s += Math.min(Math.abs(el - phHz(az, fine)) * ppd, cap); n++;
+  }
+  return n ? s / n : Infinity;
+}
+// 1. recherche grossière sur tout le tour (ou autour de la direction EXIF), 2. affinage des meilleures pistes
+function phSearch() {
+  const sk = PH.sky, cols = [];
+  for (let x = 0; x < sk.w; x += Math.max(1, Math.floor(sk.w / 160))) if (sk.ys[x] === sk.ys[x]) cols.push(x);
+  const L = Math.max(sk.w, sk.h), fovs = PH.fKnown ? [PH.F0 * 0.97, PH.F0, PH.F0 * 1.03] : [18, 24, 30, 38, 46, 55, 64, 74, 84];
+  const res = [], r = new Float64Array(cols.length), th = new Float64Array(cols.length), el = new Float64Array(cols.length);
+  const dir = PH.exif.dir;
+  for (const F of fovs) {
+    const f = (L / 2) / Math.tan(F * D2R / 2), ppd = f * D2R, cap = 10;
+    cols.forEach((x, i) => { const px = x + 0.5 - sk.w / 2, py = sk.h / 2 - sk.ys[x]; th[i] = Math.atan2(px, f) / D2R; el[i] = Math.atan2(py, Math.hypot(px, f)) / D2R; });
+    const st = Math.max(0.1, 1 / ppd), a0 = dir != null ? dir - 30 : 0, a1 = dir != null ? dir + 30 : 360;
+    for (let h = a0; h < a1; h += st) {
+      for (let i = 0; i < cols.length; i++) r[i] = el[i] - horizonAt(h + th[i]);
+      const srt = r.slice().sort(), off = srt[srt.length >> 1];
+      let s = 0; for (let i = 0; i < cols.length; i++) s += Math.min(Math.abs(r[i] - off) * ppd, cap);
+      res.push({ cost: s / cols.length, h: (h + 360) % 360, t: -off, r: 0, F });
+    }
+  }
+  res.sort((a, b) => a.cost - b.cost);
+  const picks = [];
+  for (const c of res) {
+    if (picks.every(p => Math.abs(((c.h - p.h) % 360 + 540) % 360 - 180) > Math.max(4, c.F / 2))) picks.push(c);
+    if (picks.length >= 6) break;
+  }
+  const out = picks.map(c => { const cc = phRefine(Object.assign({}, c), null, 8); return cc; });
+  out.sort((a, b) => a.cost - b.cost);
+  return out;
+}
+function phRefine(c, fine, cap) {
+  const keys = PH.fKnown ? ['h', 't', 'r', 'F'] : ['h', 't', 'r', 'F'];
+  const st = { h: Math.max(0.05, c.F / 60), t: Math.max(0.05, c.F / 60), r: 1, F: c.F * 0.04 };
+  const lim = c2 => { c2.r = Math.max(-12, Math.min(12, c2.r)); c2.t = Math.max(-45, Math.min(45, c2.t)); c2.F = Math.max(PH.fKnown ? PH.F0 * 0.9 : 8, Math.min(PH.fKnown ? PH.F0 * 1.1 : 100, c2.F)); };
+  let best = phCost(c, fine, cap);
+  for (let it = 0; it < 60; it++) {
+    let moved = false;
+    for (const k of keys) for (const s of [1, -1]) {
+      const c2 = Object.assign({}, c); c2[k] += s * st[k]; lim(c2);
+      const v = phCost(c2, fine, cap);
+      if (v < best - 1e-4) { best = v; Object.assign(c, c2); moved = true; }
+    }
+    if (!moved) { let tiny = true; for (const k of keys) { st[k] /= 2; if (k === 'h' && st[k] > c.F / 4000) tiny = false; } if (tiny) break; }
+  }
+  c.cost = best; c.h = (c.h + 360) % 360;
+  return c;
+}
+function phMsg(t, other) { const m = $('#phMsg'); $('#phMsgT').textContent = t || ''; $('#phOther').hidden = !other; m.hidden = !t; }
+function phInfo() {
+  const c = PH.cam, pl = PH.place;
+  $('#phName').textContent = pl ? (pl.name || (S.nearPlace ? 'Près de ' + S.nearPlace.name : `${pl.lat.toFixed(4)}, ${pl.lon.toFixed(4)}`)) : 'Photo';
+  const bits = [];
+  if (c) bits.push(`Cap ${Math.round(c.h)}° ${DIRS16[Math.round(c.h / 22.5) % 16].replace(/-/g, ' ').replace(/^(.)/, m => m.toUpperCase())}`);
+  if (PH.date) bits.push(PH.date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }));
+  $('#phInfo').textContent = bits.join(' · ');
+}
+// mise en page : la photo entière, entre le bandeau du haut et les boutons du bas ; de la place au-dessus pour les noms
+function phLayout() {
+  const W = innerWidth, H = innerHeight, land = W > H, top = 60, bot = land ? 10 : 84, aw = W - (land ? 150 : 12), ah = H - top - bot; // en paysage, les boutons passent sur le côté
+  let s = Math.min(aw / PH.w, ah / PH.h), y0 = top + (ah - PH.h * s) / 2;
+  // le nom d'un sommet se met au-dessus de lui : si le plus haut est trop près du bord, la photo descend (et rapetisse un peu)
+  const fr = phTopFrac(), need = 112 * Math.min(W, H) / 390;
+  if (fr != null && y0 + fr * PH.h * s < need) { s = Math.min(s, (H - bot - need) / ((1 - fr) * PH.h)); y0 = Math.max(top, need - fr * PH.h * s); }
+  const dw = PH.w * s, dh = PH.h * s;
+  return { W, H, s, dw, dh, x0: (W - dw) / 2, y0 };
+}
+// hauteur (fraction de la photo, 0 = bord du haut) du plus haut sommet nommé dans la photo
+function phTopFrac() {
+  const c = PH.cam; if (!c || !S.prof) return null;
+  const pr = projector(PH.w, PH.h, { basis: phBasis(c), c: 0, p: 0, dims: { w: PH.w, h: PH.h }, fov: c.F });
+  let top = null;
+  for (const p of [...S.vis.slice(0, 30), ...(S.showHidden ? S.hid.slice(0, 6) : []), ...S.markVis]) {
+    const q = pr.P(p.az, Math.min(p.ang, Math.max(phHz(p.az, PH.fine), p.ang - 1.5)));
+    if (q && q[0] >= 0 && q[0] <= PH.w && q[1] >= -PH.h * 0.05 && q[1] <= PH.h) top = Math.min(top == null ? 1 : top, Math.max(0, q[1] / PH.h));
+  }
+  return top;
+}
+function phDraw() {
+  PH.drawAsk = false;
+  if (!PH.on || !PH.cv) return;
+  const cv = $('#phCv'), lay = phLayout(), k = Math.min(window.devicePixelRatio || 1, 2);
+  if (cv.width !== Math.round(lay.W * k) || cv.height !== Math.round(lay.H * k)) { cv.width = Math.round(lay.W * k); cv.height = Math.round(lay.H * k); }
+  const ctx = cv.getContext('2d'); ctx.setTransform(k, 0, 0, k, 0, 0); ctx.clearRect(0, 0, lay.W, lay.H);
+  ctx.drawImage(PH.cv, lay.x0, lay.y0, lay.dw, lay.dh);
+  PH.lay = lay; PH.hits = [];
+  const c = PH.cam; if (!c || !S.prof) return;
+  // le centre de la projection est le centre de la photo : hauteur fictive Hc = 2 × son ordonnée (les limites des étiquettes restent celles de l'écran)
+  const Hc = 2 * (lay.y0 + lay.dh / 2);
+  const over = { basis: phBasis(c), c: 0, p: 0, fov: c.F, f: (Math.max(lay.dw, lay.dh) / 2) / Math.tan(c.F * D2R / 2), front: false, at: PH.date || new Date() };
+  const pr = projector(lay.W, Hc, over), u = Math.min(lay.W, lay.H) / 390;
+  ctx.save();
+  // crête calculée, coupée au bord de la photo
+  ctx.save(); ctx.beginPath(); ctx.rect(lay.x0, lay.y0, lay.dw, lay.dh); ctx.clip();
+  phCrest(ctx, pr, lay.W, PH.ptr.size || PH.manual && PH.fine && Math.abs(PH.fine.F - c.F) > 0.01 ? null : PH.fine, 1.4 * u); // pendant le geste : crête du tour complet
+  ctx.restore();
+  // seuls les sommets, lieux et repères qui sont dans la photo reçoivent un nom (le nom peut déborder au-dessus)
+  const x0 = lay.x0, x1 = lay.x0 + lay.dw, y0 = lay.y0, y1 = lay.y0 + lay.dh;
+  const inPh = p => { const q = pr.P(p.az, p.ang); return q && q[0] >= x0 && q[0] <= x1 && q[1] >= y0 - lay.dh * 0.05 && q[1] <= y1; }; // un sommet juste au-dessus du cadre garde son nom
+  try { phWith(PH.ptr.size ? null : PH.fine, inPh, () => drawOverlay(ctx, lay.W, Hc, { over, u, prof: false, sun: false, gpx: false, hits: PH.hits })); }
+  finally { ctx.restore(); }
+  PH.hitOff = [0, 0];
+}
+// les noms suivent la crête calculée : un sommet dont l'altitude OSM dépasse un peu le relief lissé est posé sur la crête de la photo
+// keep = filtre (dans la photo), le temps du dessin seulement
+function phWith(fine, keep, fn) {
+  const sv = { vis: S.vis, hid: S.hid, visPlaces: S.visPlaces, visPoi: S.visPoi, markVis: S.markVis, track: S.track };
+  const snap = p => { if (!fine) return p; const c = phHz(p.az, fine); return p.ang > c && p.ang - c < 1.5 ? Object.assign({}, p, { ang: c }) : p; };
+  const k = keep || (() => true);
+  S.vis = sv.vis.map(snap).filter(k); S.hid = sv.hid.filter(k); S.visPlaces = sv.visPlaces.filter(k); S.visPoi = sv.visPoi.filter(k); S.markVis = sv.markVis.filter(k); S.track = null;
+  try { return fn(); } finally { Object.assign(S, sv); }
+}
+function phCrest(ctx, pr, W, fine, lw) {
+  const path = new Path2D(); let pen = false;
+  const n = fine ? fine.el.length : N + 1;
+  for (let i = 0; i < n; i++) {
+    const az = fine ? fine.a0 + i * fine.step : i * 360 / N, el = fine ? fine.el[i] : S.prof[i % N];
+    const pt = pr.P(az, el);
+    if (!pt || Math.abs(pt[0]) > W * 3) { pen = false; continue; }
+    if (pen) path.lineTo(pt[0], pt[1]); else { path.moveTo(pt[0], pt[1]); pen = true; }
+  }
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = lw + 2 * lw / 1.4; ctx.stroke(path);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = lw; ctx.stroke(path);
+}
+function phAsk() { if (!PH.drawAsk) { PH.drawAsk = true; requestAnimationFrame(phDraw); } }
+// ouverture : l'état de la vue caméra (position, suivi) est mis de côté et rendu à la fermeture
+function phEnter() {
+  if (PH.on) return;
+  PH.on = true;
+  PH.saved = { lat: S.lat, lon: S.lon, gpsAlt: S.gpsAlt, provisional: S.provisional, track: S.track, sel: S.sel, frozen: S.frozen, start: !$('#start').hidden };
+  S.track = null; S.sel = null; S.frozen = true;
+  if (S.started && !S.demo) { try { $('#cam').pause(); } catch (e) {} }
+  $('#start').hidden = true; $('#album').hidden = true;
+  $('#photoView').hidden = false;
+  bvPushView();
+}
+function phClose() {
+  if (!PH.on) return;
+  PH.tok++;
+  for (const id of ['#phWhere', '#peakSheet', '#sheet']) $(id).hidden = true;
+  card.snap = null;
+  $('#photoView').hidden = true;
+  const sv = PH.saved; PH.on = false; PH.saved = null; PH.cv = null; PH.sky = null; PH.cam = null; PH.fine = null; PH.cands = [];
+  Object.assign(S, { lat: sv.lat, lon: sv.lon, gpsAlt: sv.gpsAlt, provisional: sv.provisional, track: sv.track, sel: sv.sel, frozen: sv.frozen });
+  if (S.lat != null) { if (S.started && !S.demo) onPosition(false); else computeSkyline(); }
+  else { S.prof = null; S.vis = []; S.hid = []; S.visPlaces = []; S.visPoi = []; S.markVis = []; S.nearPlace = null; S.h0 = null; }
+  if (S.started && !S.demo && !S.frozen) { try { $('#cam').play(); } catch (e) {} }
+  if (sv.start || !S.started) { $('#start').hidden = false; if (bvWatch) { const w = bvWatch; bvWatch = null; w.destroy(); } }
+}
+async function phLoad(file) {
+  if (!file) return;
+  phEnter();
+  const tok = ++PH.tok;
+  PH.cv = null; PH.cam = null; PH.fine = null; PH.cands = []; PH.sky = null; PH.place = null;
+  $('#phName').textContent = file.name || 'Photo'; $('#phInfo').textContent = ''; $('#phOther').hidden = true;
+  phMsg('Lecture de la photo…');
+  let bmp = null;
+  try {
+    PH.exif = phExif(await file.slice(0, 262144).arrayBuffer());
+    bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  } catch (e) {
+    try { bmp = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(file); }); } catch (e2) { bmp = null; }
+  }
+  if (tok !== PH.tok) return;
+  if (!bmp || !(bmp.width || bmp.naturalWidth)) { phMsg('Ton navigateur ne sait pas lire cette photo (format HEIC ?). Choisis-la en JPEG.'); return; }
+  const bw = bmp.width || bmp.naturalWidth, bh = bmp.height || bmp.naturalHeight, k = Math.min(1, 2400 / Math.max(bw, bh));
+  const cv = document.createElement('canvas'); cv.width = Math.round(bw * k); cv.height = Math.round(bh * k);
+  cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+  if (bmp.close) bmp.close();
+  PH.cv = cv; PH.w = cv.width; PH.h = cv.height;
+  PH.date = phDate(PH.exif);
+  PH.fKnown = PH.exif.f35 > 5 && PH.exif.f35 < 2000; PH.F0 = PH.fKnown ? phFov35(PH.exif.f35, PH.w, PH.h) : 60;
+  PH.sky = phSkyline();
+  phMsg(''); phAsk();
+  if (PH.exif.lat != null) phSetPlace({ lat: PH.exif.lat, lon: PH.exif.lon, name: null, exif: true });
+  else phWhere(true);
+}
+// lieu de la prise de vue
+function phRecent() { try { return JSON.parse(lsGet('bv.phRecent') || '[]'); } catch (e) { return []; } }
+const phNorm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[-'’]/g, ' ').replace(/\s+/g, ' ').trim();
+function phCoords(q) {
+  const m = /(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/.exec(q) || /(-?\d{1,2}(?:[.,]\d+)?)\s*[,;]?\s+(-?\d{1,3}(?:[.,]\d+)?)/.exec(q.trim());
+  if (!m) return null;
+  const lat = +m[1].replace(',', '.'), lon = +m[2].replace(',', '.');
+  return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && (lat || lon) ? { lat, lon } : null;
+}
+function phList(items, empty) {
+  const ul = $('#phList'); ul.textContent = '';
+  if (!items.length) { if (empty) { const li = document.createElement('li'); li.textContent = empty; ul.append(li); } return; }
+  for (const it of items) {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.className = 'phItem'; const t = document.createElement('b'); t.textContent = it.name; const s = document.createElement('small'); s.textContent = it.sub || '';
+    b.append(t, s); b.onclick = () => phSetPlace(it); li.append(b); ul.append(li);
+  }
+}
+function phWhere(noGps) {
+  $('#phWhere').hidden = false;
+  $('#phWhy').textContent = noGps ? 'Cette photo ne contient pas l’endroit où elle a été prise. Choisis-le : un refuge, un sommet, un village, ou des coordonnées.' : 'Choisis l’endroit d’où la photo a été prise.';
+  $('#phWMsg').textContent = ''; $('#phQ').value = '';
+  phList(phRecent().map(p => ({ ...p, sub: 'Déjà utilisé' })));
+}
+function phLocal(q) {
+  const n = phNorm(q), out = [];
+  if (n.length < 2) return out;
+  const add = (map, kind) => { for (const p of map.values()) { if (!p.name || !phNorm(p.name).includes(n)) continue; out.push({ name: p.name, lat: p.lat, lon: p.lon, sub: kind + (isFinite(p.ele) ? ` · ${Math.round(p.ele).toLocaleString('fr-FR')} m` : ''), rank: phNorm(p.name).startsWith(n) ? 0 : 1 }); } };
+  add(S.huts, 'Refuge'); add(S.peaks, 'Sommet'); add(S.cols, 'Col'); add(S.places, 'Village'); add(S.lakes, 'Lac');
+  for (const m of S.marks || []) if (m.name && phNorm(m.name).includes(n)) out.push({ name: m.name, lat: m.lat, lon: m.lon, sub: 'Ton repère', rank: 0 });
+  out.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name, 'fr'));
+  return out.slice(0, 8);
+}
+async function phFind() {
+  const q = $('#phQ').value.trim(); if (!q) return;
+  const c = phCoords(q);
+  if (c) return phSetPlace({ lat: c.lat, lon: c.lon, name: null });
+  const loc = phLocal(q);
+  phList(loc);
+  if (!navigator.onLine) { $('#phWMsg').textContent = loc.length ? '' : 'Rien trouvé dans tes données hors ligne. Sans réseau, tape des coordonnées (45.3534, 6.7241).'; return; }
+  $('#phWMsg').textContent = 'Recherche…';
+  try {
+    const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&accept-language=fr&q=' + encodeURIComponent(q));
+    const j = r.ok ? await r.json() : [];
+    const net = j.map(e => ({ name: e.name || String(e.display_name || '').split(',')[0], lat: +e.lat, lon: +e.lon, sub: String(e.display_name || '').split(',').slice(1, 3).join(',').trim() }))
+      .filter(e => isFinite(e.lat) && !loc.some(l => Math.abs(l.lat - e.lat) < 0.002 && Math.abs(l.lon - e.lon) < 0.002));
+    phList(loc.concat(net).slice(0, 10), 'Aucun lieu trouvé. Essaie un autre nom, ou des coordonnées.');
+    $('#phWMsg').textContent = '';
+  } catch (e) { $('#phWMsg').textContent = loc.length ? '' : 'Recherche impossible sans réseau. Tape des coordonnées (45.3534, 6.7241).'; }
+}
+async function phHere() {
+  const sv = PH.saved;
+  if (sv && sv.lat != null && S.started && !sv.provisional) return phSetPlace({ lat: sv.lat, lon: sv.lon, name: 'Ma position' });
+  $('#phWMsg').textContent = 'Recherche GPS…';
+  try {
+    const pos = await new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 }));
+    phSetPlace({ lat: pos.coords.latitude, lon: pos.coords.longitude, name: 'Ma position' });
+  } catch (e) { $('#phWMsg').textContent = 'GPS indisponible : ' + ((e && e.message) || 'réessaie dehors'); }
+}
+async function phSetPlace(pl) {
+  if (!PH.on) return;
+  const tok = ++PH.tok;
+  $('#phWhere').hidden = true;
+  PH.place = pl; PH.cam = null; PH.fine = null; PH.cands = [];
+  if (pl.name && pl.name !== 'Ma position') { const rec = phRecent().filter(p => p.name !== pl.name).slice(0, 4); rec.unshift({ name: pl.name, lat: pl.lat, lon: pl.lon }); lsSet('bv.phRecent', JSON.stringify(rec)); }
+  S.lat = pl.lat; S.lon = pl.lon; S.gpsAlt = null; S.provisional = false;
+  phInfo(); phAsk();
+  const online = navigator.onLine;
+  if (!DEM.demo) {
+    phMsg('Chargement du relief…');
+    const r = await ensureTiles(tileRange(S.lat, S.lon, 60), online, (d, t) => { if (tok === PH.tok) phMsg(`Relief ${d}/${t}`); });
+    if (tok !== PH.tok) return;
+    if (!isFinite(DEM.get(S.lat, S.lon))) { phMsg(online ? 'Relief introuvable pour ce lieu.' : 'Pas de relief hors ligne pour ce lieu : connecte-toi, ou télécharge la zone avant.'); return; }
+    if (!S.peaks.size) await loadPeaksCache();
+  }
+  computeSkyline();
+  if (!DEM.demo && online && !hasNearbyPeaks()) {
+    phMsg('Téléchargement des sommets…');
+    try { await fetchPeaks(S.lat, S.lon, 60); } catch (e) { if (tok === PH.tok) phMsg('Sommets : ' + e.message); }
+    if (tok !== PH.tok) return;
+    computePeaks();
+  }
+  phInfo();
+  await phAuto(tok);
+}
+// calage automatique : la crête calculée est posée sur la ligne du ciel de la photo
+async function phAuto(tok) {
+  tok = tok || ++PH.tok;
+  if (!PH.sky || !S.prof) return;
+  if (PH.sky.n < PH.sky.w * 0.25) { PH.cands = []; PH.cam = phGuess(); PH.fine = phFineProf(PH.cam); phInfo(); phAsk(); phMsg('Je ne vois pas assez de ciel pour caler la photo. Fais-la glisser pour poser la ligne blanche sur la crête.'); return; }
+  phMsg('Recherche du cap…');
+  await new Promise(r => setTimeout(r, 30));
+  if (tok !== PH.tok) return;
+  const t0 = performance.now();
+  PH.cands = phSearch();
+  PH.searchMs = performance.now() - t0;
+  if (tok !== PH.tok) return;
+  phUse(0);
+}
+function phGuess() { return { h: PH.exif.dir != null ? PH.exif.dir : 0, t: 0, r: 0, F: PH.F0, cost: Infinity }; }
+function phUse(i) {
+  if (!PH.cands.length) return;
+  PH.ci = (i + PH.cands.length) % PH.cands.length;
+  const c = Object.assign({}, PH.cands[PH.ci]);
+  PH.fine = phFineProf(c);
+  phRefine(c, PH.fine, 6);
+  PH.fine = phFineProf(c);
+  PH.cam = c; PH.manual = false;
+  phInfo(); phAsk();
+  const err = c.cost / (Math.max(PH.sky.w, PH.sky.h) / 2 / Math.tan(c.F * D2R / 2) * D2R); // écart moyen en degrés
+  PH.err = err;
+  const next = PH.cands.find((x, j) => j !== PH.ci), sure = c.cost < 3.5 || (c.cost < 5.5 && next && c.cost < next.cost * 0.75);
+  PH.sure = sure;
+  phMsg(sure ? 'Photo calée sur la crête. Pas juste ? Fais glisser la photo, ou :' : 'Calage incertain : vérifie la ligne blanche. Fais-la glisser sur la crête, ou :', PH.cands.length > 1);
+}
+// vue de la carte postale : la photo entière, avec les noms
+function phCard() {
+  const c = PH.cam; if (!c || !PH.cv) return;
+  card.snap = {
+    cv: PH.cv, w: PH.w, h: PH.h, aspect: PH.h / PH.w, h0: S.h0, lat: S.lat, lon: S.lon, photo: true,
+    near: S.nearPlace ? S.nearPlace.name : null, place: PH.place && PH.place.name && PH.place.name !== 'Ma position' ? PH.place.name : null, date: PH.date,
+    heading: Math.round(c.h) % 360,
+    over: { basis: phBasis(c), c: 0, p: 0, dims: { w: PH.w, h: PH.h }, fov: c.F, front: false, at: PH.date || new Date(), prof: PH.fine }
+  };
+  $('#sheetMsg').textContent = ''; $('#placeIn').value = '';
+  $('#placeIn').placeholder = card.snap.place ? 'Lieu (par défaut : ' + card.snap.place + ')' : card.snap.near ? 'Lieu (par défaut : près de ' + card.snap.near + ')' : 'Lieu (facultatif)';
+  $('#sheet').hidden = false; refreshCard();
+}
+$('#phBtn').onclick = () => { $('#phIn').value = ''; $('#phIn').click(); };
+$('#albPhoto').onclick = () => { $('#phIn').value = ''; $('#phIn').click(); };
+$('#phIn').onchange = e => { const f = e.target.files && e.target.files[0]; if (f) phLoad(f); };
+$('#phClose').onclick = () => { if (!bvWatch && history.state && history.state.bvView && !S.started) history.back(); phClose(); };
+$('#phPlace').onclick = () => phWhere(false);
+$('#phAutoBtn').onclick = () => phAuto();
+$('#phOther').onclick = () => phUse(PH.ci + 1);
+$('#phCardBtn').onclick = () => phCard();
+$('#phWClose').onclick = () => { $('#phWhere').hidden = true; if (!PH.place) phClose(); };
+$('#phGo').onclick = () => phFind();
+$('#phQ').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); phFind(); } };
+$('#phQ').oninput = () => { const q = $('#phQ').value; if (!q.trim()) { phList(phRecent().map(p => ({ ...p, sub: 'Déjà utilisé' }))); return; } if (!phCoords(q)) phList(phLocal(q)); };
+$('#phHereBtn').onclick = () => phHere();
+addEventListener('resize', () => { if (PH.on) phAsk(); });
+// réglage au doigt : glisser = cap et visée, pincer = champ de vision, tourner à deux doigts = horizon
+(() => {
+  const cv = $('#phCv');
+  let moved = 0, down = null;
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); PH.ptr.set(e.pointerId, [e.clientX, e.clientY]); PH.g = null; if (PH.ptr.size === 1) { moved = 0; down = [e.clientX, e.clientY]; } });
+  cv.addEventListener('pointermove', e => {
+    if (!PH.ptr.has(e.pointerId) || !PH.cam || !PH.lay) return;
+    const [ox, oy] = PH.ptr.get(e.pointerId); PH.ptr.set(e.pointerId, [e.clientX, e.clientY]);
+    const c = PH.cam, fpx = (Math.max(PH.lay.dw, PH.lay.dh) / 2) / Math.tan(c.F * D2R / 2), ppd = fpx * D2R;
+    if (PH.ptr.size === 1) {
+      moved += Math.abs(e.clientX - ox) + Math.abs(e.clientY - oy);
+      if (moved < 6) return;
+      c.h = (c.h - (e.clientX - ox) / ppd + 360) % 360; c.t = Math.max(-45, Math.min(45, c.t + (e.clientY - oy) / ppd));
+    } else {
+      const [p, q] = [...PH.ptr.values()], dd = Math.hypot(p[0] - q[0], p[1] - q[1]), an = Math.atan2(q[1] - p[1], q[0] - p[0]) / D2R;
+      moved = 99;
+      if (PH.g) {
+        const k = dd / Math.max(PH.g.d, 1);
+        c.F = Math.max(5, Math.min(110, 2 * Math.atan(Math.tan(c.F * D2R / 2) / k) / D2R));
+        c.r = Math.max(-20, Math.min(20, c.r + (((an - PH.g.a) % 360 + 540) % 360 - 180)));
+      }
+      PH.g = { d: dd, a: an };
+    }
+    PH.manual = true; phAsk();
+  });
+  const up = e => {
+    if (PH.ptr.size === 1 && moved < 6 && down && PH.hitOff) { // toucher un nom : sa fiche
+      const x = e.clientX - PH.hitOff[0], y = e.clientY - PH.hitOff[1];
+      const h = PH.hits.find(o => x >= o.box[0] - 6 && x <= o.box[2] + 6 && y >= o.box[1] - 6 && y <= o.box[3] + 6);
+      if (h) { S.sel = h.p.key; openPeak(h.p); phAsk(); }
+    }
+    PH.ptr.delete(e.pointerId); PH.g = null;
+    if (!PH.ptr.size && PH.manual && PH.cam) { PH.fine = phFineProf(PH.cam); phInfo(); phAsk(); phMsg(''); }
+  };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { PH.ptr.delete(e.pointerId); PH.g = null; });
+  cv.addEventListener('wheel', e => { e.preventDefault(); if (!PH.cam) return; PH.cam.F = Math.max(5, Math.min(110, PH.cam.F * Math.exp(e.deltaY * 0.001))); PH.fine = phFineProf(PH.cam); phAsk(); }, { passive: false });
+})();
+
+window.__bv = S; window.__bvx = { PH, phExif, phDate, phFov35, phBasis, phLoad, phSetPlace, phCoords, phLocal, phCard, setZoom, showGpsBar, AS, sunPath, basisFromOri, screenBasis, projector, bodyAt, dayEvents, reliability, guideItems, planHeading, openPeak, trackTarget, overpassQuery, setGpx, sunState, gpxSun, drawGpxProf, seesPeak, belvAhead, seenAt, setSeen, computePoi, addPeaks, sayText, aimedPeak, computeMarks, openMarks, planetRaDec, nightEvents, solsticeAt, sunDayStats, bvMoonPhase, skyDark, galEq, QR, bvShareUrl, openShare, refreshGpxPanel, TV, openTop, openB3, B3, b3Frame, elev: (a, b) => DEM.get(a, b) }; window.__bvCompute = computeSkyline;
 requestAnimationFrame(frame);
 })();
