@@ -4,6 +4,16 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.31] - 2026-12-17
+### Annoter une photo (co-auteur : Claude)
+- Bouton « Annoter une photo » sur l'accueil et dans l'album : une photo de montagne prise avec n'importe quel appareil est calée automatiquement sur la crête calculée (cap, visée, horizon, champ de vision), puis les sommets, refuges, cols, lacs et repères visibles y sont nommés.
+- Lieu de la prise de vue lu dans les données EXIF de la photo (GPS) ; sinon choisi : ma position, recherche d'un refuge, sommet ou village (données hors ligne, puis Nominatim d'OpenStreetMap), coordonnées, lieux déjà utilisés.
+- Réglage au doigt : glisser (cap et visée), pincer (focale), tourner à deux doigts (horizon) ; « Autre calage » propose la piste suivante.
+- Carte postale de la photo entière, datée du jour de la prise de vue, avec du ciel ajouté au-dessus si un nom manque de place.
+- La photo n'est jamais envoyée ; pages Confidentialité et Crédits complétées (Nominatim).
+
+---
+
 ## [0.7.30] - 2026-12-17
 ### Modifié (co-auteur : Claude)
 - Tri de la boussole : chaque texte du côté de son image (Plus haut à gauche, Plus proche à droite).
