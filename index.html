@@ -171,7 +171,10 @@ progress{width:100%;max-width:420px}
 /* bascule caméra avant/arrière : au-dessus du bouton photo, hors du bloc givré */
 #bar #flipBtn{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 123px);margin-left:-22px}
 #zoomVal{font:600 15px system-ui,sans-serif}
-#zoomWrap:not(.on),#lockWrap.open~#bar #zoomWrap{display:none}
+#zoomWrap:not(.on){display:none}
+/* cadenas ouvert : seuls restent le cadenas, les flèches et le réglage du champ */
+#top .rb,#bar{transition:opacity .2s,visibility .2s}
+body:has(#lockWrap.open) :is(#top .rb,#bar,#gpTop){opacity:0;visibility:hidden}
 #bar .lockSpot{width:48px;height:48px;flex:none}
 .info{width:100%;max-width:420px;text-align:left;margin:4px 0 8px;padding:0;list-style:none;font-size:14px;line-height:1.5}
 .info li{padding:6px 0;border-bottom:1px solid rgba(255,255,255,.12)}

@@ -539,6 +539,8 @@ const srv = http.createServer((q, r) => {
         const s = pt(0), e = pt(L);
         return { end: Math.hypot(e.x - cx, e.y - cy), start: Math.hypot(s.x - k.x, s.y - k.y), r: document.getElementById('lock').getBoundingClientRect().width / 2, clear };
       });
+      const ctl = () => p.evaluate(() => ['#homeBtn', '#albumBtn', '#gpxBtn', '#dataBtn', '#sunBtn', '#guideBtn', '#shutter', '#flipBtn', '#zoomVal'].filter(q => getComputedStyle(document.querySelector(q)).visibility === 'visible').length);
+      ok(await ctl() === 0 && await p.evaluate(() => ['#lock', '#aUp', '#aDown', '#aLeft', '#aRight', '#fovPlus', '#resetOff'].every(q => getComputedStyle(document.querySelector(q)).visibility === 'visible')), 'cadenas ouvert : seuls le cadenas, les flèches et le champ restent affichés');
       ok(await p.evaluate(() => { const v = q => getComputedStyle(document.querySelector('#lock ' + q)).display !== 'none'; return v('.lkOpen') && !v('.lkShut') && getComputedStyle(document.querySelector('#lock')).backgroundColor === 'rgb(10, 10, 10)'; }), 'cadenas ouvert : anse ouverte, bouton noir');
       ok(ln.end < 3 && ln.start > ln.r && ln.start < ln.r + 8 && ln.clear > 34, `cadenas ouvert : trait coudé du bord du cadenas au centre des flèches, sans passer sous une flèche (${JSON.stringify(ln)})`);
       ok(tu.l < 20 && tu.r <= Math.min(...ar.map(a => a.l)) && tu.b > 600, 'cadenas ouvert : réglage du champ à la verticale, à gauche des flèches');
@@ -548,6 +550,7 @@ const srv = http.createServer((q, r) => {
       await p.waitForTimeout(700);
       const fin = await p.evaluate(() => !document.getElementById('lockWrap').classList.contains('closing') && ['lockLine', 'aUp', 'aDown', 'aLeft', 'aRight'].every(id => getComputedStyle(document.getElementById(id)).display === 'none'));
       ok(mid && fin, 'cadenas refermé : animation inverse, puis flèches et trait cachés');
+      ok(await ctl() === 9, 'cadenas refermé : tous les boutons reviennent');
     }
 
     // ---------- tracé en 3D : bloc de relief (démo : relief fictif teinté, sans photo), pastilles, interrupteurs illustrés
