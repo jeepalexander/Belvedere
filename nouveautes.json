@@ -45,5 +45,6 @@
   "0.7.31": ["Nouveau : « Annoter une photo » sur l'accueil et dans l'album. Choisis une photo de montagne prise avec n'importe quel appareil : CimeAvue la cale tout seul sur la crête et y écrit le nom des sommets.", "Si la photo ne contient pas sa position, indique l'endroit : un refuge, un sommet, un village ou des coordonnées.", "Pas tout à fait juste ? Fais glisser la photo, pince pour la focale, tourne à deux doigts pour l'horizon.", "Ta photo annotée devient une carte postale, à partager ou à garder dans l'album."],
   "0.7.32": ["Le cap de la boussole est juste même quand le téléphone est à plat."],
   "0.7.33": ["Dans la démonstration, le bouton caméra avant montre maintenant ce qu'il y a derrière toi : le vrai relief et le nom des sommets, comme sur le terrain."],
-  "0.7.34": ["Quand tu te déplaces de plus de 15 km environ, les sommets, cols, lacs et refuges du nouveau secteur se chargent tout seuls (s'il y a du réseau)."]
+  "0.7.34": ["Quand tu te déplaces de plus de 15 km environ, les sommets, cols, lacs et refuges du nouveau secteur se chargent tout seuls (s'il y a du réseau)."],
+  "0.7.35": ["La vue caméra change de look : des icônes noires toutes simples sur des ronds blancs.", "Un effet givré monte derrière les boutons, et les noms des sommets restent bien nets.", "Un bouton activé devient noir, pour voir d'un coup d'œil ce qui est allumé.", "Quand tu ouvres le cadenas, les autres boutons disparaissent : il ne reste que les réglages."]
 }

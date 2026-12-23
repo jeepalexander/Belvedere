@@ -4,6 +4,15 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ---
 
+## [0.7.35] - 2026-12-23
+### Vue caméra : effet givré et icônes noires (co-auteur : Claude)
+- Boutons de la vue caméra : icônes noires simples sur rond blanc ; bouton activé (jumelles, caméra avant, tracé GPX, cadenas ouvert) = rond noir cerclé de blanc.
+- Effet givré : le paysage se floute de plus en plus vers les boutons (en bas, ou à droite téléphone couché) ; les noms des sommets, la crête et le tracé restent nets. Une seule couche de flou en mode sobre.
+- Cadenas ouvert : les autres boutons disparaissent, il reste le cadenas, les flèches et le réglage du champ.
+- Données : pastille verte quand tout est prêt, orange sinon ; pastille bleue quand une mise à jour attend.
+
+---
+
 ## [0.7.34] - 2026-12-17
 ### Sommets qui suivent tes déplacements (co-auteur : Claude)
 - Le relief suivait déjà ta position, mais les sommets n'étaient chargés qu'au lancement. Maintenant, quand il reste moins de 45 km de zone chargée devant toi, les sommets du nouveau secteur (60 km autour) sont demandés en arrière-plan, une seule fois.
