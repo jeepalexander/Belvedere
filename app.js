@@ -1043,7 +1043,6 @@ function setLocked(l) {
   $('#lockWrap').classList.toggle('open', !l);
   $('#lock').setAttribute('aria-pressed', String(!l));
   $('#lock').setAttribute('aria-label', l ? 'Déverrouiller le recalage manuel' : 'Verrouiller le recalage');
-  $('#lockIcon').src = l ? 'icones/cadenas.webp' : 'icones/cadenas-ouvert.webp'; new Image().src = l ? 'icones/cadenas-ouvert.webp' : 'icones/cadenas.webp';
   $('#hint').hidden = l; $('#tune').hidden = l;
   if (l) { lsSet('bv.manYaw', S.manYaw); lsSet('bv.manPitch', S.manPitch); saveFov(); }
   // cadenas ouvert : le recalage auto reste tel quel (il n'est plus mis à jour) et n'est jamais ajouté au réglage manuel enregistré, sinon le décalage grandirait à chaque ouverture
@@ -2582,10 +2581,11 @@ async function hwZoomTo(z) {
   ZM.busy = false;
 }
 const fmtZoom = z => '×' + (Math.round(z * 10) / 10).toString().replace('.', ',');
+const BV_ZICO = $('#zoomVal').innerHTML; // dessin des jumelles, remplacé par la valeur du zoom quand il est actif
 function zoomUi() {
   const on = S.zoom > 1;
   $('#zoomWrap').classList.toggle('on', on);
-  $('#zoomVal').innerHTML = on ? fmtZoom(S.zoom) : '<img src="icones/jumelles.webp" alt="">'; $('#zoomVal').classList.toggle('zon', on);
+  $('#zoomVal').innerHTML = on ? fmtZoom(S.zoom) : BV_ZICO; $('#zoomVal').classList.toggle('zon', on);
   $('#zoomVal').setAttribute('aria-label', on ? `Jumelles ${fmtZoom(S.zoom)} : toucher pour revenir à la vue normale` : 'Jumelles : rapprocher le paysage');
   $('#zoomIn').disabled = S.zoom >= BV_ZMAX - 0.01; $('#zoomOut').disabled = !on;
 }
@@ -3061,6 +3061,7 @@ $('#gsNear').onclick = () => { guideSort = 'd'; openGuide(); }; $('#gsHigh').onc
 
 /* ---------- options d'affichage et mode sobre ---------- */
 function syncOpts() {
+  document.documentElement.classList.toggle('eco', S.eco); // flou allégé en mode sobre
   for (const [id, on] of [['#optHidden', S.showHidden], ['#optEco', S.eco]]) { $(id).classList.toggle('sel', on); $(id).setAttribute('aria-pressed', String(on)); }
 }
 $('#optHidden').onclick = () => { S.showHidden = !S.showHidden; lsSet('bv.hidden', S.showHidden ? '1' : '0'); syncOpts(); };
